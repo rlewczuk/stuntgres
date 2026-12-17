@@ -115,7 +115,7 @@ func sjisToEUC(s string, n int) uint32 {
 
 // REL_18_0 euc2004_sjis2004.c, without legacy SJIS replacement rules.
 func jis2004(src int, s string, n int) (uint32, bool) {
-	if src == 5 {
+	if src == encodingEUCJIS2004 {
 		if s[0] == 0x8e {
 			return uint32(s[1]), false
 		}

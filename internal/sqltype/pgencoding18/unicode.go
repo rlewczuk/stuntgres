@@ -122,11 +122,11 @@ func Step(src, dst int, s string) (first, second uint32, consumed int, invalid b
 	if code < 128 {
 		return code, 0, n, false
 	}
-	if src != 6 && dst != 6 {
+	if src != encodingUTF8 && dst != encodingUTF8 {
 		return direct(src, dst, s, n)
 	}
 	local, dir := src, 0
-	if src == 6 {
+	if src == encodingUTF8 {
 		local, dir = dst, 1
 	}
 	if dir == 0 {
@@ -136,7 +136,7 @@ func Step(src, dst int, s string) (first, second uint32, consumed int, invalid b
 		}
 		return 0, 0, 0, false
 	}
-	if local == 8 {
+	if local == encodingLATIN1 {
 		u := utfScalar(code)
 		if u < 256 {
 			return u, 0, n, false
@@ -144,7 +144,7 @@ func Step(src, dst int, s string) (first, second uint32, consumed int, invalid b
 		return 0, 0, 0, false
 	}
 	if len(s) > n {
-		n2 := Length(6, s[n:])
+		n2 := Length(encodingUTF8, s[n:])
 		code2 := Pack(s[n:], n2)
 		for _, c := range unicodeCombined[local][1] {
 			if c[0] == code && c[1] == code2 {
@@ -155,7 +155,7 @@ func Step(src, dst int, s string) (first, second uint32, consumed int, invalid b
 	if mapped := unicodeTrees[local][dir].lookup(code, n); mapped != 0 {
 		return mapped, 0, n, false
 	}
-	if local == 39 {
+	if local == encodingGB18030 {
 		if mapped := gbMap(code, false); mapped != 0 {
 			return mapped, 0, n, false
 		}
@@ -170,7 +170,7 @@ func Step(src, dst int, s string) (first, second uint32, consumed int, invalid b
 // PostgreSQL byte-string validation. Both words of combined mappings are retained.
 // Invalid IDs/packed widths and unmapped characters return two zero words.
 func LookupUTF8(src int, packed uint32, width int) (first, second uint32) {
-	if !HasPair(src, 6) || width < 1 || width > 4 || Width(packed) != width {
+	if !HasPair(src, encodingUTF8) || width < 1 || width > 4 || Width(packed) != width {
 		return 0, 0
 	}
 	return lookupUTF8(src, packed, width)
@@ -181,7 +181,7 @@ func lookupUTF8(src int, code uint32, width int) (first, second uint32) {
 	if code < 128 {
 		return code, 0
 	}
-	if src == 8 {
+	if src == encodingLATIN1 {
 		return utfWord(code), 0
 	}
 	if mapped := unicodeTrees[src][0].lookup(code, width); mapped != 0 {
@@ -192,7 +192,7 @@ func lookupUTF8(src int, code uint32, width int) (first, second uint32) {
 			return c[1], c[2]
 		}
 	}
-	if src == 39 {
+	if src == encodingGB18030 {
 		return gbMap(code, true), 0
 	}
 	return 0, 0

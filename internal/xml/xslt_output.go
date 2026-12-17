@@ -46,7 +46,7 @@ func saveXSLT(ctx context.Context, tree *xsltResultTree, props xsltOutputPropert
 	if w.out.id == -1 {
 		// The memory saver allocates an unencoded buffer when handler lookup is
 		// genuinely absent; declaration spelling is nevertheless preserved.
-		w.out.id = 6
+		w.out.id = encodingUTF8
 	}
 	method := props.Method.Local
 	if props.Method.URI != "" {
@@ -81,7 +81,7 @@ func saveXSLT(ctx context.Context, tree *xsltResultTree, props xsltOutputPropert
 	default:
 		return xsltResult{}, fmt.Errorf("unresolved XSLT output method %s", method)
 	}
-	if w.text && w.out.id == 6 && len(tree.Children) == 1 && tree.Children[0] != nil && tree.Children[0].Kind == xsltResultText {
+	if w.text && w.out.id == encodingUTF8 && len(tree.Children) == 1 && tree.Children[0] != nil && tree.Children[0].Kind == xsltResultText {
 		value := tree.Children[0].Value
 		if !appendSize(0, len(value)) {
 			return xsltResult{}, appendSizeError(0, len(value))

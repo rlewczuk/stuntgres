@@ -16,12 +16,93 @@ const (
 	rawUTF7       = -7
 )
 
-// rawEncoding admits literal qualified spellings, not PG name cleaning or ICU
-// fuzzy aliases. Its bounded stack key performs ASCII case folding only.
-func rawEncoding(label string) int {
-	var key [32]byte
+// Named PostgreSQL identities used in branch checks.
+const (
+	encodingSQLASCII = 0
+	encodingUTF8     = 6
+	encodingJOHAB    = 40
+)
+
+// encodingIdentity is one canonical XML codec: a PostgreSQL release identity or
+// a private raw/XSLT identity. Raw and XSLT label policies stay separate.
+type encodingIdentity struct {
+	id         int
+	name       string
+	rawLabels  []string
+	xsltLabels []string
+	rejectRaw  bool
+}
+
+// encodingIdentities is the immutable codec registry. Rows without raw labels
+// are rejected by raw DOCUMENT input; rejectRaw marks a PostgreSQL canonical
+// name which that input explicitly rejects rather than recognizing.
+var encodingIdentities = [...]encodingIdentity{
+	{id: encodingSQLASCII, name: "SQL_ASCII", rejectRaw: true},
+	{id: 1, name: "EUC_JP", rawLabels: []string{"EUC_JP", "EUC-JP"}, xsltLabels: []string{"EUC-JP-MS", "EUCJP", "CSEUCPKDFMTJAPANESE", "EUC_JP", "EUC-JP"}},
+	{id: 2, name: "EUC_CN", rawLabels: []string{"EUC_CN"}, xsltLabels: []string{"EUC-CN", "GB2312", "GB_2312-80", "CSGB2312", "EUC_CN"}},
+	{id: 3, name: "EUC_KR", rawLabels: []string{"EUC_KR"}, xsltLabels: []string{"EUC-KR", "KSC5601", "KS_C_5601-1987", "EUC_KR"}},
+	{id: 4, name: "EUC_TW", rawLabels: []string{"EUC_TW"}, xsltLabels: []string{"EUC-TW", "EUC_TW"}},
+	{id: 5, name: "EUC_JIS_2004", rawLabels: []string{"EUC-JISX0213"}, xsltLabels: []string{"EUC-JISX0213"}, rejectRaw: true},
+	{id: encodingUTF8, name: "UTF8", rawLabels: []string{"UTF8", "UTF-8"}, xsltLabels: []string{"", "UTF8", "UTF-8"}},
+	{id: 7, name: "MULE_INTERNAL", rejectRaw: true},
+	{id: 8, name: "LATIN1", rawLabels: []string{"LATIN1", "ISO-8859-1"}, xsltLabels: []string{"ISO8859-1", "ISO_8859-1", "ISO_8859-1:1987", "L1", "IBM819", "CP819", "CSISOLATIN1", "LATIN1", "ISO-8859-1"}},
+	{id: 9, name: "LATIN2", rawLabels: []string{"LATIN2", "ISO-8859-2"}, xsltLabels: []string{"LATIN2", "ISO-8859-2", "ISO8859-2", "ISO_8859-2"}},
+	{id: 10, name: "LATIN3", rawLabels: []string{"LATIN3", "ISO-8859-3"}, xsltLabels: []string{"LATIN3", "ISO-8859-3", "ISO8859-3", "ISO_8859-3"}},
+	{id: 11, name: "LATIN4", rawLabels: []string{"LATIN4", "ISO-8859-4"}, xsltLabels: []string{"LATIN4", "ISO-8859-4", "ISO8859-4", "ISO_8859-4"}},
+	{id: 12, name: "LATIN5", rawLabels: []string{"LATIN5", "ISO-8859-9"}, xsltLabels: []string{"LATIN5", "ISO-8859-9", "ISO8859-9", "ISO_8859-9"}},
+	{id: 13, name: "LATIN6", rawLabels: []string{"LATIN6", "ISO-8859-10"}, xsltLabels: []string{"LATIN6", "ISO-8859-10", "ISO8859-10", "ISO_8859-10"}},
+	{id: 14, name: "LATIN7", rawLabels: []string{"LATIN7", "ISO-8859-13"}, xsltLabels: []string{"LATIN7", "ISO-8859-13", "ISO8859-13", "ISO_8859-13"}},
+	{id: 15, name: "LATIN8", rawLabels: []string{"LATIN8", "ISO-8859-14"}, xsltLabels: []string{"LATIN8", "ISO-8859-14", "ISO8859-14", "ISO_8859-14"}},
+	{id: 16, name: "LATIN9", rawLabels: []string{"LATIN9", "ISO-8859-15"}, xsltLabels: []string{"LATIN9", "ISO-8859-15", "ISO8859-15", "ISO_8859-15"}},
+	{id: 17, name: "LATIN10", rawLabels: []string{"LATIN10", "ISO-8859-16"}, xsltLabels: []string{"LATIN10", "ISO-8859-16", "ISO8859-16", "ISO_8859-16"}},
+	{id: 18, name: "WIN1256", rawLabels: []string{"WINDOWS-1256"}, xsltLabels: []string{"CP1256", "WINDOWS-1256"}, rejectRaw: true},
+	{id: 19, name: "WIN1258", rawLabels: []string{"WINDOWS-1258"}, xsltLabels: []string{"CP1258", "WINDOWS-1258"}, rejectRaw: true},
+	{id: 20, name: "WIN866", rawLabels: []string{"CP866"}, xsltLabels: []string{"CP866", "WINDOWS-866"}, rejectRaw: true},
+	{id: 21, name: "WIN874", rawLabels: []string{"CP874"}, xsltLabels: []string{"CP874", "WINDOWS-874"}, rejectRaw: true},
+	{id: 22, name: "KOI8R", rawLabels: []string{"KOI8R", "KOI8-R"}, xsltLabels: []string{"KOI8R", "KOI8-R"}},
+	{id: 23, name: "WIN1251", rawLabels: []string{"WINDOWS-1251"}, xsltLabels: []string{"CP1251", "WINDOWS-1251"}, rejectRaw: true},
+	{id: 24, name: "WIN1252", rawLabels: []string{"WINDOWS-1252"}, xsltLabels: []string{"CP1252", "WINDOWS-1252"}, rejectRaw: true},
+	{id: 25, name: "ISO_8859_5", rawLabels: []string{"ISO_8859_5", "ISO-8859-5"}, xsltLabels: []string{"ISO_8859_5", "ISO-8859-5", "ISO8859-5", "ISO_8859-5"}},
+	{id: 26, name: "ISO_8859_6", rawLabels: []string{"ISO_8859_6", "ISO-8859-6"}, xsltLabels: []string{"ISO_8859_6", "ISO-8859-6", "ISO8859-6", "ISO_8859-6"}},
+	{id: 27, name: "ISO_8859_7", rawLabels: []string{"ISO_8859_7", "ISO-8859-7"}, xsltLabels: []string{"ISO_8859_7", "ISO-8859-7", "ISO8859-7", "ISO_8859-7"}},
+	{id: 28, name: "ISO_8859_8", rawLabels: []string{"ISO_8859_8", "ISO-8859-8"}, xsltLabels: []string{"ISO_8859_8", "ISO-8859-8", "ISO8859-8", "ISO_8859-8"}},
+	{id: 29, name: "WIN1250", rawLabels: []string{"WINDOWS-1250"}, xsltLabels: []string{"CP1250", "WINDOWS-1250"}, rejectRaw: true},
+	{id: 30, name: "WIN1253", rawLabels: []string{"WINDOWS-1253"}, xsltLabels: []string{"CP1253", "WINDOWS-1253"}, rejectRaw: true},
+	{id: 31, name: "WIN1254", rawLabels: []string{"WINDOWS-1254"}, xsltLabels: []string{"CP1254", "WINDOWS-1254"}, rejectRaw: true},
+	{id: 32, name: "WIN1255", rawLabels: []string{"WINDOWS-1255"}, xsltLabels: []string{"CP1255", "WINDOWS-1255"}, rejectRaw: true},
+	{id: 33, name: "WIN1257", rawLabels: []string{"WINDOWS-1257"}, xsltLabels: []string{"CP1257", "WINDOWS-1257"}, rejectRaw: true},
+	{id: 34, name: "KOI8U", rawLabels: []string{"KOI8U"}, xsltLabels: []string{"KOI8U"}},
+	{id: 35, name: "SJIS", rawLabels: []string{"SJIS", "SHIFT_JIS"}, xsltLabels: []string{"SHIFT-JIS", "SHIFT_JIS", "CP932", "MS_KANJI", "SJIS"}},
+	{id: 36, name: "BIG5", rawLabels: []string{"BIG5"}, xsltLabels: []string{"BIG5"}},
+	{id: 37, name: "GBK", rawLabels: []string{"GBK"}, xsltLabels: []string{"GBK"}},
+	{id: 38, name: "UHC", rawLabels: []string{"UHC"}, xsltLabels: []string{"UHC"}},
+	{id: 39, name: "GB18030", rawLabels: []string{"GB18030"}, xsltLabels: []string{"GB18030"}},
+	{id: encodingJOHAB, name: "JOHAB", rawLabels: []string{"JOHAB"}, xsltLabels: []string{"JOHAB"}},
+	{id: 41, name: "SHIFT_JIS_2004", rawLabels: []string{"SHIFT_JISX0213"}, xsltLabels: []string{"SHIFT-JISX0213", "SHIFT_JISX0213"}, rejectRaw: true},
+
+	{id: rawISO2022JP, name: "ISO-2022-JP", rawLabels: []string{"ISO-2022-JP", "ISO2022JP", "CSISO2022JP", "ISO_2022_JP"}, xsltLabels: []string{"ISO-2022-JP", "ISO2022JP", "CSISO2022JP", "ISO_2022_JP"}},
+	{id: rawASCII, name: "ASCII", rawLabels: []string{"ASCII", "US-ASCII"}, xsltLabels: []string{"ASCII", "US-ASCII", "ANSI_X3.4-1968", "ANSI_X3.4-1986", "ISO646-US", "ISO_646.IRV:1991", "ISO-IR-6", "CP367", "IBM367", "CSASCII"}},
+	{id: rawISO2022JP2, name: "ISO-2022-JP-2", rawLabels: []string{"ISO-2022-JP-2", "ISO2022JP2", "CSISO2022JP2"}, xsltLabels: []string{"ISO-2022-JP-2", "ISO2022JP2", "CSISO2022JP2"}},
+	{id: rawISO2022KR, name: "ISO-2022-KR", rawLabels: []string{"ISO-2022-KR"}, xsltLabels: []string{"ISO-2022-KR", "ISO2022KR", "CSISO2022KR"}},
+	{id: rawISO2022CN, name: "ISO-2022-CN", rawLabels: []string{"ISO-2022-CN"}, xsltLabels: []string{"ISO-2022-CN", "ISO2022CN", "CSISO2022CN"}},
+	{id: rawUTF7, name: "UTF-7", rawLabels: []string{"UTF-7"}, xsltLabels: []string{"UTF-7", "UTF7"}},
+
+	{id: xsltUTF16, name: "UTF-16", xsltLabels: []string{"UTF16", "UTF-16"}},
+	{id: xsltUTF16LE, name: "UTF-16LE", xsltLabels: []string{"UTF16LE", "UTF-16LE"}},
+	{id: xsltUTF16BE, name: "UTF-16BE", xsltLabels: []string{"UTF16BE", "UTF-16BE"}},
+	{id: xsltUTF32, name: "UTF-32", xsltLabels: []string{"UTF32", "UTF-32"}},
+	{id: xsltUTF32LE, name: "UTF-32LE", xsltLabels: []string{"UTF32LE", "UTF-32LE", "UCS-4LE"}},
+	{id: xsltUTF32BE, name: "UTF-32BE", xsltLabels: []string{"UTF32BE", "UTF-32BE", "UCS-4BE", "UCS-4", "UCS4", "CSUCS4", "ISO-10646", "ISO-10646/UCS4/"}},
+	{id: xsltUCS2LE, name: "UCS-2LE", xsltLabels: []string{"UCS-2", "UCS2", "UCS-2LE", "UNICODELITTLE", "ISO-10646/UCS2/"}},
+	{id: xsltUCS2BE, name: "UCS-2BE", xsltLabels: []string{"UCS-2BE", "UNICODEBIG"}},
+	{id: xsltUTF7IMAP, name: "UTF-7-IMAP", xsltLabels: []string{"UTF-7-IMAP"}},
+	{id: xsltHTMLEncoding, name: "HTML", xsltLabels: []string{"HTML"}},
+	{id: xsltISO885911, name: "ISO-8859-11", xsltLabels: []string{"ISO-8859-11", "ISO8859-11", "ISO_8859-11", "TIS-620", "TIS620"}},
+}
+
+func foldRawLabel(label string, key *[32]byte) ([]byte, bool) {
 	if len(label) > len(key) {
-		return -1
+		return nil, false
 	}
 	for i := range len(label) {
 		c := label[i]
@@ -30,123 +111,63 @@ func rawEncoding(label string) int {
 		}
 		key[i] = c
 	}
-	switch string(key[:len(label)]) {
-	case "UTF8", "UTF-8":
-		return 6
-	case "ASCII", "US-ASCII":
-		return rawASCII
-	case "ISO-2022-JP-2", "ISO2022JP2", "CSISO2022JP2":
-		return rawISO2022JP2
-	case "ISO-2022-JP", "ISO2022JP", "CSISO2022JP", "ISO_2022_JP":
-		return rawISO2022JP
-	case "ISO-2022-KR":
-		return rawISO2022KR
-	case "ISO-2022-CN":
-		return rawISO2022CN
-	case "UTF-7":
-		return rawUTF7
-	case "EUC_JP", "EUC-JP":
-		return 1
-	case "EUC_CN":
-		return 2
-	case "EUC_KR":
-		return 3
-	case "EUC_TW":
-		return 4
-	case "EUC-JISX0213":
-		return 5
-	case "LATIN1", "ISO-8859-1":
-		return 8
-	case "LATIN2", "ISO-8859-2":
-		return 9
-	case "LATIN3", "ISO-8859-3":
-		return 10
-	case "LATIN4", "ISO-8859-4":
-		return 11
-	case "LATIN5", "ISO-8859-9":
-		return 12
-	case "LATIN6", "ISO-8859-10":
-		return 13
-	case "LATIN7", "ISO-8859-13":
-		return 14
-	case "LATIN8", "ISO-8859-14":
-		return 15
-	case "LATIN9", "ISO-8859-15":
-		return 16
-	case "LATIN10", "ISO-8859-16":
-		return 17
-	case "WINDOWS-1256":
-		return 18
-	case "WINDOWS-1258":
-		return 19
-	case "CP866":
-		return 20
-	case "CP874":
-		return 21
-	case "KOI8R", "KOI8-R":
-		return 22
-	case "WINDOWS-1251":
-		return 23
-	case "WINDOWS-1252":
-		return 24
-	case "ISO_8859_5", "ISO-8859-5":
-		return 25
-	case "ISO_8859_6", "ISO-8859-6":
-		return 26
-	case "ISO_8859_7", "ISO-8859-7":
-		return 27
-	case "ISO_8859_8", "ISO-8859-8":
-		return 28
-	case "WINDOWS-1250":
-		return 29
-	case "WINDOWS-1253":
-		return 30
-	case "WINDOWS-1254":
-		return 31
-	case "WINDOWS-1255":
-		return 32
-	case "WINDOWS-1257":
-		return 33
-	case "KOI8U":
-		return 34
-	case "SJIS", "SHIFT_JIS":
-		return 35
-	case "BIG5":
-		return 36
-	case "GBK":
-		return 37
-	case "UHC":
-		return 38
-	case "GB18030":
-		return 39
-	case "JOHAB":
-		return 40
-	case "SHIFT_JISX0213":
-		return 41
+	return key[:len(label)], true
+}
+
+func exactRawLabel(alias string, folded []byte) bool {
+	if len(alias) != len(folded) {
+		return false
+	}
+	for i := range len(alias) {
+		if alias[i] != folded[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// rawEncoding admits literal qualified spellings, not PG name cleaning or ICU
+// fuzzy aliases. Its bounded stack key performs ASCII case folding only.
+func rawEncoding(label string) int {
+	var key [32]byte
+	folded, ok := foldRawLabel(label, &key)
+	if !ok {
+		return -1
+	}
+	for _, row := range encodingIdentities {
+		for _, alias := range row.rawLabels {
+			if exactRawLabel(alias, folded) {
+				return row.id
+			}
+		}
 	}
 	return -1
 }
 
 func rawCodecName(id int) string {
-	if id == rawISO2022JP {
-		return "ISO-2022-JP"
+	if id >= 0 {
+		return pgencoding18.Name(id)
 	}
-	if id == rawASCII {
-		return "ASCII"
+	for _, row := range encodingIdentities {
+		if row.id == id {
+			return row.name
+		}
 	}
-	if id == rawISO2022JP2 {
-		return "ISO-2022-JP-2"
+	return ""
+}
+
+func labelRejectedRaw(label string) bool {
+	var key [32]byte
+	folded, ok := foldRawLabel(label, &key)
+	if !ok {
+		return false
 	}
-	if id == rawISO2022KR {
-		return "ISO-2022-KR"
+	for _, row := range encodingIdentities {
+		if row.rejectRaw && exactRawLabel(row.name, folded) {
+			return true
+		}
 	}
-	if id == rawISO2022CN {
-		return "ISO-2022-CN"
-	}
-	if id == rawUTF7 {
-		return "UTF-7"
-	}
-	return pgencoding18.Name(id)
+	return false
 }
 
 // rawDecodeStatus describes real input consumption, including buffering which
@@ -179,7 +200,7 @@ func rawVerify(ctx context.Context, input string, id int) (int, error) {
 			continue
 		}
 		n := 0
-		if id == 40 {
+		if id == encodingJOHAB {
 			n = rawJOHABWidth(input[i:])
 		} else {
 			n = pgencoding18.Verify(id, input[i:])
@@ -220,7 +241,7 @@ func rawJOHABWidth(input string) int {
 	return 2
 }
 func rawEncodingFailure(kind encodingErrorKind, id int, input string) error {
-	if id == 40 {
+	if id == encodingJOHAB {
 		n := 1
 		if rawJOHABLead(input[0]) {
 			n = 2
@@ -229,7 +250,7 @@ func rawEncodingFailure(kind encodingErrorKind, id int, input string) error {
 		// including 8F's two bytes, without changing PostgreSQL Length.
 		input = input[:min(n, len(input))]
 	}
-	return encodingFailure(kind, id, 6, input)
+	return encodingFailure(kind, id, encodingUTF8, input)
 }
 
 func rawDirectPass(ctx context.Context, input string, id, verified int, out *strings.Builder) (rawDecodeStatus, error) {
@@ -246,14 +267,14 @@ func rawDirectPass(ctx context.Context, input string, id, verified int, out *str
 		var a, b uint32
 		n := 1
 		invalid := false
-		if id == 40 && input[i] >= 0x80 {
+		if id == encodingJOHAB && input[i] >= 0x80 {
 			n = 2 // the whole suffix was already verified with raw JOHAB framing
 			a, b = pgencoding18.LookupUTF8(id, pgencoding18.Pack(input[i:], n), n)
 			if a == 0 {
 				n = 0
 			}
 		} else if input[i] != 0 {
-			a, b, n, invalid = pgencoding18.Step(id, 6, input[i:verified])
+			a, b, n, invalid = pgencoding18.Step(id, encodingUTF8, input[i:verified])
 		}
 		if invalid || n == 0 {
 			s.fault, s.consumed = i, i

@@ -11,7 +11,7 @@ func between(b byte, lo, hi byte) bool { return b >= lo && b <= hi }
 func Length(id int, s string) int {
 	c := s[0]
 	switch id {
-	case 1, 3, 5, 40:
+	case encodingEUCJP, encodingEUCKR, encodingEUCJIS2004, encodingJOHAB:
 		if c == 0x8e {
 			return 2
 		}
@@ -21,11 +21,11 @@ func Length(id int, s string) int {
 		if c >= 128 {
 			return 2
 		}
-	case 2:
+	case encodingEUCCN:
 		if c >= 128 {
 			return 2
 		}
-	case 4:
+	case encodingEUCTW:
 		if c == 0x8e {
 			return 4
 		}
@@ -35,7 +35,7 @@ func Length(id int, s string) int {
 		if c >= 128 {
 			return 2
 		}
-	case 6:
+	case encodingUTF8:
 		if c&0xe0 == 0xc0 {
 			return 2
 		}
@@ -45,7 +45,7 @@ func Length(id int, s string) int {
 		if c&0xf8 == 0xf0 {
 			return 4
 		}
-	case 7:
+	case encodingMULEInternal:
 		if between(c, 0x81, 0x8d) {
 			return 2
 		}
@@ -55,15 +55,15 @@ func Length(id int, s string) int {
 		if c == 0x9c || c == 0x9d {
 			return 4
 		}
-	case 35, 41:
+	case encodingSJIS, encodingSHIFTJIS2004:
 		if c >= 128 && !between(c, 0xa1, 0xdf) {
 			return 2
 		}
-	case 36, 37, 38:
+	case encodingBIG5, encodingGBK, encodingUHC:
 		if c >= 128 {
 			return 2
 		}
-	case 39:
+	case encodingGB18030:
 		if c >= 128 {
 			if len(s) > 1 && between(s[1], 0x30, 0x39) {
 				return 4
@@ -87,7 +87,7 @@ func Verify(id int, s string) int {
 		return -1
 	}
 	switch id {
-	case 1, 5:
+	case encodingEUCJP, encodingEUCJIS2004:
 		if c == 0x8e {
 			if !between(s[1], 0xa1, 0xdf) {
 				return -1
@@ -101,7 +101,7 @@ func Verify(id int, s string) int {
 				return -1
 			}
 		}
-	case 2, 3:
+	case encodingEUCCN, encodingEUCKR:
 		// EUC_CN has the EUC_KR verifier, not the generic EUC mblen.
 		if c >= 128 {
 			if len(s) < 2 || !between(c, 0xa1, 0xfe) || !between(s[1], 0xa1, 0xfe) {
@@ -109,7 +109,7 @@ func Verify(id int, s string) int {
 			}
 			return 2
 		}
-	case 4:
+	case encodingEUCTW:
 		if c == 0x8f {
 			return -1
 		}
@@ -120,27 +120,27 @@ func Verify(id int, s string) int {
 		} else if c >= 128 && !between(s[1], 0xa1, 0xfe) {
 			return -1
 		}
-	case 6:
+	case encodingUTF8:
 		r, w := utf8.DecodeRuneInString(s)
 		if r == utf8.RuneError && w == 1 {
 			return -1
 		}
 		return w
-	case 7:
+	case encodingMULEInternal:
 		for i := 1; i < n; i++ {
 			if s[i] < 128 {
 				return -1
 			}
 		}
-	case 35, 41:
+	case encodingSJIS, encodingSHIFTJIS2004:
 		if n == 2 && (!(between(c, 0x81, 0x9f) || between(c, 0xe0, 0xfc)) || !(between(s[1], 0x40, 0x7e) || between(s[1], 0x80, 0xfc))) {
 			return -1
 		}
-	case 36, 37, 38:
+	case encodingBIG5, encodingGBK, encodingUHC:
 		if n == 2 && (s[1] == 0 || c == 0x8d && s[1] == 0x20) {
 			return -1
 		}
-	case 39:
+	case encodingGB18030:
 		if c < 128 {
 			return 1
 		}
@@ -151,7 +151,7 @@ func Verify(id int, s string) int {
 		} else if !between(c, 0x81, 0xfe) || !(between(s[1], 0x40, 0x7e) || between(s[1], 0x80, 0xfe)) {
 			return -1
 		}
-	case 40:
+	case encodingJOHAB:
 		for i := 1; i < n; i++ {
 			if !between(s[i], 0xa1, 0xfe) {
 				return -1

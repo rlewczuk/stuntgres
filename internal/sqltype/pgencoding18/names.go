@@ -13,6 +13,52 @@ var names = [...]string{
 // Count is the number of PostgreSQL REL_18_0 encoding identities.
 const Count = 42
 
+// Release encoding identities in names order.
+const (
+	encodingSQLASCII     = 0
+	encodingEUCJP        = 1
+	encodingEUCCN        = 2
+	encodingEUCKR        = 3
+	encodingEUCTW        = 4
+	encodingEUCJIS2004   = 5
+	encodingUTF8         = 6
+	encodingMULEInternal = 7
+	encodingLATIN1       = 8
+	encodingLATIN2       = 9
+	encodingLATIN3       = 10
+	encodingLATIN4       = 11
+	encodingLATIN5       = 12
+	encodingLATIN6       = 13
+	encodingLATIN7       = 14
+	encodingLATIN8       = 15
+	encodingLATIN9       = 16
+	encodingLATIN10      = 17
+	encodingWIN1256      = 18
+	encodingWIN1258      = 19
+	encodingWIN866       = 20
+	encodingWIN874       = 21
+	encodingKOI8R        = 22
+	encodingWIN1251      = 23
+	encodingWIN1252      = 24
+	encodingISO88595     = 25
+	encodingISO88596     = 26
+	encodingISO88597     = 27
+	encodingISO88598     = 28
+	encodingWIN1250      = 29
+	encodingWIN1253      = 30
+	encodingWIN1254      = 31
+	encodingWIN1255      = 32
+	encodingWIN1257      = 33
+	encodingKOI8U        = 34
+	encodingSJIS         = 35
+	encodingBIG5         = 36
+	encodingGBK          = 37
+	encodingUHC          = 38
+	encodingGB18030      = 39
+	encodingJOHAB        = 40
+	encodingSHIFTJIS2004 = 41
+)
+
 // ID resolves a raw encoding name, rejecting 64-byte names before cleaning.
 func ID(name string) int {
 	if len(name) >= 64 {
@@ -37,89 +83,89 @@ func ID(name string) int {
 	}
 	switch string(clean[:n]) {
 	case "sqlascii":
-		return 0
+		return encodingSQLASCII
 	case "eucjp":
-		return 1
+		return encodingEUCJP
 	case "euccn":
-		return 2
+		return encodingEUCCN
 	case "euckr":
-		return 3
+		return encodingEUCKR
 	case "euctw":
-		return 4
+		return encodingEUCTW
 	case "eucjis2004":
-		return 5
+		return encodingEUCJIS2004
 	case "unicode", "utf8":
-		return 6
+		return encodingUTF8
 	case "muleinternal":
-		return 7
+		return encodingMULEInternal
 	case "iso88591", "latin1":
-		return 8
+		return encodingLATIN1
 	case "iso88592", "latin2":
-		return 9
+		return encodingLATIN2
 	case "iso88593", "latin3":
-		return 10
+		return encodingLATIN3
 	case "iso88594", "latin4":
-		return 11
+		return encodingLATIN4
 	case "iso88599", "latin5":
-		return 12
+		return encodingLATIN5
 	case "iso885910", "latin6":
-		return 13
+		return encodingLATIN6
 	case "iso885913", "latin7":
-		return 14
+		return encodingLATIN7
 	case "iso885914", "latin8":
-		return 15
+		return encodingLATIN8
 	case "iso885915", "latin9":
-		return 16
+		return encodingLATIN9
 	case "iso885916", "latin10":
-		return 17
+		return encodingLATIN10
 	case "win1256", "windows1256":
-		return 18
+		return encodingWIN1256
 	case "abc", "tcvn", "tcvn5712", "vscii", "win1258", "windows1258":
-		return 19
+		return encodingWIN1258
 	case "alt", "win866", "windows866":
-		return 20
+		return encodingWIN866
 	case "win874", "windows874":
-		return 21
+		return encodingWIN874
 	case "koi8", "koi8r":
-		return 22
+		return encodingKOI8R
 	case "win", "win1251", "windows1251":
-		return 23
+		return encodingWIN1251
 	case "win1252", "windows1252":
-		return 24
+		return encodingWIN1252
 	case "iso88595":
-		return 25
+		return encodingISO88595
 	case "iso88596":
-		return 26
+		return encodingISO88596
 	case "iso88597":
-		return 27
+		return encodingISO88597
 	case "iso88598":
-		return 28
+		return encodingISO88598
 	case "win1250", "windows1250":
-		return 29
+		return encodingWIN1250
 	case "win1253", "windows1253":
-		return 30
+		return encodingWIN1253
 	case "win1254", "windows1254":
-		return 31
+		return encodingWIN1254
 	case "win1255", "windows1255":
-		return 32
+		return encodingWIN1255
 	case "win1257", "windows1257":
-		return 33
+		return encodingWIN1257
 	case "koi8u":
-		return 34
+		return encodingKOI8U
 	case "mskanji", "shiftjis", "sjis", "win932", "windows932":
-		return 35
+		return encodingSJIS
 	case "big5", "win950", "windows950":
-		return 36
+		return encodingBIG5
 	case "gbk", "win936", "windows936":
-		return 37
+		return encodingGBK
 	case "uhc", "win949", "windows949":
-		return 38
+		return encodingUHC
 	case "gb18030":
-		return 39
+		return encodingGB18030
 	case "johab":
-		return 40
+		return encodingJOHAB
 	case "shiftjis2004":
-		return 41
+		return encodingSHIFTJIS2004
 	default:
 		return -1
 	}

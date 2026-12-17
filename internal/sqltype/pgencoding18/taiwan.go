@@ -97,12 +97,12 @@ func taiwan(src, dst int, s string, n int) uint32 {
 	var cns uint32
 	var lc byte
 	switch src {
-	case 36:
+	case encodingBIG5:
 		cns, lc = big5CNS(Pack(s, 2))
 		if lc == 0 {
 			return 0
 		}
-	case 4:
+	case encodingEUCTW:
 		if s[0] == 0x8e {
 			plane := s[1]
 			switch plane {
@@ -118,7 +118,7 @@ func taiwan(src, dst int, s string, n int) uint32 {
 			lc = 0x95
 			cns = Pack(s, 2)
 		}
-	case 7:
+	case encodingMULEInternal:
 		lc = s[0]
 		if lc == 0x9d {
 			lc = s[1]
@@ -130,14 +130,14 @@ func taiwan(src, dst int, s string, n int) uint32 {
 		}
 	}
 	switch dst {
-	case 36:
+	case encodingBIG5:
 		return cnsBig5(cns, lc)
-	case 7:
+	case encodingMULEInternal:
 		if lc == 0x95 || lc == 0x96 {
 			return uint32(lc)<<16 | cns
 		}
 		return 0x9d000000 | uint32(lc)<<16 | cns
-	case 4:
+	case encodingEUCTW:
 		if lc == 0x95 {
 			return cns
 		}

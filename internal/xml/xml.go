@@ -98,7 +98,7 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 		if err != nil {
 			return Result{}, nil, nil, err
 		}
-		id := 6
+		id := encodingUTF8
 		if d.EncodingPresent {
 			id = encodingID(d.Encoding)
 			if id < 0 {
@@ -111,14 +111,14 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 					Kind:            InvalidEncodingName,
 					Label:           d.Encoding,
 					SourceID:        -1,
-					DestinationID:   6,
+					DestinationID:   encodingUTF8,
 					DestinationName: "UTF8",
 					Message:         message,
 				}
 			}
 		}
 		var errConvert error
-		input, errConvert = convert(ctx, input, id, 6)
+		input, errConvert = convert(ctx, input, id, encodingUTF8)
 		if errConvert != nil {
 			return Result{}, nil, nil, errConvert
 		}

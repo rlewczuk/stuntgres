@@ -89,7 +89,7 @@ func convert(ctx context.Context, raw string, src, dst int) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if raw == "" || src == dst || src == 0 || dst == 0 {
+	if raw == "" || src == dst || src == encodingSQLASCII || dst == encodingSQLASCII {
 		return raw, ctx.Err()
 	}
 	return convertParts(ctx, []string{raw}, src, dst)

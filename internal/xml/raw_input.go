@@ -93,7 +93,7 @@ func (p *parser) selectRawEncoding(label string) bool {
 		return false
 	}
 	p.rawInfo.Codec, p.rawInfo.Default = rawCodecName(id), false
-	if id == 6 {
+	if id == encodingUTF8 {
 		return true
 	} // immutable UTF8 identity; grammar owns invalid UTF8
 	prefix := p.i
@@ -140,39 +140,6 @@ func (p *parser) selectRawEncoding(label string) bool {
 	return p.err == nil
 }
 
-func labelRejectedRaw(label string) bool {
-	var key [32]byte
-	if len(label) > len(key) {
-		return false
-	}
-	for i := range len(label) {
-		c := label[i]
-		if c >= 'a' && c <= 'z' {
-			c -= 'a' - 'A'
-		}
-		key[i] = c
-	}
-	switch string(key[:len(label)]) {
-	case "WIN1250",
-		"WIN1251",
-		"WIN1252",
-		"WIN1253",
-		"WIN1254",
-		"WIN1255",
-		"WIN1256",
-		"WIN1257",
-		"WIN1258",
-		"WIN866",
-		"WIN874",
-		"EUC_JIS_2004",
-		"SHIFT_JIS_2004",
-		"SQL_ASCII",
-		"MULE_INTERNAL":
-		return true
-	}
-	return false
-}
-
 func (p *parser) retryRawBuffer(input string, id int, status rawDecodeStatus) bool {
 	if p.err = p.ctx.Err(); p.err != nil {
 		return false
@@ -198,7 +165,7 @@ func (p *parser) retryRawBuffer(input string, id int, status rawDecodeStatus) bo
 		}
 		return retried.fault >= 0
 	}
-	if id == 40 {
+	if id == encodingJOHAB {
 		n := rawJOHABWidth(input)
 		if n < 0 {
 			return true
@@ -209,7 +176,7 @@ func (p *parser) retryRawBuffer(input string, id int, status rawDecodeStatus) bo
 	if pgencoding18.Verify(id, input) < 0 {
 		return true
 	}
-	_, _, n, invalid := pgencoding18.Step(id, 6, input)
+	_, _, n, invalid := pgencoding18.Step(id, encodingUTF8, input)
 	return invalid || n == 0
 }
 func (p *parser) rawConversionEvent(input string) {

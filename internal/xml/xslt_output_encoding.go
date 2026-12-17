@@ -54,121 +54,11 @@ func xsltOutputEncoding(label string) int {
 	if len(label) > 128 {
 		return -1
 	}
-	switch strings.ToUpper(label) {
-	case "", "UTF8", "UTF-8":
-		return 6
-	case "UTF16", "UTF-16":
-		return xsltUTF16
-	case "UTF16LE", "UTF-16LE":
-		return xsltUTF16LE
-	case "UTF16BE", "UTF-16BE":
-		return xsltUTF16BE
-	case "UTF32", "UTF-32":
-		return xsltUTF32
-	case "UTF32LE", "UTF-32LE", "UCS-4LE":
-		return xsltUTF32LE
-	case "UTF32BE", "UTF-32BE", "UCS-4BE", "UCS-4", "UCS4", "CSUCS4", "ISO-10646", "ISO-10646/UCS4/":
-		return xsltUTF32BE
-	case "UCS-2", "UCS2", "UCS-2LE", "UNICODELITTLE", "ISO-10646/UCS2/":
-		return xsltUCS2LE
-	case "UCS-2BE", "UNICODEBIG":
-		return xsltUCS2BE
-	case "ISO2022KR", "CSISO2022KR":
-		return rawISO2022KR
-	case "ISO2022CN", "CSISO2022CN":
-		return rawISO2022CN
-	case "UTF7":
-		return rawUTF7
-	case "UTF-7-IMAP":
-		return xsltUTF7IMAP
-	case "HTML":
-		return xsltHTMLEncoding
-	case "ISO-8859-11", "ISO8859-11", "ISO_8859-11", "TIS-620", "TIS620":
-		return xsltISO885911
-	case "SHIFT-JIS", "SHIFT_JIS":
-		return 35
-	case "SHIFT-JISX0213":
-		return 41
-	case "CP932", "MS_KANJI", "SJIS":
-		return 35
-	case "EUC-CN", "GB2312", "GB_2312-80", "CSGB2312":
-		return 2
-	case "EUC-KR", "KSC5601", "KS_C_5601-1987":
-		return 3
-	case "EUC-TW":
-		return 4
-	case "EUC-JP-MS", "EUCJP", "CSEUCPKDFMTJAPANESE":
-		return 1
-	case "ISO8859-1", "ISO_8859-1", "ISO_8859-1:1987", "L1", "IBM819", "CP819", "CSISOLATIN1":
-		return 8
-	case "ANSI_X3.4-1968", "ANSI_X3.4-1986", "ISO646-US", "ISO_646.IRV:1991", "ISO-IR-6", "CP367", "IBM367", "CSASCII":
-		return rawASCII
-	}
-	if id := rawEncoding(label); id != -1 {
-		return id
-	}
-	// iconv also admits these literal aliases. Do not accept PG's arbitrary
-	// punctuation removal: an unrecognized label must remain an absent handler.
 	upper := strings.ToUpper(label)
-	for _, prefix := range []string{"CP", "WINDOWS-"} {
-		if strings.HasPrefix(upper, prefix) {
-			switch upper[len(prefix):] {
-			case "1250":
-				return 29
-			case "1251":
-				return 23
-			case "1252":
-				return 24
-			case "1253":
-				return 30
-			case "1254":
-				return 31
-			case "1255":
-				return 32
-			case "1256":
-				return 18
-			case "1257":
-				return 33
-			case "1258":
-				return 19
-			case "866":
-				return 20
-			case "874":
-				return 21
-			}
-		}
-	}
-	for _, prefix := range []string{"ISO8859-", "ISO_8859-", "ISO-8859-"} {
-		if strings.HasPrefix(upper, prefix) {
-			switch upper[len(prefix):] {
-			case "1":
-				return 8
-			case "2":
-				return 9
-			case "3":
-				return 10
-			case "4":
-				return 11
-			case "5":
-				return 25
-			case "6":
-				return 26
-			case "7":
-				return 27
-			case "8":
-				return 28
-			case "9":
-				return 12
-			case "10":
-				return 13
-			case "13":
-				return 14
-			case "14":
-				return 15
-			case "15":
-				return 16
-			case "16":
-				return 17
+	for _, row := range encodingIdentities {
+		for _, alias := range row.xsltLabels {
+			if alias == upper {
+				return row.id
 			}
 		}
 	}
@@ -217,7 +107,7 @@ func (e *xsltOutputEncoder) write(s string) {
 		return
 	}
 	e.start()
-	if e.id == 6 {
+	if e.id == encodingUTF8 {
 		e.bytes(s)
 		return
 	}
@@ -241,7 +131,7 @@ func (e *xsltOutputEncoder) write(s string) {
 				var pair [8]byte
 				n1 := utf8.EncodeRune(pair[:], e.pending)
 				n2 := utf8.EncodeRune(pair[n1:], r)
-				a, b, used, bad := pgencoding18.Step(6, e.id, string(pair[:n1+n2]))
+				a, b, used, bad := pgencoding18.Step(encodingUTF8, e.id, string(pair[:n1+n2]))
 				if !bad && used == n1+n2 {
 					e.word(a)
 					e.word(b)
@@ -278,7 +168,7 @@ func (e *xsltOutputEncoder) ncr(r rune) {
 func xsltMappedOutput(id int, r rune) uint32 {
 	var buf [4]byte
 	n := utf8.EncodeRune(buf[:], r)
-	a, _, used, bad := pgencoding18.Step(6, id, string(buf[:n]))
+	a, _, used, bad := pgencoding18.Step(encodingUTF8, id, string(buf[:n]))
 	if bad || used == 0 {
 		return 0
 	}

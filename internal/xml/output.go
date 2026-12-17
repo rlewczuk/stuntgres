@@ -13,7 +13,7 @@ import (
 type OutputWarning struct{ Message, Detail string }
 
 func OutputText(ctx context.Context, value Result) (string, OutputWarning, error) {
-	return output(ctx, value, 6, false)
+	return output(ctx, value, encodingUTF8, false)
 }
 func outputBinary(ctx context.Context, value Result, targetEncoding int) (string, OutputWarning, error) {
 	return output(ctx, value, targetEncoding, true)
@@ -43,8 +43,8 @@ func output(ctx context.Context, value Result, target int, encode bool) (string,
 	if detail != "" {
 		warning := OutputWarning{Message: "could not parse XML declaration in stored value", Detail: detail}
 		original := value.original
-		if encode && target != 0 && target != 6 {
-			original, err = convert(ctx, original, 6, target)
+		if encode && target != encodingSQLASCII && target != encodingUTF8 {
+			original, err = convert(ctx, original, encodingUTF8, target)
 			if err != nil {
 				return "", warning, err
 			}
@@ -59,7 +59,7 @@ func output(ctx context.Context, value Result, target int, encode bool) (string,
 	if d.Present {
 		version = d.Version
 	}
-	emit := (d.Present && version != "1.0") || d.Standalone != Absent || target != 0 && target != 6
+	emit := (d.Present && version != "1.0") || d.Standalone != Absent || target != encodingSQLASCII && target != encodingUTF8
 	var parts [10]string
 	n := 0
 	if emit {
@@ -69,7 +69,7 @@ func output(ctx context.Context, value Result, target int, encode bool) (string,
 		n++
 		parts[n] = "\""
 		n++
-		if target != 0 && target != 6 {
+		if target != encodingSQLASCII && target != encodingUTF8 {
 			parts[n] = " encoding=\""
 			n++
 			parts[n] = pgencoding18.Name(target)
@@ -92,8 +92,8 @@ func output(ctx context.Context, value Result, target int, encode bool) (string,
 	}
 	parts[n] = body
 	n++
-	if encode && target != 0 && target != 6 {
-		converted, err := convertParts(ctx, parts[:n], 6, target)
+	if encode && target != encodingSQLASCII && target != encodingUTF8 {
+		converted, err := convertParts(ctx, parts[:n], encodingUTF8, target)
 		return converted, OutputWarning{}, err
 	}
 	if n == 1 {
