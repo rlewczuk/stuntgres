@@ -56,3 +56,5 @@ func (n InstalledPgstattupleExpr) ScalarSourceOutName() string {
 	}
 	return n.Procedure.Name()
 }
+
+func (InstalledPgstattupleExpr) InstalledKind() InstalledKind { return InstalledKindPgstattuple }

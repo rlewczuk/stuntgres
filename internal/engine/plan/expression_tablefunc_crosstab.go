@@ -71,3 +71,7 @@ func (n InstalledTablefuncCrosstabExpr) SameGroup(other expr.Expr, same func(exp
 	}
 	return true
 }
+
+func (InstalledTablefuncCrosstabExpr) InstalledKind() InstalledKind {
+	return InstalledKindTablefuncCrosstab
+}

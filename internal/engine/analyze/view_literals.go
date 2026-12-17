@@ -990,28 +990,28 @@ func installedUUIDOsspChildren(node expr.Expr, r parser.FunctionExpr) ([]expr.Ex
 // viewLiteralWalker.installedWrapper. InstalledBtreeGiSTExpr is handled earlier
 // in functionExpr; InstalledAutoincExpr, InstalledCubeSpatialExpr, and
 // InstalledSegIntervalExpr intentionally fall through to ch.protocol.
-var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
-	reflect.TypeFor[plan.InstalledVerifyHeapamExpr](): {
+var installedViewLiteralSpecs = map[plan.InstalledKind]installedViewLiteralSpec{
+	plan.InstalledKindVerifyHeapam: {
 		validate:   installedIdentityValidator(extension.ValidateVerifyHeapamIdentity),
 		captureRef: true,
 		children: func(node expr.Expr, r parser.FunctionExpr) ([]expr.Expr, error) {
 			return node.(plan.InstalledVerifyHeapamExpr).WrittenArguments(r)
 		},
 	},
-	reflect.TypeFor[plan.InstalledConnectbyExpr](): {
+	plan.InstalledKindConnectby: {
 		validate: installedIdentityValidator(extension.ValidateTablefuncIdentity),
 	},
-	reflect.TypeFor[plan.InstalledTablefuncNormalExpr](): {
+	plan.InstalledKindTablefuncNormal: {
 		validate: installedIdentityValidator(extension.ValidateTablefuncIdentity),
 	},
-	reflect.TypeFor[plan.InstalledPgPrewarmExpr](): {
+	plan.InstalledKindPgPrewarm: {
 		validate:   installedIdentityValidator(extension.ValidatePgPrewarmIdentity),
 		captureRef: true,
 		children: func(node expr.Expr, r parser.FunctionExpr) ([]expr.Expr, error) {
 			return node.(plan.InstalledPgPrewarmExpr).Args[:len(r.Args)], nil
 		},
 	},
-	reflect.TypeFor[plan.InstalledAutoprewarmExpr](): {
+	plan.InstalledKindAutoprewarm: {
 		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
 			if capture.Procedure == nil || view.CatalogOwner() == nil || capture.Ref != view.Domain().Ref(view.Epoch(), capture.Procedure.Address()) {
 				return fmt.Errorf("stuntgres: invalid installed autoprewarm reference")
@@ -1020,27 +1020,27 @@ var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
 		},
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPgFreespaceExpr](): {
+	plan.InstalledKindPgFreespace: {
 		validate:   installedIdentityValidator(extension.ValidatePgFreespaceIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPgBuffercacheEvictionExpr](): {
+	plan.InstalledKindPgBuffercacheEviction: {
 		validate:   installedIdentityValidator(extension.ValidatePgBuffercacheIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPgBuffercacheAggregateExpr](): {
+	plan.InstalledKindPgBuffercacheAggregate: {
 		validate:   installedIdentityValidator(extension.ValidatePgBuffercacheIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPgvisibilityExpr](): {
+	plan.InstalledKindPgvisibility: {
 		validate:   installedIdentityValidator(extension.ValidatePgvisibilityIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPgsurgeryExpr](): {
+	plan.InstalledKindPgsurgery: {
 		validate:   installedIdentityValidator(extension.ValidatePgsurgeryIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledDblinkGetResultExpr](): {
+	plan.InstalledKindDblinkGetResult: {
 		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
 			if err := extension.ValidateDblinkIdentity(view, capture.Procedure, capture.Ref); err != nil {
 				return err
@@ -1049,7 +1049,7 @@ var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
 		},
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledDblinkFetchExpr](): {
+	plan.InstalledKindDblinkFetch: {
 		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
 			if err := extension.ValidateDblinkIdentity(view, capture.Procedure, capture.Ref); err != nil {
 				return err
@@ -1058,15 +1058,15 @@ var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
 		},
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledDblinkCursorExpr](): {
+	plan.InstalledKindDblinkCursor: {
 		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledDblinkAsyncExpr](): {
+	plan.InstalledKindDblinkAsync: {
 		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledDblinkQueryExpr](): {
+	plan.InstalledKindDblinkQuery: {
 		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
 			if err := extension.ValidateDblinkIdentity(view, capture.Procedure, capture.Ref); err != nil {
 				return err
@@ -1075,71 +1075,71 @@ var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
 		},
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledDblinkConnectionExpr](): {
+	plan.InstalledKindDblinkConnection: {
 		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledDblinkNotifyExpr](): {
+	plan.InstalledKindDblinkNotify: {
 		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
 		captureRef: true,
 		protocol:   true,
 	},
-	reflect.TypeFor[plan.InstalledDblinkBuildSQLDeleteExpr](): {
+	plan.InstalledKindDblinkBuildSQLDelete: {
 		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledDblinkBuildSQLInsertExpr](): {
+	plan.InstalledKindDblinkBuildSQLInsert: {
 		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledDblinkBuildSQLUpdateExpr](): {
+	plan.InstalledKindDblinkBuildSQLUpdate: {
 		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPgstattupleExpr](): {
+	plan.InstalledKindPgstattuple: {
 		validate:   installedIdentityValidator(extension.ValidatePgstattupleIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPgstattupleStatsExpr](): {
+	plan.InstalledKindPgstattupleStats: {
 		validate:   installedIdentityValidator(extension.ValidatePgstattupleIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPageinspectExpr](): {
+	plan.InstalledKindPageinspect: {
 		validate:   installedIdentityValidator(extension.ValidatePageinspectIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPgrowlocksExpr](): {
+	plan.InstalledKindPgrowlocks: {
 		validate:   installedIdentityValidator(extension.ValidatePgrowlocksIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledDblinkGetPkeyExpr](): {
+	plan.InstalledKindDblinkGetPkey: {
 		validate:   installedIdentityValidator(extension.ValidateDblinkIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPgStatStatementsExpr](): {
+	plan.InstalledKindPgStatStatements: {
 		validate:   installedProcedureValidator(extension.StockPgStatStatements.ValidateProcedure),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPgStatStatementsResetExpr](): {
+	plan.InstalledKindPgStatStatementsReset: {
 		validate:   installedProcedureValidator(extension.StockPgStatStatements.ValidateProcedure),
 		captureRef: true,
 		children: func(node expr.Expr, r parser.FunctionExpr) ([]expr.Expr, error) {
 			return node.(plan.InstalledPgStatStatementsResetExpr).WrittenArguments(r)
 		},
 	},
-	reflect.TypeFor[plan.InstalledPgpArmorHeadersExpr](): {
+	plan.InstalledKindPgpArmorHeaders: {
 		validate:   installedIdentityValidator(extension.ValidatePgpArmorHeadersIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledTablefuncCrosstabExpr](): {
+	plan.InstalledKindTablefuncCrosstab: {
 		validate:   installedIdentityValidator(extension.ValidateTablefuncIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledXML2XPathTableExpr](): {
+	plan.InstalledKindXML2XPathTable: {
 		validate:   installedIdentityValidator(extension.ValidateXML2XPathTableIdentity),
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledPgBuffercacheExpr](): {
+	plan.InstalledKindPgBuffercache: {
 		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
 			if err := extension.ValidatePgBuffercacheIdentity(view, capture.Procedure, capture.Ref); err != nil {
 				return err
@@ -1148,16 +1148,16 @@ var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
 		},
 		captureRef: true,
 	},
-	reflect.TypeFor[plan.InstalledAmcheckExpr](): {
+	plan.InstalledKindAmcheck: {
 		validate: installedIdentityValidator(extension.ValidateAmcheckIdentity),
 	},
-	reflect.TypeFor[plan.InstalledEarthPointExpr]():  {},
-	reflect.TypeFor[plan.InstalledEarthExpr]():       {},
-	reflect.TypeFor[plan.InstalledCubeExpr]():        {},
-	reflect.TypeFor[plan.InstalledSoundexExpr]():     {},
-	reflect.TypeFor[plan.InstalledMetaphoneExpr]():   {},
-	reflect.TypeFor[plan.InstalledLevenshteinExpr](): {},
-	reflect.TypeFor[plan.InstalledXML2Expr](): {
+	plan.InstalledKindEarthPoint:  {},
+	plan.InstalledKindEarth:       {},
+	plan.InstalledKindCube:        {},
+	plan.InstalledKindSoundex:     {},
+	plan.InstalledKindMetaphone:   {},
+	plan.InstalledKindLevenshtein: {},
+	plan.InstalledKindXML2: {
 		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
 			n := node.(plan.InstalledXML2Expr)
 			if !ValidInstalledXML2Shape(n) || capture.Ref.Domain() != view.Domain() || capture.Ref.Epoch != view.Epoch() {
@@ -1166,7 +1166,7 @@ var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
 			return extension.StockXML2.ValidateProcedure(view, capture.Procedure)
 		},
 	},
-	reflect.TypeFor[plan.InstalledSSLInfoExpr](): {
+	plan.InstalledKindSSLInfo: {
 		validate: func(view catalog.Read, node expr.Expr, capture plan.RoutineCapture) error {
 			n := node.(plan.InstalledSSLInfoExpr)
 			if !ValidInstalledSSLInfoShape(n) || capture.Ref.Domain() != view.Domain() || capture.Ref.Epoch != view.Epoch() {
@@ -1175,11 +1175,11 @@ var installedViewLiteralSpecs = map[reflect.Type]installedViewLiteralSpec{
 			return extension.StockSSLInfo.ValidateProcedure(view, capture.Procedure)
 		},
 	},
-	reflect.TypeFor[plan.InstalledUUIDOsspExpr](): {
+	plan.InstalledKindUUIDOssp: {
 		children: installedUUIDOsspChildren,
 	},
-	reflect.TypeFor[plan.InstalledCryptoExpr](): {},
-	reflect.TypeFor[plan.InstalledTextExpr]():   {},
+	plan.InstalledKindCrypto: {},
+	plan.InstalledKindText:   {},
 }
 
 // installedWrapper handles the installed-routine wrappers that capture view
@@ -1189,7 +1189,11 @@ func (w *viewLiteralWalker) installedWrapper(ch viewLiteralChildren, r parser.Fu
 	if w.bound == nil {
 		return false, nil
 	}
-	spec, ok := installedViewLiteralSpecs[reflect.TypeOf(w.bound)]
+	kind, installed := plan.InstalledKindOf(w.bound)
+	if !installed {
+		return false, nil
+	}
+	spec, ok := installedViewLiteralSpecs[kind]
 	if !ok {
 		return false, nil
 	}

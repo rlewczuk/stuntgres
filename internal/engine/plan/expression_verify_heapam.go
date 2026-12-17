@@ -72,3 +72,5 @@ func (n InstalledVerifyHeapamExpr) SameGroup(other expr.Expr, same func(expr.Exp
 	}
 	return true
 }
+
+func (InstalledVerifyHeapamExpr) InstalledKind() InstalledKind { return InstalledKindVerifyHeapam }

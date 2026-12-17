@@ -148,3 +148,9 @@ func (n InstalledDblinkGetResultExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledDblinkGetResultExpr")
 	s.JumbleText(n.Signature())
 }
+
+func (InstalledDblinkAsyncExpr) InstalledKind() InstalledKind { return InstalledKindDblinkAsync }
+
+func (InstalledDblinkGetResultExpr) InstalledKind() InstalledKind {
+	return InstalledKindDblinkGetResult
+}

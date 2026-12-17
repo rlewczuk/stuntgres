@@ -47,3 +47,5 @@ func (n InstalledAmcheckExpr) Rebuild(info expr.Info, children []expr.Expr) (exp
 	n.Amcheck = call.(functions.Amcheck)
 	return n, nil
 }
+
+func (InstalledAmcheckExpr) InstalledKind() InstalledKind { return InstalledKindAmcheck }

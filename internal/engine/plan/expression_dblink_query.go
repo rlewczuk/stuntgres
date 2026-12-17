@@ -90,3 +90,5 @@ func (n InstalledDblinkQueryExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledDblinkQueryExpr")
 	s.JumbleText(n.Signature())
 }
+
+func (InstalledDblinkQueryExpr) InstalledKind() InstalledKind { return InstalledKindDblinkQuery }

@@ -165,3 +165,7 @@ func (n PostgresFDWConnectionExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.PostgresFDWConnectionExpr")
 	s.JumbleUint64(uint64(n.Operation))
 }
+
+func (PostgresFDWConnectionExpr) InstalledKind() InstalledKind {
+	return InstalledKindPostgresFDWConnection
+}

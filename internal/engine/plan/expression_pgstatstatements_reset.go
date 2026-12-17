@@ -75,3 +75,7 @@ func (n InstalledPgStatStatementsResetExpr) SameGroup(other expr.Expr, same func
 	}
 	return true
 }
+
+func (InstalledPgStatStatementsResetExpr) InstalledKind() InstalledKind {
+	return InstalledKindPgStatStatementsReset
+}

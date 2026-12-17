@@ -46,3 +46,5 @@ func (e InstalledCubeSpatialExpr) SameGroup(other expr.Expr, same func(a, b expr
 	o, ok := other.(InstalledCubeSpatialExpr)
 	return ok && e.Procedure == o.Procedure && e.Ref == o.Ref && e.CubeSpatial.SameGroup(o.CubeSpatial, same, definition)
 }
+
+func (InstalledCubeSpatialExpr) InstalledKind() InstalledKind { return InstalledKindCubeSpatial }

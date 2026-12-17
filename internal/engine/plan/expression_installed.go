@@ -280,3 +280,15 @@ func (e InstalledSoundexExpr) SameGroup(other expr.Expr, same func(a, b expr.Exp
 	o, ok := other.(InstalledSoundexExpr)
 	return ok && sameInstalledRevision(e.RoutineCapture, o.RoutineCapture) && e.Function == o.Function && sameInstalledArgs(e.Args, o.Args, same)
 }
+
+func (InstalledCryptoExpr) InstalledKind() InstalledKind { return InstalledKindCrypto }
+
+func (InstalledLevenshteinExpr) InstalledKind() InstalledKind { return InstalledKindLevenshtein }
+
+func (InstalledMetaphoneExpr) InstalledKind() InstalledKind { return InstalledKindMetaphone }
+
+func (InstalledSoundexExpr) InstalledKind() InstalledKind { return InstalledKindSoundex }
+
+func (InstalledTextExpr) InstalledKind() InstalledKind { return InstalledKindText }
+
+func (InstalledUUIDOsspExpr) InstalledKind() InstalledKind { return InstalledKindUUIDOssp }

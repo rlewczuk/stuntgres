@@ -209,3 +209,5 @@ func (n RangeConstructorExpr) OpenSource(c expr.Context) (expr.SourceCursor, err
 	return expr.EvaluatedSource(n.Eval(c))
 }
 func (n RangeConstructorExpr) ScalarSourceOutName() string { return n.Procedure.Name() }
+
+func (RangeConstructorExpr) InstalledKind() InstalledKind { return InstalledKindRangeConstructor }

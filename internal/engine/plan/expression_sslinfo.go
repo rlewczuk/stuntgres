@@ -53,3 +53,5 @@ func (n InstalledSSLInfoExpr) SameSourceOccurrence(other expr.Expr) bool {
 	_, set := n.SourceAllowed()
 	return ok && set && n.Name == o.Name && n.Ref == o.Ref && n.Procedure == o.Procedure && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())
 }
+
+func (InstalledSSLInfoExpr) InstalledKind() InstalledKind { return InstalledKindSSLInfo }

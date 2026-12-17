@@ -63,3 +63,5 @@ func (n InstalledPgBuffercacheExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledPgBuffercacheExpr")
 	s.JumbleUint64(uint64(n.Kind))
 }
+
+func (InstalledPgBuffercacheExpr) InstalledKind() InstalledKind { return InstalledKindPgBuffercache }

@@ -179,3 +179,5 @@ func (n SQLRoutineExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	}
 	return runtime.EvalSQLRoutine(n)
 }
+
+func (SQLRoutineExpr) InstalledKind() InstalledKind { return InstalledKindSQLRoutine }

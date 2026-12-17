@@ -85,3 +85,5 @@ func (n InstalledXML2XPathTableExpr) SameGroup(other expr.Expr, same func(expr.E
 func (InstalledXML2XPathTableExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledXML2XPathTableExpr")
 }
+
+func (InstalledXML2XPathTableExpr) InstalledKind() InstalledKind { return InstalledKindXML2XPathTable }

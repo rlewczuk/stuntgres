@@ -90,3 +90,5 @@ func (n InstalledConnectbyExpr) SameGroup(other expr.Expr, same func(expr.Expr, 
 	}
 	return true
 }
+
+func (InstalledConnectbyExpr) InstalledKind() InstalledKind { return InstalledKindConnectby }

@@ -46,3 +46,5 @@ func (e InstalledSegIntervalExpr) SameGroup(other expr.Expr, same func(a, b expr
 	o, ok := other.(InstalledSegIntervalExpr)
 	return ok && e.Procedure == o.Procedure && e.Ref == o.Ref && e.SegInterval.SameGroup(o.SegInterval, same, definition)
 }
+
+func (InstalledSegIntervalExpr) InstalledKind() InstalledKind { return InstalledKindSegInterval }

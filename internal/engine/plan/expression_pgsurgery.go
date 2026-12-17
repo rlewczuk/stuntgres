@@ -47,3 +47,5 @@ func (n InstalledPgsurgeryExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgsurgeryExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.Slots == o.Slots && n.Operation == o.Operation && n.ResultUsage() == o.ResultUsage()
 }
+
+func (InstalledPgsurgeryExpr) InstalledKind() InstalledKind { return InstalledKindPgsurgery }

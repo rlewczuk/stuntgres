@@ -152,3 +152,7 @@ func (n InstalledDblinkFetchExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledDblinkFetchExpr")
 	s.JumbleText(n.Signature())
 }
+
+func (InstalledDblinkCursorExpr) InstalledKind() InstalledKind { return InstalledKindDblinkCursor }
+
+func (InstalledDblinkFetchExpr) InstalledKind() InstalledKind { return InstalledKindDblinkFetch }

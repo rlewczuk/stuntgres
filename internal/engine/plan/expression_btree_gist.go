@@ -86,3 +86,5 @@ func (e InstalledBtreeGiSTExpr) Written(kind expr.WrittenKind) (expr.WrittenOper
 	}
 	return expr.WrittenOperands{Inline: e.Args, Count: e.arity(), SelectedImplicit: true}, true, nil
 }
+
+func (InstalledBtreeGiSTExpr) InstalledKind() InstalledKind { return InstalledKindBtreeGiST }

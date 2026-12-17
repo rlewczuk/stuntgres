@@ -208,3 +208,5 @@ func (e InstalledCubeExpr) SameGroup(other expr.Expr, same func(expr.Expr, expr.
 	}
 	return true
 }
+
+func (InstalledCubeExpr) InstalledKind() InstalledKind { return InstalledKindCube }

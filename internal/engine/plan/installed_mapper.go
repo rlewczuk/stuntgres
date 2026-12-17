@@ -2,7 +2,6 @@ package plan
 
 import (
 	"fmt"
-	"reflect"
 
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
@@ -109,13 +108,13 @@ type installedBoundTreeSpec struct {
 	suffix    func(expr.Expr) string
 }
 
-var installedBoundTreeSpecs = map[reflect.Type]installedBoundTreeSpec{
-	reflect.TypeFor[InstalledEarthExpr](): {
+var installedBoundTreeSpecs = map[InstalledKind]installedBoundTreeSpec{
+	InstalledKindEarth: {
 		tag:       "InstalledEarth",
 		signature: true,
 		validate:  func(node expr.Expr) error { return node.(InstalledEarthExpr).ValidateStoredProvider() },
 	},
-	reflect.TypeFor[InstalledCubeExpr](): {
+	InstalledKindCube: {
 		tag:       "InstalledCube",
 		signature: true,
 		validate: func(node expr.Expr) error {
@@ -125,69 +124,73 @@ var installedBoundTreeSpecs = map[reflect.Type]installedBoundTreeSpec{
 			return nil
 		},
 	},
-	reflect.TypeFor[InstalledSoundexExpr](): {
+	InstalledKindSoundex: {
 		tag:       "InstalledSoundex",
 		signature: true,
 	},
-	reflect.TypeFor[InstalledMetaphoneExpr](): {
+	InstalledKindMetaphone: {
 		tag:       "InstalledMetaphone",
 		signature: true,
 	},
-	reflect.TypeFor[InstalledLevenshteinExpr](): {
+	InstalledKindLevenshtein: {
 		tag:       "InstalledLevenshtein",
 		signature: true,
 	},
-	reflect.TypeFor[InstalledXML2Expr](): {
+	InstalledKindXML2: {
 		tag:    "InstalledXML2",
 		suffix: func(node expr.Expr) string { return node.(InstalledXML2Expr).Name },
 	},
-	reflect.TypeFor[InstalledSSLInfoExpr](): {
+	InstalledKindSSLInfo: {
 		tag:    "InstalledSSLInfo",
 		suffix: func(node expr.Expr) string { return node.(InstalledSSLInfoExpr).Name },
 	},
-	reflect.TypeFor[InstalledUUIDOsspExpr](): {
+	InstalledKindUUIDOssp: {
 		tag: "InstalledUUIDOssp",
 	},
-	reflect.TypeFor[InstalledCryptoExpr](): {
+	InstalledKindCrypto: {
 		tag:       "InstalledCrypto",
 		signature: true,
 	},
-	reflect.TypeFor[InstalledEarthPointExpr](): {
+	InstalledKindEarthPoint: {
 		tag:       "InstalledEarthPoint",
 		signature: true,
 	},
-	reflect.TypeFor[InstalledBtreeGiSTExpr](): {
+	InstalledKindBtreeGiST: {
 		tag: "InstalledBtreeGiST",
 	},
-	reflect.TypeFor[InstalledCubeSpatialExpr](): {
+	InstalledKindCubeSpatial: {
 		tag:       "InstalledCubeSpatial",
 		signature: true,
 	},
-	reflect.TypeFor[InstalledSegIntervalExpr](): {
+	InstalledKindSegInterval: {
 		tag:       "InstalledSegInterval",
 		signature: true,
 	},
-	reflect.TypeFor[RangeConstructorExpr](): {
+	InstalledKindRangeConstructor: {
 		tag:    "RangeConstructor",
 		suffix: func(node expr.Expr) string { return string(node.(RangeConstructorExpr).Procedure.Signature) },
 	},
-	reflect.TypeFor[SQLRoutineExpr](): {
+	InstalledKindSQLRoutine: {
 		tag:    "SQLRoutine",
 		suffix: func(node expr.Expr) string { return string(node.(SQLRoutineExpr).Procedure.Signature) },
 	},
-	reflect.TypeFor[InstalledTextExpr](): {
+	InstalledKindText: {
 		tag: "InstalledFunction",
 	},
-	reflect.TypeFor[InstalledPgStatStatementsExpr](): {
+	InstalledKindPgStatStatements: {
 		tag: "InstalledPgStatStatements",
 	},
-	reflect.TypeFor[InstalledPgStatStatementsResetExpr](): {
+	InstalledKindPgStatStatementsReset: {
 		tag: "InstalledPgStatStatementsReset",
 	},
 }
 
 func installedBoundTree(node expr.Expr) (string, []expr.Expr, bool, error) {
-	spec, ok := installedBoundTreeSpecs[reflect.TypeOf(node)]
+	kind, installed := InstalledKindOf(node)
+	if !installed {
+		return "", nil, false, nil
+	}
+	spec, ok := installedBoundTreeSpecs[kind]
 	if !ok {
 		return "", nil, false, nil
 	}

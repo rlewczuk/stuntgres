@@ -85,3 +85,5 @@ func (n InstalledAutoprewarmExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledAutoprewarmExpr")
 	s.JumbleUint64(uint64(n.Kind))
 }
+
+func (InstalledAutoprewarmExpr) InstalledKind() InstalledKind { return InstalledKindAutoprewarm }

@@ -70,3 +70,5 @@ func (n InstalledPgFreespaceExpr) SameSourceOccurrence(other expr.Expr) bool {
 		n.Slots == o.Slots &&
 		(n.ResultUsage() == o.ResultUsage() || n.Kind.Set() && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()))
 }
+
+func (InstalledPgFreespaceExpr) InstalledKind() InstalledKind { return InstalledKindPgFreespace }

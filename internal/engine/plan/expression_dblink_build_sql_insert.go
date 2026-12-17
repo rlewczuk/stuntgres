@@ -56,3 +56,7 @@ func (n InstalledDblinkBuildSQLInsertExpr) SameSourceOccurrence(other expr.Expr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.ResultUsage() == o.ResultUsage()
 }
 func (InstalledDblinkBuildSQLInsertExpr) ScalarSourceOutName() string { return "" }
+
+func (InstalledDblinkBuildSQLInsertExpr) InstalledKind() InstalledKind {
+	return InstalledKindDblinkBuildSQLInsert
+}

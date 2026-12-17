@@ -65,3 +65,5 @@ func (n InstalledDblinkGetPkeyExpr) SameGroup(other expr.Expr, same func(expr.Ex
 	o, ok := other.(InstalledDblinkGetPkeyExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.ResultUsage() == o.ResultUsage() && same(n.Arg, o.Arg)
 }
+
+func (InstalledDblinkGetPkeyExpr) InstalledKind() InstalledKind { return InstalledKindDblinkGetPkey }

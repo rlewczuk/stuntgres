@@ -83,3 +83,7 @@ func (n InstalledTablefuncNormalExpr) SameGroup(other expr.Expr, same func(expr.
 	}
 	return true
 }
+
+func (InstalledTablefuncNormalExpr) InstalledKind() InstalledKind {
+	return InstalledKindTablefuncNormal
+}

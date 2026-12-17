@@ -63,3 +63,7 @@ func (n InstalledPgpArmorHeadersExpr) SameGroup(other expr.Expr, same func(expr.
 	o, ok := other.(InstalledPgpArmorHeadersExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) && same(n.Arg, o.Arg)
 }
+
+func (InstalledPgpArmorHeadersExpr) InstalledKind() InstalledKind {
+	return InstalledKindPgpArmorHeaders
+}

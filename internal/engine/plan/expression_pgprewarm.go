@@ -51,3 +51,5 @@ func (n InstalledPgPrewarmExpr) SameSourceOccurrence(other expr.Expr) bool {
 func (InstalledPgPrewarmExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledPgPrewarmExpr")
 }
+
+func (InstalledPgPrewarmExpr) InstalledKind() InstalledKind { return InstalledKindPgPrewarm }

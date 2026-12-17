@@ -68,3 +68,5 @@ func (n InstalledDblinkNotifyExpr) SameGroup(other expr.Expr, same func(expr.Exp
 func (InstalledDblinkNotifyExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledDblinkNotifyExpr")
 }
+
+func (InstalledDblinkNotifyExpr) InstalledKind() InstalledKind { return InstalledKindDblinkNotify }

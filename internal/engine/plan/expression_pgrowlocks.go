@@ -63,3 +63,5 @@ func (n InstalledPgrowlocksExpr) SameGroup(other expr.Expr, same func(expr.Expr,
 	o, ok := other.(InstalledPgrowlocksExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && same(n.Arg, o.Arg)
 }
+
+func (InstalledPgrowlocksExpr) InstalledKind() InstalledKind { return InstalledKindPgrowlocks }

@@ -73,3 +73,5 @@ func (n InstalledPageinspectExpr) ScalarSourceOutName() string {
 	}
 	return n.Procedure.Name()
 }
+
+func (InstalledPageinspectExpr) InstalledKind() InstalledKind { return InstalledKindPageinspect }

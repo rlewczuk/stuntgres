@@ -67,3 +67,5 @@ func (n InstalledXML2Expr) SameGroup(other expr.Expr, same func(expr.Expr, expr.
 	return ok && n.Procedure == o.Procedure && n.Kernel == o.Kernel && n.Ref == o.Ref && n.XML2.SameGroup(o.XML2, same, definition)
 }
 func (InstalledXML2Expr) JumbleFields(s expr.StatementFields) { s.JumbleText("plan.InstalledXML2Expr") }
+
+func (InstalledXML2Expr) InstalledKind() InstalledKind { return InstalledKindXML2 }

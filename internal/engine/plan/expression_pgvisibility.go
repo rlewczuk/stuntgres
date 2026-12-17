@@ -78,3 +78,5 @@ func (n InstalledPgvisibilityExpr) SameSourceOccurrence(other expr.Expr) bool {
 	}
 	return sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())
 }
+
+func (InstalledPgvisibilityExpr) InstalledKind() InstalledKind { return InstalledKindPgvisibility }

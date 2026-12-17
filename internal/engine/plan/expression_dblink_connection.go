@@ -60,3 +60,7 @@ func (n InstalledDblinkConnectionExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledDblinkConnectionExpr")
 	n.DblinkConnection.JumbleFields(s)
 }
+
+func (InstalledDblinkConnectionExpr) InstalledKind() InstalledKind {
+	return InstalledKindDblinkConnection
+}

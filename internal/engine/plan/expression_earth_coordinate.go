@@ -72,3 +72,5 @@ func (e InstalledEarthExpr) SameGroup(other expr.Expr, same func(expr.Expr, expr
 	}
 	return true
 }
+
+func (InstalledEarthExpr) InstalledKind() InstalledKind { return InstalledKindEarth }

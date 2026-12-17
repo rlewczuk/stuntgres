@@ -46,3 +46,5 @@ func (e InstalledEarthPointExpr) SameGroup(other expr.Expr, same func(a, b expr.
 	o, ok := other.(InstalledEarthPointExpr)
 	return ok && e.Procedure == o.Procedure && e.Ref == o.Ref && e.EarthPoint.SameGroup(o.EarthPoint, same, definition)
 }
+
+func (InstalledEarthPointExpr) InstalledKind() InstalledKind { return InstalledKindEarthPoint }

@@ -64,3 +64,5 @@ func (n InstalledAutoincExpr) SameGroup(other expr.Expr, same func(expr.Expr, ex
 	o, ok := other.(InstalledAutoincExpr)
 	return ok && n.Procedure == o.Procedure && n.Ref == o.Ref && n.TriggerBuiltin.SameGroup(o.TriggerBuiltin, same, definition)
 }
+
+func (InstalledAutoincExpr) InstalledKind() InstalledKind { return InstalledKindAutoinc }

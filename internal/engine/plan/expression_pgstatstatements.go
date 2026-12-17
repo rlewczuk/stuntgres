@@ -61,3 +61,7 @@ func (n InstalledPgStatStatementsExpr) SameGroup(other expr.Expr, same func(expr
 	o, ok := other.(InstalledPgStatStatementsExpr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.InfoOnly == o.InfoOnly && (n.InfoOnly || same(n.ShowText, o.ShowText))
 }
+
+func (InstalledPgStatStatementsExpr) InstalledKind() InstalledKind {
+	return InstalledKindPgStatStatements
+}

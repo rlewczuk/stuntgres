@@ -54,3 +54,7 @@ func (n InstalledPgstattupleStatsExpr) SameSourceOccurrence(other expr.Expr) boo
 		sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())
 }
 func (n InstalledPgstattupleStatsExpr) ScalarSourceOutName() string { return n.Procedure.Name() }
+
+func (InstalledPgstattupleStatsExpr) InstalledKind() InstalledKind {
+	return InstalledKindPgstattupleStats
+}

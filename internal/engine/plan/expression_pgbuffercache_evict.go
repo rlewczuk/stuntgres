@@ -105,3 +105,7 @@ func (n InstalledPgBuffercacheEvictionExpr) SameGroup(other expr.Expr, same func
 func (n InstalledPgBuffercacheEvictionExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledPgBuffercacheEvictionExpr")
 }
+
+func (InstalledPgBuffercacheEvictionExpr) InstalledKind() InstalledKind {
+	return InstalledKindPgBuffercacheEviction
+}

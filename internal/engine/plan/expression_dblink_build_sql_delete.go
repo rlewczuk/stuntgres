@@ -56,3 +56,7 @@ func (n InstalledDblinkBuildSQLDeleteExpr) SameSourceOccurrence(other expr.Expr)
 	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.ResultUsage() == o.ResultUsage()
 }
 func (InstalledDblinkBuildSQLDeleteExpr) ScalarSourceOutName() string { return "" }
+
+func (InstalledDblinkBuildSQLDeleteExpr) InstalledKind() InstalledKind {
+	return InstalledKindDblinkBuildSQLDelete
+}
