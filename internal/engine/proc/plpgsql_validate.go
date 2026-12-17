@@ -211,44 +211,15 @@ func (c *plValidator) checkInstructionShape(scopes []*PLBlock, instruction PLIns
 		!plSourceSpan(c.d.Source, raw.Expression, raw.ExpressionStart, raw.ExpressionEnd, raw.ExpressionDelimiter) {
 		return invalidPLProgram()
 	}
-	if (instruction.ReturnNext != nil) != (raw.ReturnNext != nil) {
-		return invalidPLProgram()
-	}
-	if (instruction.Transaction != nil) != (raw.Transaction != nil) {
-		return invalidPLProgram()
-	}
-	if (instruction.Dynamic != nil) != (raw.Dynamic != nil) {
-		return invalidPLProgram()
-	}
-	if (instruction.Diagnostics != nil) != (raw.Diagnostics != nil) {
-		return invalidPLProgram()
-	}
-	if (instruction.SQL != nil) != (raw.SQL != nil) {
-		return invalidPLProgram()
-	}
-	if (instruction.Into != nil) != (raw.Into != nil) {
-		return invalidPLProgram()
-	}
-	if (instruction.IntegerFor != nil) != (raw.IntegerFor != nil) {
-		return invalidPLProgram()
-	}
-	if (instruction.While != nil) != (raw.While != nil) {
-		return invalidPLProgram()
-	}
 	if raw.Cursor != nil && raw.QueryLoop != nil && !raw.QueryLoop.HasCursorAlternative(raw.Cursor) {
 		return invalidPLProgram()
 	}
 	cursor := c.p.useCursorStatement(raw, scopes)
 	queryLoop := raw.QueryLoop != nil && !cursor
-	if (instruction.Foreach != nil) != (raw.Foreach != nil) ||
-		(instruction.QueryLoop != nil) != queryLoop ||
-		(instruction.Cursor != nil) != cursor ||
-		(instruction.Loop != nil) != (raw.Loop != nil) ||
-		(instruction.Transfer != nil) != (raw.Transfer != nil) {
-		return invalidPLProgram()
-	}
-	if (instruction.Raise != nil) != (raw.Raise != nil) || (instruction.Assert != nil) != (raw.Assert != nil) {
-		return invalidPLProgram()
+	for _, variant := range plInstructionVariants {
+		if variant.shapeCheck && variant.checkedPresent(instruction) != variant.rawPresent(raw, cursor, queryLoop) {
+			return invalidPLProgram()
+		}
 	}
 	if err := c.diagnostics.target(c.p, c.d.Source, raw, scopes); err != nil {
 		return invalidPLProgram()
@@ -257,30 +228,8 @@ func (c *plValidator) checkInstructionShape(scopes []*PLBlock, instruction PLIns
 		return invalidPLProgram()
 	}
 	variants := 0
-	for _, present := range []bool{
-		raw.Transaction != nil,
-		raw.Dynamic != nil,
-		raw.Diagnostics != nil,
-		raw.SQL != nil,
-		raw.Into != nil,
-		raw.IntegerFor != nil,
-		raw.Foreach != nil,
-		raw.Raise != nil,
-		raw.Assert != nil,
-		queryLoop,
-		raw.Block != nil,
-		raw.Loop != nil,
-		raw.While != nil,
-		raw.Transfer != nil,
-		raw.If != nil,
-		raw.Case != nil,
-		cursor,
-		raw.Return,
-		raw.ReturnNext != nil,
-		raw.Rethrow,
-		raw.Target != nil,
-	} {
-		if present {
+	for _, variant := range plInstructionVariants {
+		if variant.rawPresent(raw, cursor, queryLoop) {
 			variants++
 		}
 	}
@@ -390,32 +339,25 @@ func (p *PLProgram) SameLayout(other *PLProgram) bool {
 	return true
 }
 
-func onlyPLInstructionPayload(in PLInstruction, raw *parser.PLStatement, clear func(*PLInstruction)) bool {
-	if clear != nil {
-		clear(&in)
+func onlyPLInstructionPayload(in PLInstruction, raw *parser.PLStatement, kind plInstructionKind) bool {
+	variant := plInstructionVariantFor(kind)
+	if variant == nil {
+		return false
+	}
+	if variant.clearChecked != nil {
+		variant.clearChecked(&in)
 	}
 	return in.Block == nil && raw.Expression == nil && emptyPLInstructionPayload(in)
 }
 
 func emptyPLInstructionPayload(in PLInstruction) bool {
-	return in.ReturnNext == nil &&
-		in.Transaction == nil &&
-		in.Dynamic == nil &&
-		in.Diagnostics == nil &&
-		in.SQL == nil &&
-		in.Into == nil &&
-		in.IntegerFor == nil &&
-		in.Foreach == nil &&
-		in.Raise == nil &&
-		in.Assert == nil &&
-		in.QueryLoop == nil &&
-		in.Query == nil &&
-		in.Cursor == nil &&
-		in.If == nil &&
-		in.Case == nil &&
-		in.Loop == nil &&
-		in.While == nil &&
-		in.Transfer == nil &&
-		in.Target.Slot == 0 &&
-		len(in.Target.Steps) == 0
+	if in.Query != nil {
+		return false
+	}
+	for _, variant := range plInstructionVariants {
+		if variant.emptyPayload && variant.checkedPresent(in) {
+			return false
+		}
+	}
+	return true
 }

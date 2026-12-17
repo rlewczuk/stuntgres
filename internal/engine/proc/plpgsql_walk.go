@@ -197,45 +197,47 @@ func (r *PLRun) Statements(statements []PLInstruction) (sqltype.Value, PLFlow, e
 		var value sqltype.Value
 		var flow PLFlow
 		var err error
-		switch {
-		case instruction.ReturnNext != nil:
+		switch instruction.kind() {
+		case plInstructionReturnNext:
 			err = r.returnNext(instruction)
-		case instruction.Transaction != nil:
+		case plInstructionTransaction:
 			err = r.Host.Transaction(instruction)
-		case instruction.Diagnostics != nil:
+		case plInstructionDiagnostics:
 			err = r.Host.Diagnostics(f, instruction)
-		case instruction.Block != nil:
+		case plInstructionBlock:
 			value, flow, err = r.Block(instruction.Block)
-		case instruction.If != nil || instruction.Case != nil:
+		case plInstructionIf, plInstructionCase:
 			value, flow, err = r.conditional(instruction)
-		case instruction.IntegerFor != nil:
+		case plInstructionIntegerFor:
 			value, flow, err = r.executePLIntegerFor(instruction)
-		case instruction.Foreach != nil:
+		case plInstructionForeach:
 			value, flow, err = r.foreach(instruction)
-		case instruction.Dynamic != nil:
+		case plInstructionDynamic:
 			err = r.Host.Dynamic(r, f, instruction)
-		case instruction.SQL != nil:
+		case plInstructionSQL:
 			err = r.Host.Command(r, f, instruction)
-		case instruction.Into != nil:
+		case plInstructionInto:
 			err = r.Host.Capture(r, f, instruction)
-		case instruction.QueryLoop != nil:
+		case plInstructionQueryLoop:
 			value, flow, err = r.forQuery(instruction)
-		case instruction.Cursor != nil:
+		case plInstructionCursor:
 			value, flow, err = r.Host.Cursor(r, f, instruction)
-		case instruction.Loop != nil || instruction.While != nil:
+		case plInstructionLoop, plInstructionWhile:
 			value, flow, err = r.executePLLoop(instruction)
-		case instruction.Transfer != nil:
+		case plInstructionTransfer:
 			value, flow, err = r.transfer(instruction)
-		case instruction.Raise != nil || instruction.Assert != nil:
+		case plInstructionRaise, plInstructionAssert:
 			err = r.Host.Message(f, instruction)
-		case instruction.Syntax.Rethrow:
+		case plInstructionRethrow:
 			err = r.rethrow(instruction)
-		case instruction.Syntax.Return:
+		case plInstructionReturn:
 			if value, err = r.returnValue(instruction); err == nil {
 				flow = PLFlow{Kind: PLReturn}
 			}
-		default:
+		case plInstructionAssignment:
 			err = r.assign(instruction)
+		case plInstructionInvalid:
+			err = invalidPLProgram()
 		}
 		if err != nil || flow.Kind != PLNormal {
 			return value, flow, err

@@ -249,7 +249,11 @@ func (c *plValidator) checkHandlers(block *PLBlock, raw *parser.PLBlock, scopes 
 
 // checkConditionalStatement checks the instruction of an IF or CASE statement.
 func (c *plValidator) checkConditionalStatement(scopes []*PLBlock, instruction PLInstruction, raw *parser.PLStatement) error {
-	if !onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.If, in.Case = nil, nil }) {
+	kind := plInstructionIf
+	if raw.Case != nil {
+		kind = plInstructionCase
+	}
+	if !onlyPLInstructionPayload(instruction, raw, kind) {
 		return invalidPLProgram()
 	}
 	checked, conditional := instruction.If, raw.If

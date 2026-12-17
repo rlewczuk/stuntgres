@@ -25,13 +25,13 @@ func (c *plValidator) checkStatements(instructions []PLInstruction, statements [
 				return err
 			}
 		case raw.Transaction != nil:
-			if !onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.Transaction = nil }) ||
+			if !onlyPLInstructionPayload(instruction, raw, plInstructionTransaction) ||
 				*instruction.Transaction != *raw.Transaction ||
 				!parser.ValidPLTransaction(raw.Transaction, raw.Pos) {
 				return invalidPLProgram()
 			}
 		case raw.Dynamic != nil:
-			if !onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.Dynamic = nil }) ||
+			if !onlyPLInstructionPayload(instruction, raw, plInstructionDynamic) ||
 				!c.p.validDynamic(c.d, raw, instruction.Dynamic, scopes, c.diagnostics) {
 				return invalidPLProgram()
 			}
@@ -69,7 +69,7 @@ func (c *plValidator) checkStatements(instructions []PLInstruction, statements [
 			}
 		case raw.Loop != nil:
 			if !raw.Loop.IsLoop ||
-				!onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.Loop = nil }) ||
+				!onlyPLInstructionPayload(instruction, raw, plInstructionLoop) ||
 				c.checkBlock(instruction.Loop, raw.Loop, scopes) != nil {
 				return invalidPLProgram()
 			}
@@ -99,7 +99,7 @@ func (c *plValidator) checkStatements(instructions []PLInstruction, statements [
 				return err
 			}
 		case raw.Rethrow:
-			if !onlyPLInstructionPayload(instruction, raw, nil) {
+			if !onlyPLInstructionPayload(instruction, raw, plInstructionRethrow) {
 				return invalidPLProgram()
 			}
 		default:
@@ -115,7 +115,7 @@ func (c *plValidator) checkStatements(instructions []PLInstruction, statements [
 func (c *plValidator) checkReturnNext(scopes []*PLBlock, instruction PLInstruction, raw *parser.PLStatement) error {
 	value := raw.ReturnNext
 	if !c.d.ReturnsSet ||
-		!onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.ReturnNext = nil }) ||
+		!onlyPLInstructionPayload(instruction, raw, plInstructionReturnNext) ||
 		!plSourceSpan(c.d.Source, value.Expression, value.Start, value.End, value.Delimiter) {
 		return invalidPLProgram()
 	}
@@ -147,7 +147,7 @@ func (c *plValidator) checkGetDiagnostics(scopes []*PLBlock, instruction PLInstr
 	expected, err := c.p.compileDiagnostics(raw.Diagnostics, scopes)
 	if err != nil ||
 		raw.Diagnostics.Pos != raw.Pos ||
-		!onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.Diagnostics = nil }) ||
+		!onlyPLInstructionPayload(instruction, raw, plInstructionDiagnostics) ||
 		!reflect.DeepEqual(expected, instruction.Diagnostics) {
 		return invalidPLProgram()
 	}
@@ -164,7 +164,7 @@ func (c *plValidator) checkSQL(scopes []*PLBlock, instruction PLInstruction, raw
 		checked.Query != q.Query ||
 		checked.Kind != q.Kind ||
 		q.Kind == parser.PLReturnQuerySQL && !c.d.ReturnsSet ||
-		!onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.SQL = nil }) ||
+		!onlyPLInstructionPayload(instruction, raw, plInstructionSQL) ||
 		!validPLSQLSource(c.d.Source, raw.Pos, q) {
 		return invalidPLProgram()
 	}
@@ -182,7 +182,7 @@ func (c *plValidator) checkInto(scopes []*PLBlock, instruction PLInstruction, ra
 		checked == nil ||
 		checked.Query != q.Query ||
 		checked.Strict != q.Strict ||
-		!onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.Into = nil }) ||
+		!onlyPLInstructionPayload(instruction, raw, plInstructionInto) ||
 		!validPLIntoSource(c.d.Source, q, position) {
 		return invalidPLProgram()
 	}
@@ -203,7 +203,11 @@ func (c *plValidator) checkInto(scopes []*PLBlock, instruction PLInstruction, ra
 
 // checkRaiseOrAssert checks a RAISE or ASSERT instruction and its operand queries.
 func (c *plValidator) checkRaiseOrAssert(scopes []*PLBlock, instruction PLInstruction, raw *parser.PLStatement) error {
-	if !onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.Raise, in.Assert = nil, nil }) {
+	kind := plInstructionRaise
+	if raw.Raise == nil {
+		kind = plInstructionAssert
+	}
+	if !onlyPLInstructionPayload(instruction, raw, kind) {
 		return invalidPLProgram()
 	}
 	operand := func(value parser.PLExpression, checked *parser.Select, required bool) bool {
@@ -237,7 +241,7 @@ func (c *plValidator) checkRaiseOrAssert(scopes []*PLBlock, instruction PLInstru
 func (c *plValidator) checkIntegerFor(scopes []*PLBlock, instruction PLInstruction, raw *parser.PLStatement) error {
 	q, checked := raw.IntegerFor, instruction.IntegerFor
 	if checked == nil ||
-		!onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.IntegerFor = nil }) ||
+		!onlyPLInstructionPayload(instruction, raw, plInstructionIntegerFor) ||
 		len(q.Targets) != 1 ||
 		q.Targets[0] == nil ||
 		len(q.TargetCommas) != 0 ||
@@ -287,7 +291,7 @@ func (c *plValidator) checkIntegerFor(scopes []*PLBlock, instruction PLInstructi
 // checkForeach checks a FOREACH loop, its targets and its body.
 func (c *plValidator) checkForeach(scopes []*PLBlock, instruction PLInstruction, raw *parser.PLStatement) error {
 	q, checked := raw.Foreach, instruction.Foreach
-	if checked == nil || !onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.Foreach = nil }) ||
+	if checked == nil || !onlyPLInstructionPayload(instruction, raw, plInstructionForeach) ||
 		len(q.Targets) == 0 || q.Source.Expression == nil || q.Source.Alias != (parser.Identifier{}) ||
 		!plSourceSpan(c.d.Source, q.Source.Expression, q.Source.Start, q.Source.End, q.Source.Delimiter) ||
 		q.Source.Delimiter.Offset+4 > len(c.d.Source) || !strings.EqualFold(c.d.Source[q.Source.Delimiter.Offset:q.Source.Delimiter.Offset+4], "loop") ||
@@ -321,7 +325,7 @@ func (c *plValidator) checkQueryLoop(scopes []*PLBlock, instruction PLInstructio
 		!q.Body.IsLoop ||
 		q.Body.Pos != q.Delimiter ||
 		checked.Query != q.Query ||
-		!onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.QueryLoop = nil }) ||
+		!onlyPLInstructionPayload(instruction, raw, plInstructionQueryLoop) ||
 		!c.advanceQueryLoopStart(raw.Pos) {
 		return invalidPLProgram()
 	}
@@ -353,7 +357,7 @@ func (c *plValidator) advanceQueryLoopStart(pos parser.Position) bool {
 func (c *plValidator) checkWhile(scopes []*PLBlock, instruction PLInstruction, raw *parser.PLStatement) error {
 	q, checked := raw.While, instruction.While
 	condition := q.Condition
-	if checked == nil || !onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.While = nil }) ||
+	if checked == nil || !onlyPLInstructionPayload(instruction, raw, plInstructionWhile) ||
 		condition.Expression == nil || !plSourceSpan(c.d.Source, condition.Expression, condition.Start, condition.End, condition.Delimiter) ||
 		condition.Delimiter.Offset+4 > len(c.d.Source) || !strings.EqualFold(c.d.Source[condition.Delimiter.Offset:condition.Delimiter.Offset+4], "loop") ||
 		q.Body == nil || !q.Body.IsLoop || q.Body.Pos != condition.Delimiter ||
@@ -368,7 +372,7 @@ func (c *plValidator) checkWhile(scopes []*PLBlock, instruction PLInstruction, r
 
 // checkCursor checks a cursor instruction and, for a cursor FOR loop, its record slot and body.
 func (c *plValidator) checkCursor(scopes []*PLBlock, instruction PLInstruction, raw *parser.PLStatement) error {
-	if instruction.Cursor == nil || !onlyPLInstructionPayload(instruction, raw, func(in *PLInstruction) { in.Cursor = nil }) {
+	if instruction.Cursor == nil || !onlyPLInstructionPayload(instruction, raw, plInstructionCursor) {
 		return invalidPLProgram()
 	}
 	if !c.p.validCursorInstruction(raw.Cursor, instruction.Cursor, scopes) {

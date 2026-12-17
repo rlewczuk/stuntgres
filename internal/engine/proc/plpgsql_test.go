@@ -103,6 +103,47 @@ func TestPLpgSQLFormalSlots(t *testing.T) {
 	}
 }
 
+func TestPLInstructionKind(t *testing.T) {
+	returnNext := &plReturnNext{}
+	for _, tc := range []struct {
+		name        string
+		instruction PLInstruction
+		want        plInstructionKind
+	}{
+		{"zero", PLInstruction{}, plInstructionInvalid},
+		{"empty_syntax", PLInstruction{Syntax: &parser.PLStatement{}}, plInstructionInvalid},
+		{"return", PLInstruction{Syntax: &parser.PLStatement{Return: true}}, plInstructionReturn},
+		{"rethrow", PLInstruction{Syntax: &parser.PLStatement{Rethrow: true}}, plInstructionRethrow},
+		{"slot_zero_assignment", PLInstruction{Syntax: &parser.PLStatement{Target: parser.LiteralExpr{}}}, plInstructionAssignment},
+		{"return_next", PLInstruction{ReturnNext: returnNext}, plInstructionReturnNext},
+		{"ambiguous", PLInstruction{Syntax: &parser.PLStatement{Return: true}, ReturnNext: returnNext}, plInstructionInvalid},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.instruction.kind(); got != tc.want {
+				t.Fatalf("kind() = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPLRunStatementsInvalidKind(t *testing.T) {
+	h := newWalkHost(t)
+	run := walkUnitRun(t, h, "BEGIN RETURN 1; END")
+	for _, tc := range []struct {
+		name        string
+		instruction PLInstruction
+	}{
+		{"zero", PLInstruction{}},
+		{"ambiguous", PLInstruction{Syntax: &parser.PLStatement{Return: true}, Transaction: &parser.PLTransaction{}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, _, err := run.Statements([]PLInstruction{tc.instruction}); err == nil {
+				t.Fatal("invalid instruction kind accepted")
+			}
+		})
+	}
+}
+
 func TestPLpgSQLFrameLifetime(t *testing.T) {
 	integer := plUnitInteger(t)
 	d := &Definition{Name: "lifetime", Result: integer.Usage(), Source: "DECLARE x integer := 1; a ALIAS FOR x; BEGIN DECLARE x integer := 2; BEGIN x := 3; END; RETURN x; END"}
