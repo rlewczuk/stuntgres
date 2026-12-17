@@ -37,7 +37,7 @@ func TestRestoreAdmitsInsertTargetIndirection(t *testing.T) {
 }
 
 func TestRestoreLanguageDDLAdmission(t *testing.T) {
-	hooks := []Hook{{Name: "schema objects", Admit: AdmitSchemaObject}}
+	hooks := []AdmitHook{{Name: "schema objects", Run: AdmitSchemaObject}}
 	for _, sql := range []string{
 		"CREATE TRUSTED LANGUAGE replay_language HANDLER pg_catalog.plpgsql_call_handler",
 		"CREATE OR REPLACE TRUSTED LANGUAGE replay_language HANDLER pg_catalog.plpgsql_call_handler INLINE pg_catalog.plpgsql_inline_handler VALIDATOR pg_catalog.plpgsql_validator",
@@ -64,7 +64,7 @@ func TestRestoreLanguageDDLAdmission(t *testing.T) {
 }
 
 func TestPgStatStatementsInstallationReplayViewAdmission(t *testing.T) {
-	hooks := []Hook{{Name: "DROP VIEW", Admit: AdmitStatement(CheckDropView)}}
+	hooks := []AdmitHook{{Name: "DROP VIEW", Run: AdmitStatement(CheckDropView)}}
 	for _, tc := range []struct {
 		sql      string
 		admitted bool
@@ -100,7 +100,7 @@ func TestPgStatStatementsInstallationReplayViewAdmission(t *testing.T) {
 // The standalone default AST carries the relation-level IF EXISTS marker, but
 // restore keeps admitting only the plain shapes the engine's dump emits.
 func TestRestoreAlterTableDefaultAdmission(t *testing.T) {
-	hooks := []Hook{{Name: "ALTER TABLE DEFAULT", Admit: AdmitStatement(CheckAlterTableDefault)}}
+	hooks := []AdmitHook{{Name: "ALTER TABLE DEFAULT", Run: AdmitStatement(CheckAlterTableDefault)}}
 	for _, tc := range []struct {
 		sql      string
 		admitted bool

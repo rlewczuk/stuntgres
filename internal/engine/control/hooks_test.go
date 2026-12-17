@@ -14,40 +14,43 @@ import (
 // hookTrace builds synthetic hooks that record the order they ran in.
 type hookTrace struct{ ran []string }
 
-func (t *hookTrace) before(name string, consumed bool, err error) Hook {
-	return Hook{Name: name, Before: func(*session.Operation, parser.Statement) (bool, error) {
+func (t *hookTrace) before(name string, consumed bool, err error) BeforeHook {
+	return BeforeHook{Name: name, Run: func(*session.Operation, parser.Statement) (bool, error) {
 		t.ran = append(t.ran, name)
 		return consumed, err
 	}}
 }
 
-func (t *hookTrace) admit(name string, answer Admission, err error) Hook {
-	return Hook{Name: name, Admit: func(*session.Operation, parser.Statement) (Admission, error) {
+func (t *hookTrace) admit(name string, answer Admission, err error) AdmitHook {
+	return AdmitHook{Name: name, Run: func(*session.Operation, parser.Statement) (Admission, error) {
 		t.ran = append(t.ran, name)
 		return answer, err
 	}}
 }
 
-func (t *hookTrace) step(name string, err error) Hook {
-	return Hook{
-		Name: name,
-		Prepare: func(*session.Operation, parser.Statement) error {
-			t.ran = append(t.ran, "prepare "+name)
-			return err
-		},
-		After: func(*session.Operation, parser.Statement, Outcome) error {
-			t.ran = append(t.ran, "after "+name)
-			return err
-		},
-		Finish: func(context.Context, *session.Operation) error {
-			t.ran = append(t.ran, "finish "+name)
-			return err
-		},
-	}
+func (t *hookTrace) prepare(name string, err error) PrepareHook {
+	return PrepareHook{Name: name, Run: func(*session.Operation, parser.Statement) error {
+		t.ran = append(t.ran, "prepare "+name)
+		return err
+	}}
 }
 
-func (t *hookTrace) decode(name string, recognized bool, err error) Hook {
-	return Hook{Name: name, Decode: func(comment string, _ parser.Position) (bool, error) {
+func (t *hookTrace) after(name string, err error) AfterHook {
+	return AfterHook{Name: name, Run: func(*session.Operation, parser.Statement, Outcome) error {
+		t.ran = append(t.ran, "after "+name)
+		return err
+	}}
+}
+
+func (t *hookTrace) finish(name string, err error) FinishHook {
+	return FinishHook{Name: name, Run: func(context.Context, *session.Operation) error {
+		t.ran = append(t.ran, "finish "+name)
+		return err
+	}}
+}
+
+func (t *hookTrace) decode(name string, recognized bool, err error) DecodeHook {
+	return DecodeHook{Name: name, Run: func(comment string, _ parser.Position) (bool, error) {
 		t.ran = append(t.ran, name+":"+comment)
 		return recognized, err
 	}}
@@ -63,12 +66,8 @@ func assertHookTrace(t *testing.T, got []string, want ...string) {
 func TestRestoreHooksBeforeStopsAtConsumeOrError(t *testing.T) {
 	failure := errors.New("before failed")
 	var trace hookTrace
-	consumed, err := runBefore([]Hook{
+	consumed, err := runBefore([]BeforeHook{
 		trace.before("first", false, nil),
-		{Name: "admit only", Admit: func(*session.Operation, parser.Statement) (Admission, error) {
-			t.Fatal("before walk ran an admit hook")
-			return NotHandled, nil
-		}},
 		trace.before("consumer", true, nil),
 		trace.before("unreached", false, nil),
 	}, nil, nil)
@@ -78,7 +77,7 @@ func TestRestoreHooksBeforeStopsAtConsumeOrError(t *testing.T) {
 	assertHookTrace(t, trace.ran, "first", "consumer")
 
 	trace = hookTrace{}
-	consumed, err = runBefore([]Hook{
+	consumed, err = runBefore([]BeforeHook{
 		trace.before("failing", false, failure),
 		trace.before("unreached", false, nil),
 	}, nil, nil)
@@ -90,7 +89,7 @@ func TestRestoreHooksBeforeStopsAtConsumeOrError(t *testing.T) {
 
 func TestRestoreHooksAdmitFirstAnswerWins(t *testing.T) {
 	var trace hookTrace
-	answer, err := runAdmit([]Hook{
+	answer, err := runAdmit([]AdmitHook{
 		trace.admit("other kind", NotHandled, nil),
 		trace.admit("repair", Consumed, nil),
 		trace.admit("unreached", Admitted, nil),
@@ -102,7 +101,7 @@ func TestRestoreHooksAdmitFirstAnswerWins(t *testing.T) {
 
 	failure := errors.New("admission failed")
 	trace = hookTrace{}
-	_, err = runAdmit([]Hook{
+	_, err = runAdmit([]AdmitHook{
 		trace.admit("failing", NotHandled, failure),
 		trace.admit("unreached", Admitted, nil),
 	}, nil, nil)
@@ -114,7 +113,7 @@ func TestRestoreHooksAdmitFirstAnswerWins(t *testing.T) {
 
 func TestRestoreHooksAdmitRejectsUnhandledStatement(t *testing.T) {
 	var trace hookTrace
-	answer, err := runAdmit([]Hook{
+	answer, err := runAdmit([]AdmitHook{
 		trace.admit("other kind", NotHandled, nil),
 	}, nil, nil)
 	var state *sqlstate.Error
@@ -127,14 +126,16 @@ func TestRestoreHooksAdmitRejectsUnhandledStatement(t *testing.T) {
 func TestRestoreHooksStepsStopAtFirstError(t *testing.T) {
 	failure := errors.New("step failed")
 	var trace hookTrace
-	hooks := []Hook{trace.step("first", nil), trace.step("failing", failure), trace.step("unreached", nil)}
-	if err := runPrepare(hooks, nil, nil); !errors.Is(err, failure) {
+	prepare := []PrepareHook{trace.prepare("first", nil), trace.prepare("failing", failure), trace.prepare("unreached", nil)}
+	after := []AfterHook{trace.after("first", nil), trace.after("failing", failure), trace.after("unreached", nil)}
+	finish := []FinishHook{trace.finish("first", nil), trace.finish("failing", failure), trace.finish("unreached", nil)}
+	if err := runPrepare(prepare, nil, nil); !errors.Is(err, failure) {
 		t.Fatalf("runPrepare error = %v, want %v", err, failure)
 	}
-	if err := runAfter(hooks, nil, nil, Outcome{}); !errors.Is(err, failure) {
+	if err := runAfter(after, nil, nil, Outcome{}); !errors.Is(err, failure) {
 		t.Fatalf("runAfter error = %v, want %v", err, failure)
 	}
-	if err := runFinish(context.Background(), hooks, nil); !errors.Is(err, failure) {
+	if err := runFinish(context.Background(), finish, nil); !errors.Is(err, failure) {
 		t.Fatalf("runFinish error = %v, want %v", err, failure)
 	}
 	assertHookTrace(t, trace.ran,
@@ -145,7 +146,7 @@ func TestRestoreHooksStepsStopAtFirstError(t *testing.T) {
 
 func TestRestoreHooksDecodeFirstRecognizedWins(t *testing.T) {
 	var trace hookTrace
-	hooks := []Hook{
+	hooks := []DecodeHook{
 		trace.decode("domain", false, nil),
 		trace.decode("owners", true, nil),
 		trace.decode("snapshot", true, nil),
@@ -156,13 +157,13 @@ func TestRestoreHooksDecodeFirstRecognizedWins(t *testing.T) {
 	assertHookTrace(t, trace.ran, "domain:c", "owners:c")
 
 	trace = hookTrace{}
-	if err := decodeComment([]Hook{trace.decode("domain", false, nil)}, "plain", parser.Position{}); err != nil {
+	if err := decodeComment([]DecodeHook{trace.decode("domain", false, nil)}, "plain", parser.Position{}); err != nil {
 		t.Fatalf("unrecognized comment: %v", err)
 	}
 
 	failure := errors.New("malformed record")
 	trace = hookTrace{}
-	err := decodeComment([]Hook{
+	err := decodeComment([]DecodeHook{
 		trace.decode("domain", false, failure),
 		trace.decode("unreached", true, nil),
 	}, "bad", parser.Position{})

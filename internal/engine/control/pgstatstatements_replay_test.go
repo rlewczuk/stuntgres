@@ -44,11 +44,11 @@ func TestPgStatStatementsInstallationReplayConsumers(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			hooks := []Hook{
-				{Name: "authorization", Admit: AdmitKind[*parser.SessionAuthorization]},
-				{Name: "extension", Admit: AdmitKind[*parser.CreateExtension]},
-				{Name: "membership", Admit: AdmitExtension},
-				{Name: "consumer retirement", Admit: AdmitStatement(CheckDropView)},
+			hooks := []AdmitHook{
+				{Name: "authorization", Run: AdmitKind[*parser.SessionAuthorization]},
+				{Name: "extension", Run: AdmitKind[*parser.CreateExtension]},
+				{Name: "membership", Run: AdmitExtension},
+				{Name: "consumer retirement", Run: AdmitStatement(CheckDropView)},
 			}
 			for _, statement := range statements {
 				if answer, err := runAdmit(hooks, nil, statement); err != nil || answer != Admitted {

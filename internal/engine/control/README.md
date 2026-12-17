@@ -36,8 +36,8 @@ authority. Historical privilege state is distinct from current ACL state.
 ## Restore
 
 `Restore(ctx, host, hooks, src)` reads and decodes input before starting an
-isolated private stage. The ordered `Hook` table supplies optional phase
-callbacks; entries share state only through the run they are bound to and
+isolated private stage. The typed `Hooks` value supplies one ordered slice per
+phase; entries share state only through the run they are bound to and
 execute on the stage, never the destination. Admission accepts only the
 generated bounded shapes, not arbitrary utility SQL under elevated authority.
 

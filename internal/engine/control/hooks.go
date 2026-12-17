@@ -21,36 +21,62 @@ const (
 // rejection is the error text for a statement no admit entry handles.
 const rejection = "restore accepts only CREATE/ALTER/DROP SCHEMA, CREATE TABLE/SEQUENCE/VIEW/INDEX/POLICY/RULE, materialized extension dependency ALTER, row-security/existing-index/eligible NOT VALID ALTER TABLE, INSERT, deferred reference DEFAULT, database-local COMMENT, generated sequence ownership/state and SET SESSION AUTHORIZATION"
 
-// Hook is one entry of Restore's hook table. Entries share state only through
-// the run they are bound to, the only channel between entries. Restore runs
-// each phase by walking the table in order and stops at the first error. Any
-// field may be nil.
-type Hook struct {
+// Hooks is Restore's hook table, split into one ordered slice per phase.
+// Entries share state only through the run they are bound to, the only channel
+// between entries. Restore runs each phase by walking its slice in order; the
+// phase policy decides where it stops.
+type Hooks struct {
+	Decode  []DecodeHook
+	Before  []BeforeHook
+	Admit   []AdmitHook
+	Prepare []PrepareHook
+	After   []AfterHook
+	Finish  []FinishHook
+}
+
+// DecodeHook reads one script line comment while the script is parsed. The
+// first entry that recognizes the comment owns it.
+type DecodeHook struct {
 	Name string // diagnostics and tests only
-	// Decode reads one script line comment while the script is parsed. The
-	// first entry that recognizes the comment owns it.
-	Decode func(comment string, position parser.Position) (recognized bool, err error)
-	// Before runs ahead of admission. A consumed statement skips the rest of
-	// its replay.
-	Before func(op *session.Operation, stmt parser.Statement) (consumed bool, err error)
-	// Admit is the statement allow-list. The first entry that does not answer
-	// NotHandled decides; if none does, Restore rejects the statement.
-	Admit func(op *session.Operation, stmt parser.Statement) (Admission, error)
-	// Prepare runs after admission and before execution.
-	Prepare func(op *session.Operation, stmt parser.Statement) error
-	// After runs once the statement executed and its rows are closed.
-	After func(op *session.Operation, stmt parser.Statement, outcome Outcome) error
-	// Finish runs once after the last statement, before publication.
-	Finish func(ctx context.Context, op *session.Operation) error
+	Run  func(comment string, position parser.Position) (recognized bool, err error)
+}
+
+// BeforeHook runs ahead of admission. A consumed statement skips the rest of
+// its replay.
+type BeforeHook struct {
+	Name string // diagnostics and tests only
+	Run  func(op *session.Operation, stmt parser.Statement) (consumed bool, err error)
+}
+
+// AdmitHook is the statement allow-list. The first entry that does not answer
+// NotHandled decides; if none does, Restore rejects the statement.
+type AdmitHook struct {
+	Name string // diagnostics and tests only
+	Run  func(op *session.Operation, stmt parser.Statement) (Admission, error)
+}
+
+// PrepareHook runs after admission and before execution.
+type PrepareHook struct {
+	Name string // diagnostics and tests only
+	Run  func(op *session.Operation, stmt parser.Statement) error
+}
+
+// AfterHook runs once the statement executed and its rows are closed.
+type AfterHook struct {
+	Name string // diagnostics and tests only
+	Run  func(op *session.Operation, stmt parser.Statement, outcome Outcome) error
+}
+
+// FinishHook runs once after the last statement, before publication.
+type FinishHook struct {
+	Name string // diagnostics and tests only
+	Run  func(ctx context.Context, op *session.Operation) error
 }
 
 // decodeComment offers a line comment to the Decode entries in order.
-func decodeComment(hooks []Hook, comment string, position parser.Position) error {
+func decodeComment(hooks []DecodeHook, comment string, position parser.Position) error {
 	for _, hook := range hooks {
-		if hook.Decode == nil {
-			continue
-		}
-		recognized, err := hook.Decode(comment, position)
+		recognized, err := hook.Run(comment, position)
 		if err != nil || recognized {
 			return err
 		}
@@ -59,12 +85,9 @@ func decodeComment(hooks []Hook, comment string, position parser.Position) error
 }
 
 // runBefore walks the Before entries until one consumes stmt or fails.
-func runBefore(hooks []Hook, op *session.Operation, stmt parser.Statement) (bool, error) {
+func runBefore(hooks []BeforeHook, op *session.Operation, stmt parser.Statement) (bool, error) {
 	for _, hook := range hooks {
-		if hook.Before == nil {
-			continue
-		}
-		if consumed, err := hook.Before(op, stmt); err != nil || consumed {
+		if consumed, err := hook.Run(op, stmt); err != nil || consumed {
 			return consumed, err
 		}
 	}
@@ -72,12 +95,9 @@ func runBefore(hooks []Hook, op *session.Operation, stmt parser.Statement) (bool
 }
 
 // runAdmit asks the Admit entries in order; the first answer wins.
-func runAdmit(hooks []Hook, op *session.Operation, stmt parser.Statement) (Admission, error) {
+func runAdmit(hooks []AdmitHook, op *session.Operation, stmt parser.Statement) (Admission, error) {
 	for _, hook := range hooks {
-		if hook.Admit == nil {
-			continue
-		}
-		if answer, err := hook.Admit(op, stmt); err != nil || answer != NotHandled {
+		if answer, err := hook.Run(op, stmt); err != nil || answer != NotHandled {
 			return answer, err
 		}
 	}
@@ -85,12 +105,9 @@ func runAdmit(hooks []Hook, op *session.Operation, stmt parser.Statement) (Admis
 }
 
 // runPrepare walks the Prepare entries until one fails.
-func runPrepare(hooks []Hook, op *session.Operation, stmt parser.Statement) error {
+func runPrepare(hooks []PrepareHook, op *session.Operation, stmt parser.Statement) error {
 	for _, hook := range hooks {
-		if hook.Prepare == nil {
-			continue
-		}
-		if err := hook.Prepare(op, stmt); err != nil {
+		if err := hook.Run(op, stmt); err != nil {
 			return err
 		}
 	}
@@ -98,12 +115,9 @@ func runPrepare(hooks []Hook, op *session.Operation, stmt parser.Statement) erro
 }
 
 // runAfter walks the After entries until one fails.
-func runAfter(hooks []Hook, op *session.Operation, stmt parser.Statement, outcome Outcome) error {
+func runAfter(hooks []AfterHook, op *session.Operation, stmt parser.Statement, outcome Outcome) error {
 	for _, hook := range hooks {
-		if hook.After == nil {
-			continue
-		}
-		if err := hook.After(op, stmt, outcome); err != nil {
+		if err := hook.Run(op, stmt, outcome); err != nil {
 			return err
 		}
 	}
@@ -111,12 +125,9 @@ func runAfter(hooks []Hook, op *session.Operation, stmt parser.Statement, outcom
 }
 
 // runFinish walks the Finish entries until one fails.
-func runFinish(ctx context.Context, hooks []Hook, op *session.Operation) error {
+func runFinish(ctx context.Context, hooks []FinishHook, op *session.Operation) error {
 	for _, hook := range hooks {
-		if hook.Finish == nil {
-			continue
-		}
-		if err := hook.Finish(ctx, op); err != nil {
+		if err := hook.Run(ctx, op); err != nil {
 			return err
 		}
 	}

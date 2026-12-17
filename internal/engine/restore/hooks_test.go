@@ -73,11 +73,8 @@ func TestRestoreAdmitsExtensionReplay(t *testing.T) {
 				t.Fatal(err)
 			}
 			answer := control.NotHandled
-			for _, hook := range restoreHooks(new(restoreRun)) {
-				if hook.Admit == nil {
-					continue
-				}
-				answer, err = hook.Admit(nil, statements[0])
+			for _, hook := range restoreHooks(new(restoreRun)).Admit {
+				answer, err = hook.Run(nil, statements[0])
 				if err != nil {
 					t.Fatal(err)
 				}
