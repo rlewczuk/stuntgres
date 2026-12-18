@@ -386,7 +386,7 @@ func TestRuleProgramAuthority(t *testing.T) {
 		if mapped.Ref != f.viewRef || mapped.Relation != f.view || view.PhysicalBinding(mapped).Ref != f.baseRef || mapped.Targets[0] != 1 {
 			t.Fatal("layered outer authority or inner event mapping lost")
 		}
-		if len(view.ViewWriteOf(mapped.ViewWrite).Checks) != 0 || len(view.ViewWriteOf(mapped.ViewWrite).Predicates) == 0 {
+		if len(view.ViewWriteOf(mapped.ViewWrite).Checks()) != 0 || len(view.ViewWriteOf(mapped.ViewWrite).Predicates) == 0 {
 			t.Fatal("rewrite boundary conflated CHECK enforcement with selection")
 		}
 		if original.ViewWrite != nil || original.Targets[0] != 0 || original.Ref != f.viewRef {

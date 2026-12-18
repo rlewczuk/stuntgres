@@ -237,7 +237,7 @@ func foreignInsertResult(h Host, m *fdw.Modification, b analyze.Binding, rows []
 		output = exec.NewFinalRows(b.Returning.Schema, 0)
 		_, output.Output = h.Environments()
 	}
-	rowByRow := b.Returning != nil || b.ViewWrite != nil && len(view.ViewWriteOf(b.ViewWrite).Checks) != 0
+	rowByRow := b.Returning != nil || b.ViewWrite != nil && len(view.ViewWriteOf(b.ViewWrite).Checks()) != 0
 	accept := func(row []sqltype.Value, ctid string) error {
 		if row == nil {
 			row = localResult

@@ -171,10 +171,14 @@ func TestPostgresFDWDirectUpdatePlan(t *testing.T) {
 		name    string
 		barrier func(*analyze.Binding, *Command, *exec.ForeignPlanningInput)
 	}{
-		{"from", func(b *analyze.Binding, _ *Command, _ *exec.ForeignPlanningInput) { b.Update.From = &plan.ProjectNode{} }},
+		{"from", func(b *analyze.Binding, _ *Command, _ *exec.ForeignPlanningInput) {
+			b.Update.From = &plan.ProjectNode{}
+		}},
 		{"returning", func(b *analyze.Binding, _ *Command, _ *exec.ForeignPlanningInput) { b.Returning = &analyze.Returning{} }},
 		{"view check", func(b *analyze.Binding, _ *Command, _ *exec.ForeignPlanningInput) {
-			b.ViewWrite = &view.Write{Checks: []view.CheckGroup{{}}}
+			w := &view.Write{}
+			w.AddCheckGroup(view.CheckGroup{})
+			b.ViewWrite = w
 		}},
 		{"row security", func(_ *analyze.Binding, cmd *Command, _ *exec.ForeignPlanningInput) { cmd.RLS.Old = &exec.RLSProgram{} }},
 		{"row trigger", func(b *analyze.Binding, _ *Command, _ *exec.ForeignPlanningInput) {

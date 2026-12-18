@@ -29,7 +29,7 @@ type Write struct {
 	TriggerEvent     stored.TriggerEvent
 	outputs          []expr.Expr
 	Predicates       []expr.Expr
-	Checks           []CheckGroup
+	checks           []CheckGroup
 	QueryOccurrences map[viewWriteOccurrence]int
 }
 type WriteLayer struct {
@@ -150,7 +150,7 @@ func BindViewWrite(
 			if rule.Mode().Fires(replica) && rule.Event() == stored.RuleEvent(stmt) && (len(consumed) == 0 || consumed[0] != ref) {
 				match = true
 				if rule.Instead() && rule.Condition() == nil {
-					w.Checks = nil
+					w.SetChecks(nil)
 				}
 			}
 		}
@@ -314,13 +314,13 @@ func BindViewWrite(
 			}
 			w.Predicates[i] = next
 		}
-		for i := range w.Checks {
-			for j, expr := range w.Checks[i].Predicates {
+		for i := range w.checks {
+			for j, expr := range w.checks[i].Predicates {
 				next, _, err := stored.RewriteViewExpression(view, expr, nil, replace)
 				if err != nil {
 					return err
 				}
-				w.Checks[i].Predicates[j] = next
+				w.checks[i].Predicates[j] = next
 			}
 		}
 		cascaded = cascaded || stored.ViewOf(d).CheckOption() == stored.CheckCascaded
@@ -336,7 +336,7 @@ func BindViewWrite(
 			}
 		}
 		if len(checked) != 0 {
-			w.Checks = append(w.Checks, CheckGroup{Relation: d, Predicates: checked})
+			w.AddCheckGroup(CheckGroup{Relation: d, Predicates: checked})
 		}
 		targets = mapped
 		d = source
@@ -348,7 +348,7 @@ func BindViewWrite(
 			rule.Instead() &&
 			rule.Condition() == nil &&
 			(len(consumed) == 0 || consumed[0] != ref) {
-			w.Checks = nil
+			w.SetChecks(nil)
 			break
 		}
 	}
@@ -529,9 +529,9 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 		}
 		w.Predicates = predicates
 	}
-	for i := range w.Checks {
-		for j, x := range w.Checks[i].Predicates {
-			w.Checks[i].Predicates[j], _, err = stored.RewriteViewExpression(view, x, nil, func(n expr.Expr) (expr.Expr, bool, error) { return n, false, nil }, graft)
+	for i := range w.checks {
+		for j, x := range w.checks[i].Predicates {
+			w.checks[i].Predicates[j], _, err = stored.RewriteViewExpression(view, x, nil, func(n expr.Expr) (expr.Expr, bool, error) { return n, false, nil }, graft)
 			if err != nil {
 				return err
 			}

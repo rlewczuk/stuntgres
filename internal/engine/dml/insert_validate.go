@@ -18,14 +18,18 @@ import (
 // logical INSTEAD chain; NULL-suppressed occurrences never reach this boundary.
 // A stack copy separates NEW from UPDATE FROM's OLD/source/RETURNING frame.
 func CheckViewRow(h Host, b *analyze.Binding, row []sqltype.Value, evaluation *exec.Context) error {
-	if b.ViewWrite == nil || len(view.ViewWriteOf(b.ViewWrite).Checks) == 0 {
+	if b.ViewWrite == nil {
+		return nil
+	}
+	checks := view.ViewWriteOf(b.ViewWrite).Checks()
+	if len(checks) == 0 {
 		return nil
 	}
 	newFrame := *evaluation
 	newFrame.Row = row
 	newFrame.Scope, newFrame.Frame = 1, 1
-	for i := len(view.ViewWriteOf(b.ViewWrite).Checks) - 1; i >= 0; i-- {
-		group := &view.ViewWriteOf(b.ViewWrite).Checks[i]
+	for i := len(checks) - 1; i >= 0; i-- {
+		group := &checks[i]
 		for j := len(group.Predicates) - 1; j >= 0; j-- {
 			if err := exec.EvaluationContext(&newFrame); err != nil {
 				return err

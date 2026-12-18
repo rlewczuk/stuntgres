@@ -88,7 +88,7 @@ func collectPostgresWriteDemand(b *analyze.Binding, operation catalog.ForeignMod
 		}
 	}
 	if b.ViewWrite != nil {
-		for _, group := range view.ViewWriteOf(b.ViewWrite).Checks {
+		for _, group := range view.ViewWriteOf(b.ViewWrite).Checks() {
 			for _, predicate := range group.Predicates {
 				uses.walk(predicate, postgresReturn)
 			}
@@ -115,7 +115,7 @@ func finalizePostgresForeignWrite(d *catalog.Relation, ref ids.ObjectRef, b *ana
 	before := HasRowTriggers(d, event, stored.TriggerBefore)
 	after := HasRowTriggers(d, event, stored.TriggerAfter)
 	out.Spec.RowByRow = before || after || out.Spec.HasReturning
-	if b.ViewWrite != nil && len(view.ViewWriteOf(b.ViewWrite).Checks) != 0 {
+	if b.ViewWrite != nil && len(view.ViewWriteOf(b.ViewWrite).Checks()) != 0 {
 		out.Spec.RowByRow = true
 	}
 	if operation == catalog.ForeignUpdate {

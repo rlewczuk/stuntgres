@@ -604,7 +604,7 @@ func preflightBoundCommand(
 	if err != nil {
 		return b, nil, nil, err
 	}
-	if err := preflightViewWriteChecks(evaluation, &b); err != nil {
+	if err := view.PreflightViewWriteChecks(evaluation, &b); err != nil {
 		return b, nil, nil, err
 	}
 	if err := preflightInsertDefaults(evaluation, &b, auth); err != nil {
@@ -659,39 +659,6 @@ func preflightInsertValues(
 		}
 	}
 	return expressions, nil
-}
-
-// preflightViewWriteChecks folds the check predicates of a view write,
-// copying only the changed groups.
-func preflightViewWriteChecks(evaluation *exec.Context, b *analyze.Binding) error {
-	if b.ViewWrite != nil {
-		var checks []view.CheckGroup
-		for i, group := range view.ViewWriteOf(b.ViewWrite).Checks {
-			var predicates []expr.Expr
-			for j, expression := range group.Predicates {
-				folded, changed, foldErr := exec.PreflightCoercions(evaluation, expression)
-				if foldErr != nil {
-					return foldErr
-				}
-				if changed {
-					if predicates == nil {
-						predicates = append([]expr.Expr(nil), group.Predicates...)
-					}
-					predicates[j] = folded
-				}
-			}
-			if predicates != nil {
-				if checks == nil {
-					checks = append([]view.CheckGroup(nil), view.ViewWriteOf(b.ViewWrite).Checks...)
-				}
-				checks[i].Predicates = predicates
-			}
-		}
-		if checks != nil {
-			view.ViewWriteOf(b.ViewWrite).Checks = checks
-		}
-	}
-	return nil
 }
 
 // preflightInsertDefaults plans the defaults the binding consumes and
