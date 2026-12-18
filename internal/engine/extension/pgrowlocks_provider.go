@@ -48,6 +48,10 @@ func (p *PgrowlocksProvider) ValidateProcedure(v catalog.Read, proc *catalog.Pro
 	return ValidateProcedureOrigin(v, proc, p)
 }
 
+func (p *PgrowlocksProvider) ValidateProcedureProjection(view catalog.Read, d *catalog.Procedure) error {
+	return catalog.ValidateInstalledProcedureOwner(view, d)
+}
+
 func ValidatePgrowlocksIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
 	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain ||

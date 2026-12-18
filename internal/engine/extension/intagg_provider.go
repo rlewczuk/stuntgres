@@ -57,6 +57,13 @@ func (p *intaggProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedu
 	return ValidateProcedureOrigin(v, proc, p)
 }
 
+func (p *intaggProvider) ValidateProcedureProjection(view catalog.Read, d *catalog.Procedure) error {
+	if d.RoutineKind != catalog.FunctionRoutine || d.Signature != "1007" || d.Result != 23 {
+		return nil
+	}
+	return catalog.ValidateInstalledProcedureOwner(view, d)
+}
+
 func (*intaggProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(IntaggMembers)

@@ -185,12 +185,11 @@ func fillProcedureRow(row []sqltype.Value, nullRow *[procedureColumnCount]sqltyp
 			return err
 		}
 	}
-	if installation, ok := catalog.OriginInstallation(d); ok &&
-		d.Implementation != nil &&
-		(installation.Provider == "pgrowlocks" ||
-			installation.Provider == "intagg" && d.RoutineKind == catalog.FunctionRoutine && d.Signature == "1007" && d.Result == 23) {
-		if err := validateInstalledProcedureOwner(view, d); err != nil {
-			return err
+	if d.Implementation != nil {
+		if validator, ok := d.Implementation.(catalog.ProcedureProjectionValidator); ok {
+			if err := validator.ValidateProcedureProjection(view, d); err != nil {
+				return err
+			}
 		}
 	}
 	boolean(procReturnsSet, d.ReturnsSet())

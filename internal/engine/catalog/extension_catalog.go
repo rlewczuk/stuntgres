@@ -310,3 +310,35 @@ func validateExtensionObjectMembership(view Read, ext *Extension) error {
 	}
 	return nil
 }
+
+// The registered procedure class owner validates the concrete installed
+// declaration. ExtensionImplementation alone promises only extension metadata;
+// it is not a callable validation capability.
+func ValidateInstalledProcedureOwner(view Read, d *Procedure) error {
+	if d == nil || d.Implementation == nil || view.CatalogOwner() == nil {
+		return fmt.Errorf("stuntgres: missing installed procedure declaration owner")
+	}
+	provider := view.CatalogOwner().Providers[ids.ProcedureClassID]
+	if provider == nil {
+		return fmt.Errorf("stuntgres: missing registered procedure provider")
+	}
+	return provider.Validate(view, d)
+}
+
+// ProcedureProjectionValidator lets an extension provider validate its own
+// installed procedures at the point the procedure row is projected.
+type ProcedureProjectionValidator interface {
+	ValidateProcedureProjection(Read, *Procedure) error
+}
+
+// ProcedureNameProjector lets an extension provider supply argument names for
+// its installed procedures.
+type ProcedureNameProjector interface {
+	ProjectProcedureNames(Read, *Procedure) ([]string, bool, error)
+}
+
+// ReplayTypeValidator lets an extension provider validate a domain replay
+// scalar type against its declared installation.
+type ReplayTypeValidator interface {
+	ValidateDomainReplayType(Read, *Type) error
+}

@@ -173,6 +173,18 @@ func (p *SegProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) err
 func (p *SegProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
 	return ValidateProcedureOrigin(v, proc, p)
 }
+
+func (p *SegProvider) ValidateDomainReplayType(view catalog.Read, t *catalog.Type) error {
+	invalid := func() error { return fmt.Errorf("stuntgres: invalid installed seg replay type") }
+	if t == nil {
+		return invalid()
+	}
+	installation, ok := catalog.OriginInstallation(t)
+	if !ok || installation.Name() != "seg" || len(installation.Members) == 0 || installation.Members[0] != t.Address() {
+		return invalid()
+	}
+	return nil
+}
 func (*SegProvider) InstalledTypeRoles(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole, error) {
 	if err := StockSeg.ValidateExtension(v, ext); err != nil {
 		return nil, err

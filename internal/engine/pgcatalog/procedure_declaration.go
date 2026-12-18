@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/sqltype"
@@ -138,7 +137,7 @@ type ProcedureNames struct {
 	inputNames *catalog.RoutineInputNames
 	outputs    *catalog.RoutineOutputs
 	installed  [4]string
-	uuid       [2]string
+	uuid       []string
 	count      int
 	present    bool
 }
@@ -159,7 +158,7 @@ func (n ProcedureNames) At(i int) string {
 	if n.inputNames != nil {
 		return n.inputNames.At(i)
 	}
-	if n.uuid[0] != "" {
+	if n.uuid != nil {
 		return n.uuid[i]
 	}
 	return ""
@@ -191,17 +190,13 @@ func ProcedureNameProjection(view catalog.Read, d *catalog.Procedure) (Procedure
 		}
 		n.inputNames = d.InputNames
 		n.present = true
-	} else if installation, ok := catalog.OriginInstallation(d); ok && installation.Provider == "uuid-ossp" && d.Implementation != nil {
-		if err := validateInstalledProcedureOwner(view, d); err != nil {
+	} else if projector, ok := d.Implementation.(catalog.ProcedureNameProjector); ok {
+		names, matched, err := projector.ProjectProcedureNames(view, d)
+		if err != nil {
 			return n, err
 		}
-		slot := d.Origin.Declaration
-		if slot >= len(functions.UUIDOsspMembers) {
-			return n, fmt.Errorf("stuntgres: invalid UUID routine manifest slot")
-		}
-		member := functions.UUIDOsspMembers[slot]
-		if member.Signature == string(d.Signature) && member.Signature != "" {
-			n.uuid = member.ArgumentNames
+		if matched {
+			n.uuid = names
 			n.present = true
 			if n.count != 2 {
 				return n, fmt.Errorf("stuntgres: invalid UUID routine names")
@@ -225,12 +220,5 @@ func ProcedureNameProjection(view catalog.Read, d *catalog.Procedure) (Procedure
 // declaration. ExtensionImplementation alone promises only extension metadata;
 // it is not a callable validation capability.
 func validateInstalledProcedureOwner(view catalog.Read, d *catalog.Procedure) error {
-	if d == nil || d.Implementation == nil || view.CatalogOwner() == nil {
-		return fmt.Errorf("stuntgres: missing installed procedure declaration owner")
-	}
-	provider := view.CatalogOwner().Providers[ids.ProcedureClassID]
-	if provider == nil {
-		return fmt.Errorf("stuntgres: missing registered procedure provider")
-	}
-	return provider.Validate(view, d)
+	return catalog.ValidateInstalledProcedureOwner(view, d)
 }

@@ -138,7 +138,14 @@ func RestoreDomainReplayNode(env *DomainReplayEnv, u sqltype.Usage, n *DomainRep
 			return bad()
 		}
 		installation, ok := catalog.OriginInstallation(declared)
-		if !ok || installation.Name() != "seg" || installation.Members[0] != declared.Address() {
+		if !ok {
+			return bad()
+		}
+		validator, ok := installation.Implementation.(catalog.ReplayTypeValidator)
+		if !ok {
+			return bad()
+		}
+		if err := validator.ValidateDomainReplayType(env.Catalog, declared); err != nil {
 			return bad()
 		}
 		if env.ValidateType == nil {

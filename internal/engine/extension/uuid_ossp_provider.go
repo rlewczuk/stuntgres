@@ -42,6 +42,24 @@ func (p *uuidOsspProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proce
 	return ValidateProcedureOrigin(v, proc, p)
 }
 
+func (p *uuidOsspProvider) ProjectProcedureNames(view catalog.Read, d *catalog.Procedure) ([]string, bool, error) {
+	if _, ok := catalog.OriginInstallation(d); !ok {
+		return nil, false, nil
+	}
+	if err := catalog.ValidateInstalledProcedureOwner(view, d); err != nil {
+		return nil, false, err
+	}
+	slot := d.Origin.Declaration
+	if slot >= len(functions.UUIDOsspMembers) {
+		return nil, false, fmt.Errorf("stuntgres: invalid UUID routine manifest slot")
+	}
+	member := functions.UUIDOsspMembers[slot]
+	if member.Signature == string(d.Signature) && member.Signature != "" {
+		return member.ArgumentNames[:], true, nil
+	}
+	return nil, false, nil
+}
+
 func (*uuidOsspProvider) identifyProcedure(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = len(functions.UUIDOsspMembers)
