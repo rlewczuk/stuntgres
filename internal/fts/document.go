@@ -181,11 +181,11 @@ func (p *documentParser) rewind() {
 func (p *documentParser) lookahead(host bool) bool {
 	var frames [8]documentPosition
 	q := documentParser{text: p.text[p.position.pos:], budget: p.budget, stack: frames[:0], wantHost: host}
-	want := int32(6)
+	var want int32 = tokenHost
 	if !host {
 		q.stack = append(q.stack, q.position)
 		q.position.state = tps_InURLPathFirst
-		want = 18
+		want = tokenURLPath
 	}
 	if !q.next() || q.kind != want {
 		return false

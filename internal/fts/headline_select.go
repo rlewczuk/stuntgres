@@ -7,14 +7,20 @@ import (
 )
 
 func headlineInteresting(w headlineWord) bool { return w.item >= 0 && !w.repeated }
-func headlineSkip(kind int) bool              { return kind == 5 || kind == 15 || kind == 16 || kind == 17 }
-func headlineNonword(kind int) bool           { return kind == 12 || kind == 13 || headlineSkip(kind) }
+func headlineSkip(kind int) bool {
+	return kind == tokenURL || kind == tokenNumHword || kind == tokenAsciiHword || kind == tokenHword
+}
+func headlineNonword(kind int) bool {
+	return kind == tokenBlank || kind == tokenTag || headlineSkip(kind)
+}
 func headlineBad(words []headlineWord, index, short int) bool {
 	if index < 0 || index >= len(words) {
 		return true
 	}
 	w := words[index]
-	noEnd := headlineNonword(w.kind) || w.kind == 7 || w.kind == 8 || w.kind == 20 || w.kind == 21 || w.kind == 22 || w.kind == 14 || w.kind == 23
+	noEnd := headlineNonword(w.kind) || w.kind == tokenSFloat || w.kind == tokenVersion ||
+		w.kind == tokenFloat || w.kind == tokenInt || w.kind == tokenUint ||
+		w.kind == tokenProtocol || w.kind == tokenEntity
 	return (noEnd || len(w.text) <= short) && !headlineInteresting(w)
 }
 func markHeadlineFragment(ctx context.Context, words []headlineWord, all bool, start, end int) error {
@@ -24,7 +30,7 @@ func markHeadlineFragment(ctx context.Context, words []headlineWord, all bool, s
 		}
 		w := &words[i]
 		w.selected = w.item >= 0
-		w.replace = !all && w.kind == 13
+		w.replace = !all && w.kind == tokenTag
 		w.skip = headlineSkip(w.kind)
 		w.in = !w.repeated
 	}
