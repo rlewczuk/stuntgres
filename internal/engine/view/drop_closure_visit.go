@@ -31,7 +31,7 @@ func (dc *dropClosure) visit(target, root ids.ObjectAddress) error {
 	// that owner is entered, even while the owner is a pending root, the
 	// walk enters the owner instead. Its walk expands a root array in
 	// place; any other array expands once the owner returns.
-	if dc.extensionOrder {
+	if dc.policy.extensionOrder() {
 		if owner, ok := generatedArrayOwner(dc.r, target); ok && !dc.visits[owner].expanded {
 			ownerRoot := root
 			if dc.roots[owner] {
@@ -118,7 +118,7 @@ func (dc *dropClosure) visit(target, root ids.ObjectAddress) error {
 		edge.Relation, edge.Column, edge.Ordinal = nil, "", 0
 		edge.Label = stored.DependencyObject(dc.base, owner, dc.path)
 	}
-	reverse := dc.columnRootOrder || dc.compositeDefaultOrder || dc.domainRootOrder || dc.procedureRootOrder || dc.extensionOrder
+	reverse := dc.policy.reversesOrder()
 	sort.Slice(direct, func(i, j int) bool {
 		a, b := direct[i].Address, direct[j].Address
 		if via := direct[i].Via; via != (ids.ObjectAddress{}) {
@@ -175,7 +175,7 @@ func (dc *dropClosure) visit(target, root ids.ObjectAddress) error {
 			// or move its consumers ahead of the incumbent root order.
 			// Extension members are instead dependents of their extension,
 			// walked depth first where reached, as PostgreSQL does.
-			if dc.extensionOrder {
+			if dc.policy.extensionOrder() {
 				if expand, ok := extensionRootExpansion(dc.r, dc.roots, func(a ids.ObjectAddress) bool { return dc.visits[a].expanded }, edge.Address); ok {
 					if err := dc.visit(expand, expand); err != nil {
 						return err
@@ -232,7 +232,7 @@ func (dc *dropClosure) visit(target, root ids.ObjectAddress) error {
 				return err
 			}
 		}
-		if slot >= 0 && (dc.columnRootOrder || dc.compositeDefaultOrder || dc.domainRootOrder || dc.procedureRootOrder || dc.extensionOrder) {
+		if slot >= 0 && dc.policy.reversesOrder() {
 			dc.postorder = append(dc.postorder, slot)
 		}
 	}

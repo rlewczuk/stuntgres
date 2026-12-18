@@ -84,8 +84,8 @@ func (dc *dropClosure) visitType(a, target, root ids.ObjectAddress, d *catalog.T
 			}
 		}
 	}
-	if dc.compositeAttributeRoot && target == root && defaultDependency {
-		dc.compositeDefaultOrder = true
+	if dc.policy.compositeAttributeRoot && target == root && defaultDependency {
+		dc.policy.compositeDefaultOrder = true
 	}
 	if d.SQLType.IsDomain() && (typedef.UsageDependsOn(d.SQLType.DomainBase(), target) || defaultDependency) {
 		dependencyTarget := target

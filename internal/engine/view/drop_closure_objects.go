@@ -23,7 +23,7 @@ func (dc *dropClosure) visitDescriptors(target, root ids.ObjectAddress, direct *
 		return nil
 	}
 	for a, descriptor := range dc.r.Descriptors() {
-		if dc.mergedDescriptors {
+		if dc.policy.mergedDescriptors {
 			if replacement := dc.r.Replacement(a); replacement != nil {
 				descriptor = replacement
 			}
@@ -300,7 +300,7 @@ func (dc *dropClosure) visitProcedure(a, target, root ids.ObjectAddress, d *cata
 	}
 	// pg_depend also records an installed routine's signature types;
 	// an extension-order walk reaches member routines through them.
-	if dc.extensionOrder && !depends && d.Implementation != nil && target.ClassID == ids.TypeClassID {
+	if dc.policy.extensionOrder() && !depends && d.Implementation != nil && target.ClassID == ids.TypeClassID {
 		if err := catalog.VisitInstalledProcedureTypes(d, func(address ids.ObjectAddress) bool {
 			depends = address == target
 			return !depends

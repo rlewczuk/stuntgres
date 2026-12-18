@@ -13,32 +13,51 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+type dropRootOrder uint8
+
+const (
+	dropOrderAutomatic dropRootOrder = iota // default traversal order
+	dropOrderColumn
+	dropOrderDomain
+	dropOrderProcedure
+	dropOrderExtension
+)
+
+type dropPolicy struct {
+	order                  dropRootOrder
+	compositeAttributeRoot bool
+	compositeDefaultOrder  bool // late traversal trigger, set by type visit
+	mergedDescriptors      bool
+}
+
+func (p dropPolicy) extensionOrder() bool     { return p.order == dropOrderExtension }
+func (p dropPolicy) columnRootOrder() bool    { return p.order == dropOrderColumn }
+func (p dropPolicy) domainRootOrder() bool    { return p.order == dropOrderDomain }
+func (p dropPolicy) procedureRootOrder() bool { return p.order == dropOrderProcedure }
+func (p dropPolicy) reversesOrder() bool {
+	return p.order != dropOrderAutomatic || p.compositeDefaultOrder
+}
+
 // dropClosure owns one discovery walk; recursive edge buffers remain local.
 type dropClosure struct {
-	r                      DropReader
-	targets                []ids.ObjectAddress
-	ctx                    context.Context
-	base                   catalog.Read
-	path                   []ids.ObjectAddress
-	retirementRead         catalog.Read
-	domains                map[ids.ObjectAddress]bool
-	droppedColumns         map[ids.ObjectAddress]bool
-	seen                   map[ids.ObjectAddress]bool
-	visits                 map[ids.ObjectAddress]dropClosureVisitState
-	resultSlots            map[ids.ObjectAddress]int
-	result                 []table.DomainDependency
-	roots                  map[ids.ObjectAddress]bool
-	postorder              []int
-	newer                  bool
-	extensionOrder         bool
-	columnRootOrder        bool
-	compositeAttributeRoot bool
-	domainRootOrder        bool
-	procedureRootOrder     bool
-	compositeDefaultOrder  bool
-	mergedDescriptors      bool
-	unseeded               []dropClosureEntry
-	unseededReady          bool
+	r              DropReader
+	targets        []ids.ObjectAddress
+	ctx            context.Context
+	base           catalog.Read
+	path           []ids.ObjectAddress
+	retirementRead catalog.Read
+	domains        map[ids.ObjectAddress]bool
+	droppedColumns map[ids.ObjectAddress]bool
+	seen           map[ids.ObjectAddress]bool
+	visits         map[ids.ObjectAddress]dropClosureVisitState
+	resultSlots    map[ids.ObjectAddress]int
+	result         []table.DomainDependency
+	roots          map[ids.ObjectAddress]bool
+	postorder      []int
+	newer          bool
+	policy         dropPolicy
+	unseeded       []dropClosureEntry
+	unseededReady  bool
 }
 
 type dropClosureEntry struct {
@@ -49,7 +68,7 @@ type dropClosureEntry struct {
 func (dc *dropClosure) unseededEntries() []dropClosureEntry {
 	if !dc.unseededReady {
 		for a, descriptor := range dc.r.UnseededDescriptors() {
-			if dc.mergedDescriptors {
+			if dc.policy.mergedDescriptors {
 				if replacement := dc.r.Replacement(a); replacement != nil {
 					descriptor = replacement
 				}
@@ -91,8 +110,9 @@ func DropClosure(r DropReader, targets []ids.ObjectAddress) ([]table.DomainDepen
 		dc.seen[a] = true
 	}
 	// Roots stay distinct from seen, which grows with the walk.
-	dc.extensionOrder = extensionRootOrder(dc.r, dc.targets)
-	if dc.extensionOrder {
+	extensionOrder := extensionRootOrder(dc.r, dc.targets)
+	dc.policy = dc.buildPolicy(extensionOrder)
+	if dc.policy.extensionOrder() {
 		dc.roots = make(map[ids.ObjectAddress]bool, len(dc.targets))
 		for _, a := range dc.targets {
 			dc.roots[a] = true
@@ -100,35 +120,6 @@ func DropClosure(r DropReader, targets []ids.ObjectAddress) ([]table.DomainDepen
 	}
 	dc.resultSlots = make(map[ids.ObjectAddress]int)
 	dc.visits = make(map[ids.ObjectAddress]dropClosureVisitState)
-	// Attribute roots, domain roots and procedure-only root sets use descending
-	// visitation/reverse postorder. Besides ordering the output, this chooses the
-	// actual direct parent when a shared descendant is reachable by several paths.
-	dc.columnRootOrder = len(dc.targets) == 1 && dc.targets[0].ClassID == ids.RelationClassID && dc.targets[0].SubID > 0
-	dc.compositeAttributeRoot = false
-	if len(dc.targets) == 1 && dc.targets[0].ClassID == ids.RelationClassID && dc.targets[0].SubID > 0 {
-		address := dc.targets[0]
-		address.SubID = 0
-		relation, ok := dc.r.Descriptor(address).(*catalog.Relation)
-		dc.compositeAttributeRoot = ok && relation.RelationKind == catalog.CompositeRelation && relation.IndexForAttribute(dc.targets[0].SubID) >= 0
-	}
-	dc.domainRootOrder = false
-	for _, target := range dc.targets {
-		if typ, ok := dc.r.RetirementDescriptor(target).(*catalog.Type); ok && typ.SQLType.IsDomain() {
-			dc.domainRootOrder = true
-			break
-		}
-	}
-	// A containing owner's mixed retirement roots retain that provider's
-	// traversal; member procedures do not turn it into a procedure DROP.
-	dc.procedureRootOrder = len(dc.targets) != 0
-	for _, target := range dc.targets {
-		if target.ClassID != ids.ProcedureClassID {
-			dc.procedureRootOrder = false
-			break
-		}
-	}
-	dc.compositeDefaultOrder = false
-	dc.mergedDescriptors = dc.r.DescriptorCount() != dc.base.DescriptorCount()
 	for _, root := range dc.targets {
 		if err := dc.visit(root, root); err != nil {
 			return nil, err
@@ -156,7 +147,7 @@ func DropClosure(r DropReader, targets []ids.ObjectAddress) ([]table.DomainDepen
 			}
 		}
 	}
-	if dc.columnRootOrder || dc.compositeDefaultOrder || dc.domainRootOrder || dc.procedureRootOrder || dc.extensionOrder {
+	if dc.policy.reversesOrder() {
 		// Keep original slots throughout DFS so repeated/automatic edges use
 		// the same authority. Then apply reverse postorder in place, without
 		// a second dependency graph or duplicate descriptor/edge buffers.
@@ -181,6 +172,47 @@ func DropClosure(r DropReader, targets []ids.ObjectAddress) ([]table.DomainDepen
 		}
 	}
 	return dc.result, nil
+}
+
+// buildPolicy chooses the walk's ordering precedence once from the targets and
+// extension-root result. Attribute roots, domain roots and procedure-only root
+// sets use descending visitation/reverse postorder: besides ordering the
+// output, this chooses the actual direct parent when a shared descendant is
+// reachable by several paths.
+func (dc *dropClosure) buildPolicy(extensionOrder bool) dropPolicy {
+	policy := dropPolicy{
+		order:             dropOrderAutomatic,
+		mergedDescriptors: dc.r.DescriptorCount() != dc.base.DescriptorCount(),
+	}
+	switch {
+	case extensionOrder:
+		policy.order = dropOrderExtension
+	case len(dc.targets) == 1 && dc.targets[0].ClassID == ids.RelationClassID && dc.targets[0].SubID > 0:
+		policy.order = dropOrderColumn
+		address := dc.targets[0]
+		address.SubID = 0
+		relation, ok := dc.r.Descriptor(address).(*catalog.Relation)
+		policy.compositeAttributeRoot = ok && relation.RelationKind == catalog.CompositeRelation && relation.IndexForAttribute(dc.targets[0].SubID) >= 0
+	default:
+		for _, target := range dc.targets {
+			if typ, ok := dc.r.RetirementDescriptor(target).(*catalog.Type); ok && typ.SQLType.IsDomain() {
+				policy.order = dropOrderDomain
+				break
+			}
+		}
+		// A containing owner's mixed retirement roots retain that provider's
+		// traversal; member procedures do not turn it into a procedure DROP.
+		if policy.order == dropOrderAutomatic && len(dc.targets) != 0 {
+			policy.order = dropOrderProcedure
+			for _, target := range dc.targets {
+				if target.ClassID != ids.ProcedureClassID {
+					policy.order = dropOrderAutomatic
+					break
+				}
+			}
+		}
+	}
+	return policy
 }
 
 func columnCheckEdge(edge table.DomainDependency) bool {

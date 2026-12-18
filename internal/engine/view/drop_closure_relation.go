@@ -210,9 +210,9 @@ func (dc *dropClosure) visitRuleAndTriggerDependencies(target, root ids.ObjectAd
 func (dc *dropClosure) visitViewDependencies(a, target, root ids.ObjectAddress, d *catalog.Relation, name string, direct *[]table.DomainDependency) error {
 	if ViewDepends(d, target) {
 		passive := false
-		if dc.compositeDefaultOrder || dc.domainRootOrder || dc.extensionOrder {
+		if dc.policy.compositeDefaultOrder || dc.policy.domainRootOrder() || dc.policy.extensionOrder() {
 			var err error
-			passive, err = PassiveTypeDependency(dc.r, d, target, dc.extensionOrder)
+			passive, err = PassiveTypeDependency(dc.r, d, target, dc.policy.extensionOrder())
 			if err != nil {
 				return err
 			}
@@ -251,7 +251,7 @@ func (dc *dropClosure) visitViewDependencies(a, target, root ids.ObjectAddress, 
 	// like table columns. Visiting them can reach another view's
 	// _RETURN owner before that owner's source table is visited.
 	// Do not flatten these paths into a whole-view type edge.
-	if dc.domainRootOrder || dc.extensionOrder {
+	if dc.policy.domainRootOrder() || dc.policy.extensionOrder() {
 		for i, c := range d.Columns {
 			if typedef.UsageDependsOn(c.Usage, target) {
 				column := a
