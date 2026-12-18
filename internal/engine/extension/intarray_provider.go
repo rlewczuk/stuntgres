@@ -106,6 +106,20 @@ func QueryIntSignature(id sqltype.ID) catalog.ProcedureSignature {
 	return catalog.ProcedureSignature(strconv.FormatUint(uint64(id), 10))
 }
 
+const intarrayCStringSignature = catalog.ProcedureSignature("2275")
+
+func (p *intarrayProvider) remapProcedure(n, d *catalog.Procedure, address func(ids.ObjectAddress) ids.ObjectAddress) {
+	if p == nil {
+		return
+	}
+	// Intarray's big GiST union returns its installed key type from
+	// internal-only formals; its same callback uses the type in formals.
+	n.Result = address(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: n.Result}).ObjectID
+	if d.Signature != intarrayCStringSignature {
+		n.Signature = remapSignatureTypeOIDs(n.Signature, address, true)
+	}
+}
+
 func (p *intarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid intarray manifest") }
 	if !currentManifest(v, ext) {

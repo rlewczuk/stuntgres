@@ -130,7 +130,7 @@ func (p *citextProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 	if err := p.stageComparisons(stage, ext, owner, typ); err != nil {
 		return err
 	}
-	for i, signature := range []catalog.ProcedureSignature{"1042", "16", "869"} {
+	for i, signature := range citextConversionSignatures {
 		revision, err := stage.Revision()
 		if err != nil {
 			return err

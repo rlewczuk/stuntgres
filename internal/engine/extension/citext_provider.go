@@ -33,6 +33,32 @@ func CitextSignature(id sqltype.ID) catalog.ProcedureSignature {
 	return catalog.ProcedureSignature(strconv.FormatUint(uint64(id), 10))
 }
 
+const citextCStringSignature = catalog.ProcedureSignature("2275")
+
+var citextConversionSignatures = [...]catalog.ProcedureSignature{"1042", "16", "869"}
+
+func (p *citextProvider) remapProcedure(n, d *catalog.Procedure, address func(ids.ObjectAddress) ids.ObjectAddress) {
+	if p == nil {
+		return
+	}
+	conversion := p == StockCitext && isCitextConversionSignature(d.Signature)
+	if d.Signature == citextCStringSignature || conversion {
+		n.Result = address(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: n.Result}).ObjectID
+	}
+	if d.Signature != citextCStringSignature && !conversion {
+		n.Signature = remapSignatureTypeOIDs(n.Signature, address, true)
+	}
+}
+
+func isCitextConversionSignature(signature catalog.ProcedureSignature) bool {
+	for _, conversion := range citextConversionSignatures {
+		if signature == conversion {
+			return true
+		}
+	}
+	return false
+}
+
 func (p *citextProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid citext manifest") }
 	if !currentManifest(v, ext) {
