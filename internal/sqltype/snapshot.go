@@ -30,17 +30,17 @@ func (p CoercionPlan) applyExactSnapshot(ctx context.Context, v Value, input Inp
 	}
 	// These are the persisted literal codecs and physical retags, not arbitrary
 	// semantic SQL conversions (numeric-to-integer, timestamp-to-date, etc.).
-	switch p.method {
-	case identity, integerConversion, stringConversion, isnConversion:
-	case oidConversion:
+	switch coercionTraitsOf(p.method).ExactSnapshot {
+	case exactSnapshotAlways:
+	case exactSnapshotOID:
 		if !snapshotOIDIdentity(p.source.Type.id) || !snapshotOIDIdentity(p.target.Type.id) {
 			return Value{}, snapshotDatumLoss()
 		}
-	case numericConversion:
+	case exactSnapshotNumeric:
 		if p.target.Type.id != Numeric || (p.source.Type.id != Int2 && p.source.Type.id != Int4 && p.source.Type.id != Int8 && p.source.Type.id != Numeric) {
 			return Value{}, snapshotDatumLoss()
 		}
-	case viaIO:
+	case exactSnapshotViaIO:
 		// The serializer resolves a qualified routine signature, retags its
 		// unsigned identity to OID, then emits decimal text into the container
 		// codec. This preserves identity independently of symbolic spelling.

@@ -11,16 +11,16 @@ func (p CoercionPlan) HeapRewriteRequired(zone *Zone) bool {
 		return true
 	}
 	source, target := p.source, p.target
-	switch p.method {
-	case viaIO, jsonFormattedInput, jsonReturningOutput, arrayConversion:
+	switch coercionTraitsOf(p.method).HeapRewrite {
+	case heapRewriteAlways:
 		return true
-	case datetimeConversion:
+	case heapRewriteDateTime:
 		a, b := source.Type.ID(), target.Type.ID()
 		if (a == Timestamp && b == Timestamptz || a == Timestamptz && b == Timestamp) && !zone.TimestampConversionRewrites() {
 			return temporalTypmodRewrites(source.Typmod, target.Typmod)
 		}
 		return true
-	case identity:
+	case heapRewriteIdentity:
 		if source.Typmod == target.Typmod || target.Typmod < 0 {
 			return false
 		}
@@ -42,7 +42,7 @@ func (p CoercionPlan) HeapRewriteRequired(zone *Zone) bool {
 		default:
 			return true
 		}
-	case stringConversion:
+	case heapRewriteString:
 		if (source.Type.ID() == Text || source.Type.ID() == VarChar) && (target.Type.ID() == Text || target.Type.ID() == VarChar) {
 			return target.Typmod >= 0 && (source.Typmod < 0 || source.Typmod > target.Typmod)
 		}

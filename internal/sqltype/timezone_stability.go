@@ -5,18 +5,18 @@ func (p CoercionPlan) SessionDependent() bool {
 		return p.element.SessionDependent()
 	}
 	source, target := p.source.Type.id, p.target.Type.id
-	if p.method == moneyConversion {
+	switch coercionTraitsOf(p.method).SessionDependent {
+	case sessionDependentMoney:
 		return true
-	}
-	if p.method == datetimeConversion {
+	case sessionDependentDateTime:
 		return source == Timestamptz || target == Timestamptz || target == Timetz
-	}
-	if p.method == viaIO {
+	case sessionDependentViaIO:
 		// CoerceViaIO invokes both the source output and target input procedure.
 		// array_in and interval_in are STABLE even for immutable TEXT input.
 		return p.source.Type.OutputSessionDependent() || p.target.Type.InputSessionDependent()
+	default:
+		return false
 	}
-	return false
 }
 
 // InputSessionDependent follows the input codec actually invoked by coercions.

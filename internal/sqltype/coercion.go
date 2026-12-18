@@ -85,17 +85,15 @@ func (p CoercionPlan) PairInvariant() bool {
 	if p.source.Type == nil || p.target.Type == nil || p.binary.method != binaryCoercionNone || p.ChecksDomain() {
 		return false
 	}
-	switch p.method {
-	case identity:
-		// Array sizing can run an element conversion even for an identity cast.
-		return !p.target.Type.IsArray()
-	case integerConversion, floatConversion, floatIntegerConversion, numericConversion,
-		integerBoolean, booleanInteger, oidConversion, stringConversion, nameConversion, bitStringConversion:
-		return true
-	default:
+	if !coercionTraitsOf(p.method).PairInvariant {
 		// In particular, I/O casts can issue notices or read live settings.
 		return false
 	}
+	if p.method == identity {
+		// Array sizing can run an element conversion even for an identity cast.
+		return !p.target.Type.IsArray()
+	}
+	return true
 }
 
 // BuiltinIntegerCast identifies the released function edge for this exact
@@ -138,43 +136,44 @@ func (p CoercionPlan) RequiresCatalogOutput() bool {
 // FunctionCastShortcut reports the existing relabel/I/O paths admitted by
 // PostgreSQL's type-name-call step, distinct from ordinary function casts.
 func (p CoercionPlan) FunctionCastShortcut() bool {
-	switch p.method {
-	case identity, bitStringConversion:
+	switch coercionTraitsOf(p.method).FunctionCastShortcut {
+	case functionShortcutAlways:
 		return true
-	case viaIO:
+	case functionShortcutViaIO:
 		return !p.source.Type.IsComposite()
-	case oidConversion:
+	case functionShortcutOID:
 		return p.source.Type.id != Int2 && p.source.Type.id != Int8 && p.target.Type.id != Int8
-	case networkConversion:
+	case functionShortcutNetwork:
 		return p.source.Type.id == Cidr && p.target.Type.id == Inet
-	case stringConversion:
+	case functionShortcutString:
 		return p.source.Type.id != BPChar && p.source.Type.id != Name
+	default:
+		return false
 	}
-	return false
 }
 
 // FunctionExpression reports a cast/typmod function in the selected coercion.
 // SQL/JSON DEFAULT validation visits an array coercion's element expression as
 // well as its input, so an element function can establish an accepted shape.
 func (p CoercionPlan) FunctionExpression() bool {
-	switch p.method {
-	case isnConversion:
-		return p.source.Type.IsEan13()
-	case arrayConversion:
-		return p.element != nil && p.element.FunctionExpression()
-	case viaIO, jsonFormattedInput, jsonReturningOutput:
+	switch coercionTraitsOf(p.method).FunctionExpression {
+	case functionExpressionNever:
 		return false
-	case identity:
+	case functionExpressionIdentityTypmod:
 		return p.target.Typmod >= 0 && p.target.Typmod != p.source.Typmod
-	case bitStringConversion:
+	case functionExpressionArrayElement:
+		return p.element != nil && p.element.FunctionExpression()
+	case functionExpressionIsnEan13:
+		return p.source.Type.IsEan13()
+	case functionExpressionBitTypmod:
 		return p.target.Typmod >= 0
-	case networkConversion:
+	case functionExpressionNetwork:
 		return !(p.source.Type.id == Cidr && p.target.Type.id == Inet)
-	case oidConversion:
+	case functionExpressionOID:
 		// OID aliases share the four-byte representation. Only widening or
 		// narrowing an actual integer needs a cast function.
 		return p.source.Type.id == Int2 || p.source.Type.id == Int8 || p.target.Type.id == Int8
-	case stringConversion:
+	case functionExpressionString:
 		// TEXT/VARCHAR are binary relabels except for a requested typmod;
 		// BPCHAR removal and NAME conversion use real functions.
 		return p.source.Type.id == BPChar || p.source.Type.id == Name ||
@@ -191,10 +190,12 @@ func (p CoercionPlan) EvaluationFunctionCount() int {
 	if p.element != nil {
 		return p.element.EvaluationFunctionCount()
 	}
-	if p.method == networkConversion && p.source.Type.id == Cidr && p.target.Type.id == Inet {
+	traits := coercionTraitsOf(p.method)
+	if traits.FunctionExpression == functionExpressionNetwork &&
+		p.source.Type.id == Cidr && p.target.Type.id == Inet {
 		return 0 // Binary-compatible relabel, not a cast function.
 	}
-	if p.method == viaIO {
+	if traits.FunctionCastShortcut == functionShortcutViaIO {
 		return 2
 	}
 	if !p.FunctionExpression() {

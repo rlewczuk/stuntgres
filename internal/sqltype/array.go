@@ -376,8 +376,9 @@ func (p CoercionPlan) arrayElementRelabel() bool {
 	if p.binary.method != binaryCoercionNone {
 		return true
 	}
-	switch p.method {
-	case identity, oidConversion, stringConversion, networkConversion, bitStringConversion:
+	switch coercionTraitsOf(p.method).FunctionExpression {
+	case functionExpressionIdentityTypmod, functionExpressionOID, functionExpressionString,
+		functionExpressionNetwork, functionExpressionBitTypmod:
 		return !p.FunctionExpression()
 	default:
 		return false
