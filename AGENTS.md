@@ -175,18 +175,23 @@ flock "$common/verification.lock" \
   `bench`; 1800 s for `quickcheck` and `finalcheck`. Targets impose none. The
   ~5-minute Quickcheck budget measures the full `make` execution (generation,
   build/start overhead and tests) under that lock and harness-enforced memory scope
-  on an unloaded host: pre-run 1-minute load `<= 4` and no other Go suite running;
-  acquire the lock before timing, record lock wait separately from the `make` run, and
-  record `uptime` before and after. A run started without the held lock or overlapping
-  another Go suite is invalid timing evidence: discard it and rerun under the lock
-  rather than capturing it as over-budget. A `quickcheck:slow` Issue is captured only
-  from a recorded run whose pre-run 1-minute load was `<= 4` (measured idle before the
-  suite starts, since the suite's own tests raise load) with no overlapping Go suite.
-  A loaded host can make the same suite ~2x slower (455 s vs 211.7 s for the same
-  change), so a run at higher load (for example the 377 s Recheck at load 69→54) is
-  loaded-host contention, reported as such, not an over-budget failure, and must
-  never be answered by changing tests, coverage or the package set. Fix slow or
-  hanging tests; do not raise deadlines or drop coverage.
+  on an unloaded host: pre-run 1-minute load `<= 4` and no other Go test process
+  running (including a selected `make check`); acquire the lock before timing,
+  record lock wait separately from the `make` run, and record `uptime` before and
+  after. A run started without the held lock or overlapping another Go test process
+  is invalid timing evidence: discard it and rerun under the lock rather than
+  capturing it as over-budget. Verification and Recheck reports record the pre-run
+  `uptime`/load and any overlapping Go test process. A `quickcheck:slow` Issue is
+  captured only from a recorded run whose pre-run 1-minute load was `<= 4`
+  (measured idle before the suite starts, since the suite's own tests raise load)
+  with no overlapping Go test process; without a recorded pre-run load `<= 4` an
+  over-budget run is not capturable as `quickcheck:slow` and is reported as
+  loaded-host contention. A loaded host can make the same suite ~2x slower (455 s
+  vs 211.7 s for the same change), so a run at higher load (for example the 377 s
+  Recheck at load 69→54) is loaded-host contention, reported as such, not an
+  over-budget failure, and must never be answered by changing tests, coverage or
+  the package set. Fix slow or hanging tests; do not raise deadlines or drop
+  coverage.
 - **Targets agents must not run.** `make refcheck` is human-only. Run `make race`
   only when explicitly asked.
 - **Reference checks.** Every changed or new reference test must pass both

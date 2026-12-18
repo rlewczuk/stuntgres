@@ -72,13 +72,16 @@ The Makefile does not acquire this lock; bare `make quickcheck` runs without it.
 memory scope follows the enforced process/harness cap: use `-p MemoryMax=32G` when
 the harness caps processes at 32G and `-p MemoryMax=48G` otherwise, keeping the
 exact locked invocation. A run started without the held lock or overlapping another
-Go suite is invalid timing evidence: discard it and rerun under the lock rather than
-capturing it as over-budget. A `quickcheck:slow` Issue is only captured from a
+Go test process (including a selected `make check`) is invalid timing evidence:
+discard it and rerun under the lock rather than capturing it as over-budget.
+Verification and Recheck reports record the pre-run `uptime`/load and any
+overlapping Go test process. A `quickcheck:slow` Issue is only captured from a
 recorded run whose pre-run 1-minute load was `<= 4` (measured idle before the suite
-starts, since the suite's own tests raise load) with no overlapping Go suite; a run
-at higher load (for example the 377 s Recheck at load 69→54) is loaded-host
-contention, reported as such and never answered by changing tests, coverage or the
-package set.
+starts, since the suite's own tests raise load) with no overlapping Go test
+process; without a recorded pre-run load `<= 4` an over-budget run is not capturable
+as `quickcheck:slow` and is reported as loaded-host contention. A run at higher
+load (for example the 377 s Recheck at load 69→54) is loaded-host contention,
+reported as such and never answered by changing tests, coverage or the package set.
 
 Use the same lock for other full Go verification runs, with their required
 deadlines. Release it when the command returns; never remove the lock file, which
@@ -171,17 +174,21 @@ test binaries with `-ldflags=-w` (no DWARF; pclntab keeps stack traces and pprof
 and keeps Go's default package concurrency (`QUICKCHECK_P` overrides it only after
 a quiet-host A/B win). Slow runs mostly come from other full suites on the shared
 host, not from the code: take the verification lock above first. A run started
-without the held lock or overlapping another Go suite is invalid timing evidence:
-discard it and rerun under the lock rather than capturing it as over-budget. The
-~5-minute budget measures the full `make` execution (generation, compile/start
-overhead and tests) under that lock and harness memory scope on an unloaded host:
-pre-run 1-minute load `<= 4` and no other Go suite running; acquire the lock before
-timing, record lock wait separately from the `make` run, and record `uptime` before
-and after. A `quickcheck:slow` Issue is only captured from a recorded run whose
-pre-run 1-minute load was `<= 4` (measured idle before the suite starts, since the
-suite's own tests raise load) with no overlapping Go suite. A loaded host can make
-the same suite ~2x slower (455 s vs 211.7 s for the same change under load
+without the held lock or overlapping another Go test process (including a selected
+`make check`) is invalid timing evidence: discard it and rerun under the lock rather
+than capturing it as over-budget. The ~5-minute budget measures the full `make`
+execution (generation, compile/start overhead and tests) under that lock and
+harness memory scope on an unloaded host: pre-run 1-minute load `<= 4` and no other
+Go test process running (including a selected `make check`); acquire the lock
+before timing, record lock wait separately from the `make` run, and record `uptime`
+before and after. Verification and Recheck reports record the pre-run `uptime`/load
+and any overlapping Go test process. A `quickcheck:slow` Issue is only captured
+from a recorded run whose pre-run 1-minute load was `<= 4` (measured idle before the
+suite starts, since the suite's own tests raise load) with no overlapping Go test
+process; without a recorded pre-run load `<= 4` an over-budget run is not capturable
+as `quickcheck:slow` and is reported as loaded-host contention. A loaded host can
+make the same suite ~2x slower (455 s vs 211.7 s for the same change under load
 72–103), so a run at higher load (for example the 377 s Recheck at load 69→54) is
-loaded-host contention, reported as such, not an over-budget failure, and must never be
-answered by changing tests, coverage or the package set. Only unloaded-host
+loaded-host contention, reported as such, not an over-budget failure, and must never
+be answered by changing tests, coverage or the package set. Only unloaded-host
 timings attribute a timing change to the code.
