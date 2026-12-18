@@ -1,11 +1,5 @@
 package settings
 
-import (
-	"fmt"
-
-	"stuntgres/internal/sqlstate"
-)
-
 const (
 	resourceMemory  = "Resource Usage / Memory"
 	resourceDisk    = "Resource Usage / Disk"
@@ -61,37 +55,4 @@ var resourceBuiltins = []Definition{
 	{Name: "transaction_buffers", Type: Integer, Access: StartupOnly, Unit: blocks8kB, BootDefault: "0", NativeStartup: &StartupDefault{Value: "32", Source: "default"}, IntegerMax: 131072, Category: resourceMemory, Description: "Sets the size of the dedicated buffer pool used for the transaction status cache.", ExtraDescription: "0 means use a fraction of \"shared_buffers\"."},
 	{Name: "vacuum_buffer_usage_limit", Type: Integer, Unit: kilobytes, BootDefault: "2048", IntegerMax: 16777216, Category: resourceMemory, Description: "Sets the buffer pool size for VACUUM, ANALYZE, and autovacuum."},
 	{Name: "work_mem", Type: Integer, Unit: kilobytes, BootDefault: "4096", IntegerMin: 64, IntegerMax: 2147483647, Category: resourceMemory, Description: "Sets the maximum memory to be used for query workspaces.", ExtraDescription: "This much memory can be used by each internal sort operation and hash table before switching to temporary disk files.", Flags: flagExplain},
-}
-
-// resourceNumber applies released check hooks after ordinary type/unit/bounds
-// validation. No check observes or changes physical host resources.
-func (d Definition) resourceNumber(number float64) (float64, error) {
-	detail, hint := "", ""
-	switch d.Name {
-	case "autovacuum_work_mem":
-		if number >= 0 && number < 64 {
-			number = 64
-		}
-	case "vacuum_buffer_usage_limit":
-		if number > 0 && number < 128 {
-			detail = `"vacuum_buffer_usage_limit" must be 0 or between 128 kB and 16777216 kB.`
-		}
-	case "max_stack_depth":
-		if number > 7680 {
-			detail = `"max_stack_depth" must not exceed 7680kB.`
-			hint = `Increase the platform's stack depth limit via "ulimit -s" or local equivalent.`
-		}
-	case "io_max_concurrency":
-		if number == 0 {
-			detail = "Only -1 or values bigger than 0 are valid."
-		}
-	case "commit_timestamp_buffers", "multixact_member_buffers", "multixact_offset_buffers", "notify_buffers", "serializable_buffers", "subtransaction_buffers", "transaction_buffers":
-		if int64(number)%16 != 0 {
-			detail = fmt.Sprintf(`"%s" must be a multiple of 16.`, d.Name)
-		}
-	}
-	if detail != "" {
-		return 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "%s": %d`, d.Name, int64(number)), Detail: detail, Hint: hint}
-	}
-	return number, nil
 }

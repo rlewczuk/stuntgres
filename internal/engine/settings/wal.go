@@ -65,23 +65,11 @@ var walBuiltins = []Definition{
 // of enumvals and preserve the released ordering in diagnostics.
 func walEnum(name, words string) func(string) (string, *sqlstate.Error, error) {
 	values := strings.Split(words, ",")
+	aliases := lookupBehavior(name).EnumAliases
 	return func(input string) (string, *sqlstate.Error, error) {
 		key := FoldName(input)
-		switch name {
-		case "wal_level":
-			if key == "archive" || key == "hot_standby" {
-				return "replica", nil, nil
-			}
-		default:
-			switch key {
-			case "true", "yes", "1":
-				key = "on"
-			case "false", "no", "0":
-				key = "off"
-			}
-		}
-		if name == "wal_compression" && key == "on" {
-			key = "pglz"
+		if alias, ok := aliases[key]; ok {
+			key = alias
 		}
 		for _, value := range values {
 			if key == value {

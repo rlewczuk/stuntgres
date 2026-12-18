@@ -59,8 +59,16 @@ func NewStartupRegistry(registered []Definition, startup Startup) Registry {
 	return shared.registry
 }
 
+func definitionCapacity(groups [][]Definition) int {
+	total := 0
+	for _, list := range groups {
+		total += len(list)
+	}
+	return total
+}
+
 func newRegistry(registered []Definition, startup Startup) Registry {
-	groups := [...][]Definition{
+	groups := [][]Definition{
 		builtins,
 		developerBuiltins,
 		loggingBuiltins,
@@ -78,36 +86,14 @@ func newRegistry(registered []Definition, startup Startup) Registry {
 		registered,
 	}
 	r := Registry{
-		defaults: &sessionDefaults{},
-		definitions: make(
-			map[string]Definition,
-			len(builtins)+len(developerBuiltins)+len(loggingBuiltins)+len(plannerBuiltins)+len(presetBuiltins)+len(replicationBuiltins)+len(resourceBuiltins)+len(
-				plannerCostBuiltins,
-			)+len(
-				plannerOtherBuiltins,
-			)+len(
-				geqoBuiltins,
-			)+len(
-				shortBuiltins,
-			)+len(
-				vacuumBuiltins,
-			)+len(
-				walBuiltins,
-			)+len(
-				pgStatStatementsDefinitions,
-			)+len(
-				registered,
-			),
-		),
+		defaults:    &sessionDefaults{},
+		definitions: make(map[string]Definition, definitionCapacity(groups)),
 	}
 	for i, list := range groups {
 		for _, d := range list {
 			if i < len(groups)-1 {
-				if d.Name == "track_commit_timestamp" && startup.TrackCommitTimestamps {
-					d.BootDefault = "on"
-				}
-				if d.Name == "wal_level" && startup.LogicalWAL {
-					d.NativeStartup = &StartupDefault{Value: "logical", Source: "command line"}
+				if b := lookupBehavior(d.Name); b.StartupOverride != nil {
+					b.StartupOverride(&d, startup)
 				}
 				// Boot metadata can predate database initialization and need not
 				// satisfy the live setter's capability checks.

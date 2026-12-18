@@ -29,14 +29,15 @@ func normalizeClientEncoding(input string) (string, *sqlstate.Error, error) {
 
 // IsLocaleSetting reports whether name is one of the lc_* locale settings.
 func IsLocaleSetting(name string) bool {
-	return name == "lc_messages" || name == "lc_monetary" || name == "lc_numeric" || name == "lc_time"
+	return lookupBehavior(name).Locale
 }
 
 func normalizeLocale(name, input string) (string, *sqlstate.Error, error) {
 	if !utf8.ValidString(input) || strings.IndexByte(input, 0) >= 0 {
 		return "", nil, errors.New("stuntgres: invalid UTF-8 or NUL setting")
 	}
-	if _, ok := sqltype.ParseCLocale(input); ok && (input != "" || name != "lc_messages") {
+	b := lookupBehavior(name)
+	if _, ok := sqltype.ParseCLocale(input); ok && (input != "" || !b.RejectEmptyLocale) {
 		return input, nil, nil
 	}
 	var warning *sqlstate.Error
@@ -52,7 +53,7 @@ func normalizeLocale(name, input string) (string, *sqlstate.Error, error) {
 		}
 	}
 	detail := "Only C and POSIX locales are supported by stuntgres."
-	if name == "lc_messages" && input == "" {
+	if b.RejectEmptyLocale && input == "" {
 		detail = ""
 	}
 	return "", warning, &sqlstate.Error{

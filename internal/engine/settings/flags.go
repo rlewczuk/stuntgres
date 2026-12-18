@@ -53,11 +53,8 @@ func (r Registry) LookupFlags(name string) (Flags, bool) {
 	if d, ok := r.definitions[key]; ok {
 		return d.Flags, true
 	}
-	switch key {
-	case "role", "session_authorization":
-		return flagNoResetAll | flagNoShowAll | flagNotInSample, true
-	case "seed":
-		return flagNoReset | flagNoResetAll | flagNoShowAll | flagNotInSample, true
+	if flags := lookupBehavior(key).Flags; flags != 0 {
+		return flags, true
 	}
 	return 0, false
 }

@@ -16,13 +16,9 @@ var plannerOtherBuiltins = []Definition{
 }
 
 func normalizeConstraintExclusion(input string) (string, *sqlstate.Error, error) {
-	switch FoldName(input) {
-	case "partition":
-		return "partition", nil, nil
-	case "on", "true", "yes", "1":
-		return "on", nil, nil
-	case "off", "false", "no", "0":
-		return "off", nil, nil
+	key := FoldName(input)
+	if alias, ok := lookupBehavior("constraint_exclusion").EnumAliases[key]; ok {
+		return alias, nil, nil
 	}
 	return "", nil, (Definition{Name: "constraint_exclusion"}).invalid(input, "Available values: partition, on, off.")
 }

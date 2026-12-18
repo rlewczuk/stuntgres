@@ -54,67 +54,24 @@ func (d Definition) invalid(input, hint string) error {
 // Parse validates input against the definition and returns its typed value.
 func (d Definition) Parse(input string) (Value, error) {
 	v := Value{}
-	if d.Name == "timezone_abbreviations" {
-		set, ok := sqltype.ParseTimezoneAbbreviations(input)
-		if !ok {
-			return v, d.invalid(input, "")
-		}
-		v.TimezoneAbbreviations, v.Text = set, set.String()
-		return v, nil
-	}
-	if d.Name == "timezone" {
-		zone, detail, err := sqltype.ParseSessionZone(input)
-		if err != nil {
-			// check_timezone invokes interval_in directly. Its input errors
-			// escape unchanged, unlike ordinary GUC-hook rejections.
-			var diagnostic *sqlstate.Error
-			if errors.As(err, &diagnostic) {
-				switch diagnostic.Code {
-				case "22007", "22008", "22015":
-					return v, err
-				}
-			}
-			return v, &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "22023",
-				Message:             fmt.Sprintf(`invalid value for parameter "TimeZone": "%s"`, input),
-				Detail:              detail,
-			}
-		}
-		v.Zone, v.Text = zone, zone.Name()
-		return v, nil
-	}
-	if d.Name == "datestyle" {
-		return ParseDateStyle(input, sqltype.DateStyle{}, sqltype.DateStyle{})
+	b := lookupBehavior(d.Name)
+	if b.Parse != nil {
+		return b.Parse(d, input)
 	}
 	switch d.Type {
 	case String:
 		if !utf8.ValidString(input) || strings.IndexByte(input, 0) >= 0 {
 			return v, errors.New("stuntgres: invalid UTF-8 or NUL setting")
 		}
-		if d.Name == "createrole_self_grant" {
-			return parseCreateroleSelfGrant(input)
-		}
-		if d.Name == "restrict_nonsystem_relation_kind" {
-			return parseRestrictedRelationKinds(input)
+		if b.ParseString != nil {
+			return b.ParseString(d, input)
 		}
 		v.Text = input
-		if d.Name == "search_path" {
-			var err error
-			v.Path, err = ParseIdentifierList(d.Name, input)
-			if err != nil {
-				return Value{}, err
-			}
-		}
 		if d.Normalize != nil {
 			var err error
 			v.Text, _, err = d.Normalize(input)
-			if err == nil && d.Name == "client_encoding" {
-				v.ClientEncoding = sqltype.EncodingID(v.Text)
-			}
-			if err == nil && IsLocaleSetting(d.Name) {
-				v.Locale, _ = sqltype.ParseCLocale(v.Text)
+			if err == nil && b.AfterNormalize != nil {
+				b.AfterNormalize(&v)
 			}
 			return v, err
 		}
@@ -145,14 +102,18 @@ func (d Definition) Parse(input string) (Value, error) {
 		if !parsed {
 			return v, parameterError(fmt.Sprintf(`parameter "%s" requires a Boolean value`, d.Name), "")
 		}
-		if d.Name == "default_with_oids" && v.Boolean {
-			return Value{}, sqlstate.New("0A000", "tables declared WITH OIDS are not supported")
+		if b.BooleanCheck != nil {
+			if err := b.BooleanCheck(d, v); err != nil {
+				return Value{}, err
+			}
 		}
 		return v, nil
 	case Enum:
 		key := FoldName(input)
-		if d.Name == "auto_explain.log_level" && key == "debug" {
-			key = "debug2"
+		if b.EnumAliases != nil {
+			if alias, ok := b.EnumAliases[key]; ok {
+				key = alias
+			}
 		}
 		if d.Normalize != nil {
 			var err error
@@ -217,9 +178,12 @@ func (d Definition) Parse(input string) (Value, error) {
 			"",
 		)
 	}
-	number, err := d.resourceNumber(number)
-	if err != nil {
-		return v, err
+	if b.Number != nil {
+		var err error
+		number, err = b.Number(d, number)
+		if err != nil {
+			return v, err
+		}
 	}
 	v.Number = number
 	return v, nil
@@ -242,11 +206,8 @@ func ParseDateStyle(input string, current, reset sqltype.DateStyle) (Value, erro
 
 // Format renders a typed value as SHOW displays it.
 func (d Definition) Format(v Value) string {
-	switch d.Name {
-	case "unix_socket_permissions", "log_file_mode", "data_directory_mode":
-		return fmt.Sprintf("%04o", int64(v.Number))
-	case "tcp_keepalives_count", "tcp_keepalives_idle", "tcp_keepalives_interval", "tcp_user_timeout":
-		return d.Raw(v)
+	if b := lookupBehavior(d.Name); b.Format != nil {
+		return b.Format(d, v)
 	}
 	switch d.Type {
 	case Boolean:
@@ -296,13 +257,8 @@ func (d Definition) Raw(v Value) string {
 // CurrentRaw renders pg_settings.setting. Hook-style current presentation is
 // separate from the numeric base-unit boot/reset values and bounds.
 func (d Definition) CurrentRaw(v Value) string {
-	// archive_mode is fixed off in the initialized native profile. Only the
-	// current presentation is disabled; boot/reset retain the empty command.
-	if d.Name == "archive_command" {
-		return "(disabled)"
-	}
-	if d.Name == "unix_socket_permissions" || d.Name == "log_file_mode" || d.Name == "data_directory_mode" {
-		return d.Format(v)
+	if b := lookupBehavior(d.Name); b.CurrentRaw != nil {
+		return b.CurrentRaw(d, v)
 	}
 	return d.Raw(v)
 }

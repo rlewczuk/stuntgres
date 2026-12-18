@@ -7,5 +7,5 @@ import "context"
 type WritableMaintenanceDefaults struct{}
 
 func (WritableMaintenanceDefaults) SessionDefault(_ context.Context, d Definition) (string, bool, error) {
-	return "off", d.Name == "default_transaction_read_only", nil
+	return "off", lookupBehavior(d.Name).WritableMaintenance, nil
 }

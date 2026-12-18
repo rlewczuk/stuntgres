@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"stuntgres/internal/sqlstate"
-	"stuntgres/internal/sqltype"
 )
 
 const (
@@ -174,7 +173,7 @@ func (l *LiveRegistry) fileImage(old *Registry, file []FileSetting) (Registry, e
 		// Deletions fall back before assignments are processed. Entries still
 		// present take part in ordered checks with their previous values until
 		// their own assignments succeed.
-		for _, key := range [...]string{"log_statement_stats", "log_parser_stats", "log_planner_stats", "log_executor_stats"} {
+		for _, key := range statisticsRetentionNames {
 			if _, present := last[key]; present {
 				image.retain(*old, key)
 			}
@@ -186,23 +185,16 @@ func (l *LiveRegistry) fileImage(old *Registry, file []FileSetting) (Registry, e
 			continue
 		}
 		d, known := l.baseline.definitions[key]
-		if key == "config_file" {
-			diagnostics = append(diagnostics, f.diagnostic(sqlstate.New("55P02", `parameter "config_file" cannot be set in the configuration file`)))
+		if b := lookupBehavior(key); b.FileForbidden != nil {
+			diagnostics = append(diagnostics, f.diagnostic(b.FileForbidden()))
 			continue
 		}
-		var style sqltype.DateStyle
-		if key == "datestyle" {
-			style = d.DefaultValue().DateStyle
-			if old != nil {
-				style = old.definitions[key].DefaultValue().DateStyle
-			}
-		}
-		v, err := image.parse(d, known, f.Name, f.Value, style)
+		v, err := image.parse(d, known, f.Name, f.Value, old)
 		if err != nil {
 			if old != nil {
 				image.retain(*old, key)
-				if key == "datestyle" {
-					image.registry.dateStyleInput = old.dateStyleInput
+				if b := lookupBehavior(key); b.RestoreFileInput != nil {
+					b.RestoreFileInput(&image.registry, old)
 				}
 			}
 			diagnostics = append(diagnostics, f.diagnostic(err))
@@ -226,8 +218,8 @@ func (l *LiveRegistry) fileImage(old *Registry, file []FileSetting) (Registry, e
 		}
 		if !l.fixed[key] {
 			image.install(key, d, known, v, origin)
-			if key == "datestyle" {
-				image.registry.dateStyleInput = f.Value
+			if b := lookupBehavior(key); b.RecordFileInput != nil {
+				b.RecordFileInput(&image.registry, f.Value)
 			}
 		}
 	}
@@ -265,7 +257,7 @@ func (s *startupImage) defaultValue(name string) Value {
 func (s *startupImage) apply(name, input string, origin StartupDefault) error {
 	key := FoldName(name)
 	d, known := s.registry.definitions[key]
-	v, err := s.parse(d, known, name, input, d.DefaultValue().DateStyle)
+	v, err := s.parse(d, known, name, input, nil)
 	if err != nil {
 		return err
 	}
@@ -273,9 +265,9 @@ func (s *startupImage) apply(name, input string, origin StartupDefault) error {
 	return nil
 }
 
-func (s *startupImage) parse(d Definition, known bool, name, input string, style sqltype.DateStyle) (Value, error) {
-	if d.Name == "datestyle" {
-		return ParseDateStyle(input, style, style)
+func (s *startupImage) parse(d Definition, known bool, name, input string, old *Registry) (Value, error) {
+	if b := lookupBehavior(d.Name); b.StartupParse != nil {
+		return b.StartupParse(d, input, old)
 	}
 	v, err := parseStartup(d, known, name, input)
 	if err == nil {
@@ -297,8 +289,8 @@ func parseStartup(d Definition, known bool, name, input string) (Value, error) {
 	if d.Access == ReadOnly {
 		return Value{}, sqlstate.New("55P02", fmt.Sprintf(`parameter "%s" cannot be changed`, DisplayName(d.Name)))
 	}
-	if d.Name == "temp_tablespaces" {
-		if _, err := ParseIdentifierList(d.Name, input); err != nil {
+	if b := lookupBehavior(d.Name); b.StartupValidate != nil {
+		if err := b.StartupValidate(d, input); err != nil {
 			return Value{}, err
 		}
 	}

@@ -98,13 +98,8 @@ func (d Definition) DefaultValue() Value {
 
 // DisplayName returns PostgreSQL's spelling for diagnostics and catalog pairs.
 func DisplayName(name string) string {
-	switch name {
-	case "timezone":
-		return "TimeZone"
-	case "datestyle":
-		return "DateStyle"
-	case "intervalstyle":
-		return "IntervalStyle"
+	if display := lookupBehavior(name).DisplayName; display != "" {
+		return display
 	}
 	return name
 }
@@ -154,13 +149,8 @@ func FoldName(s string) string {
 // It consults no registry: an alias maps even when its target is absent.
 func CanonicalAlias(name string) string {
 	key := FoldName(name)
-	switch key {
-	case "sort_mem":
-		return "work_mem"
-	case "vacuum_mem":
-		return "maintenance_work_mem"
-	case "ssl_ecdh_curve":
-		return "ssl_groups"
+	if alias := lookupBehavior(key).AliasOf; alias != "" {
+		return alias
 	}
 	return key
 }
@@ -198,14 +188,15 @@ func InvalidCustomName(name string) error {
 // Validate returns an owned definition without publishing partial state.
 func Validate(d Definition) (Definition, error) {
 	d.Name = FoldName(d.Name)
-	if d.Name == PgcryptoBuiltinCrypto {
-		return d, registrationError("setting name is reserved for pgcrypto")
+	for _, reserved := range reservedSettingNames {
+		if d.Name == reserved.name {
+			return d, registrationError(reserved.message)
+		}
 	}
-	if strings.HasPrefix(d.Name, "pg_stat_statements.") {
-		return d, registrationError("setting name is reserved for pg_stat_statements")
-	}
-	if strings.HasPrefix(d.Name, "passwordcheck.") {
-		return d, registrationError("setting name is reserved for passwordcheck")
+	for _, reserved := range reservedSettingPrefixes {
+		if strings.HasPrefix(d.Name, reserved.prefix) {
+			return d, registrationError(reserved.message)
+		}
 	}
 	d.Category = "Customized Options"
 	d.ExtraDescription = ""
