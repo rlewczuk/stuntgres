@@ -55,51 +55,24 @@ func (n *LegacyXPathTable) Document(ctx context.Context, input *string, emit fun
 	if input == nil {
 		return emit(cells)
 	}
-	_, document, events, err := parseConfigured(
-		ctx,
-		*input,
-		Options{Mode: Document, InputKind: rawMemory},
-		parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true},
-	)
+	result, ok, err := parseLegacyDocument(ctx, *input, "XPath table")
 	p := work{ctx: ctx}
-	for _, event := range events {
+	for _, event := range result.Events {
 		n.diagnostics = checkedAppend(&p, n.diagnostics, event.String())
 		if p.err != nil {
 			return p.err
 		}
 	}
 	if err != nil {
-		if legacyDocumentFailure(err) {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			return emit(cells)
-		}
 		return err
 	}
-	if document == nil {
-		return fmt.Errorf("missing legacy XPath table document")
+	if !ok {
+		return emit(cells)
 	}
 	if n.columns == 0 {
 		return ctx.Err()
 	}
-	frame, err := newXPathTree(ctx, document)
-	if err != nil {
-		return err
-	}
-	frame.node = nil
-	for _, child := range frame.tree.root.children {
-		if !frame.poll() {
-			return frame.err
-		}
-		if child.kind == xpathElement {
-			frame.node = child
-			break
-		}
-	}
-	if frame.node == nil {
-		return fmt.Errorf("missing legacy XPath table document element")
-	}
+	frame := result.Frame
 	for index := 0; ; index++ {
 		if err := ctx.Err(); err != nil {
 			return err

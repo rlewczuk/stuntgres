@@ -33,7 +33,7 @@ func documentFrame(ctx context.Context, value Result) (*xpathFrame, []Diagnostic
 		ctx,
 		input,
 		Options{Mode: Document},
-		parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, preserveEntities: true, omitDefaultAttributes: true, documentContext: true},
+		xpathDocumentParsePolicy(),
 	)
 	if err != nil {
 		var pe *ParseError

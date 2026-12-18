@@ -32,7 +32,7 @@ func Serialize(ctx context.Context, value Result, opts SerializeOptions) (string
 		}
 		return value.original, nil, nil
 	}
-	parsed, tree, events, err := parseConfigured(ctx, value.original, Options{Mode: opts.Mode}, parsePolicy{collect: opts.Indent, ignoreBlanks: opts.Indent})
+	parsed, tree, events, err := parseConfigured(ctx, value.original, Options{Mode: opts.Mode}, serializeParsePolicy(opts.Indent))
 	if err != nil {
 		var pe *ParseError
 		if errors.As(err, &pe) {

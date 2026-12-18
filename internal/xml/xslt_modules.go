@@ -24,7 +24,7 @@ func (c *xsltCompiler) externalModule(i *xsltInstruction) {
 		c.ctx,
 		"",
 		Options{Mode: Document, InputKind: Text},
-		parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true},
+		legacyXPathParsePolicy(),
 	)
 	var parseError *ParseError
 	if errors.As(err, &parseError) {

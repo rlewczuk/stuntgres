@@ -29,65 +29,23 @@ type LegacyXPathError struct{ Detail string }
 
 func (e *LegacyXPathError) Error() string { return "XPath Syntax Error" }
 
-func legacyDocumentFailure(err error) bool {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return false
-	}
-	var pe *ParseError
-	if errors.As(err, &pe) {
-		return true
-	}
-	var raw *rawInputError
-	if errors.As(err, &raw) {
-		switch raw.Kind {
-		case rawUnknownLabel, rawUnavailableCodec, rawInvalidSequence, rawEmptyInput:
-			return true
-		}
-	}
-	return false
-}
-
 // legacyXPath owns one legacy raw-document parse, tree and evaluation. A false
 // success is only the released structured parse/evaluation NULL projection.
 func legacyXPath(ctx context.Context, input, path string, wrapString bool, declaration *Declaration) (*xpathFrame, xpathValue, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, xpathValue{}, false, err
 	}
-	parsed, document, events, err := parseConfigured(
-		ctx,
-		input,
-		Options{Mode: Document, InputKind: rawMemory},
-		parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true},
-	)
-	if err != nil {
-		if legacyDocumentFailure(err) {
-			return nil, xpathValue{}, false, ctx.Err()
-		}
-		return nil, xpathValue{}, false, err
-	}
-	if document == nil {
-		return nil, xpathValue{}, false, fmt.Errorf("missing legacy XPath document")
-	}
-	frame, err := newXPathTree(ctx, document)
+	result, ok, err := parseLegacyDocument(ctx, input, "XPath")
 	if err != nil {
 		return nil, xpathValue{}, false, err
+	}
+	if !ok {
+		return nil, xpathValue{}, false, nil
 	}
 	if declaration != nil {
-		*declaration = parsed.declaration
+		*declaration = result.Declaration
 	}
-	frame.node = nil
-	for _, child := range frame.tree.root.children {
-		if !frame.poll() {
-			return nil, xpathValue{}, false, frame.err
-		}
-		if child.kind == xpathElement {
-			frame.node = child
-			break
-		}
-	}
-	if frame.node == nil {
-		return nil, xpathValue{}, false, fmt.Errorf("missing legacy XPath document element")
-	}
+	frame, events := result.Frame, result.Events
 	if wrapString {
 		p := work{ctx: ctx}
 		path = p.joinMessage("string(", path, ")")
@@ -170,7 +128,7 @@ func XPathScalar(ctx context.Context, input, path string, kind LegacyScalarKind)
 // ValidateText is the warning-bearing Text/current-mode bridge. Unlike legacy
 // XPath, it uses the ordinary validator policy and never collects a tree.
 func ValidateText(ctx context.Context, input string, mode Mode) (bool, []Diagnostic, error) {
-	_, _, events, err := parseConfigured(ctx, input, Options{Mode: mode, InputKind: Text}, parsePolicy{})
+	_, _, events, err := parseConfigured(ctx, input, Options{Mode: mode, InputKind: Text}, defaultParsePolicy(false))
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return false, events, err
 	}

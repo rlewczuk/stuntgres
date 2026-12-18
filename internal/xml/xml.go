@@ -83,7 +83,7 @@ type parsePolicy struct {
 }
 
 func parse(ctx context.Context, input string, opts Options, collect bool) (Result, *document, error) {
-	r, d, _, err := parseConfigured(ctx, input, opts, parsePolicy{collect: collect})
+	r, d, _, err := parseConfigured(ctx, input, opts, defaultParsePolicy(collect))
 	return r, d, err
 }
 func parseConfigured(ctx context.Context, input string, opts Options, policy parsePolicy) (Result, *document, []Diagnostic, error) {

@@ -53,7 +53,7 @@ func ProcessXSLT(ctx context.Context, source, stylesheet, params string) (XSLTRe
 			ctx,
 			input,
 			Options{Mode: Document, InputKind: rawMemory},
-			parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true},
+			xsltReaderParsePolicy(),
 		)
 		for _, event := range events {
 			p := work{ctx: ctx}
