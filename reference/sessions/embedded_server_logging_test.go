@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"stuntgres/reference/fixture"
 )
@@ -25,9 +26,23 @@ func embeddedRaw(t *testing.T, dsn string) *serverWire {
 }
 func embeddedTerminate(t *testing.T, w *serverWire) {
 	t.Helper()
+	embeddedRenew(t, w)
 	w.send(t, serverPacket('X', nil))
 	if _, err := w.readFrame(); !errors.Is(err, io.EOF) {
 		t.Fatalf("Terminate: %v", err)
+	}
+}
+
+// embeddedRenew bounds one raw logging exchange, not the connection's total
+// age, so earlier work on a loaded machine cannot consume the next exchange's
+// hang guard.
+func embeddedRenew(t *testing.T, wires ...*serverWire) {
+	t.Helper()
+	deadline := time.Now().Add(serverWireBudget)
+	for _, w := range wires {
+		if err := w.SetDeadline(deadline); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -43,28 +58,38 @@ func embeddedLogScenario(t *testing.T, dsn string) (uint32, []serverQueryLogCycl
 		return c.frames
 	}
 	const simple = "SELECT 1 AS a, 'x'::text AS b, NULL::integer AS c"
+	embeddedRenew(t, w)
 	frames := run(serverQueryLogCycle{frontend: "Q", query: simple, frames: w.query(t, simple), decoded: map[int]any{1: map[string]any{"values": []any{"1", "x", nil}}}}, "TDCZ")
 	serverWantRaw(t, frames, [][][]byte{{[]byte("1"), []byte("x"), nil}})
 	const create = "CREATE TABLE embedded_log(v integer, w text); INSERT INTO embedded_log VALUES (1, 'one')"
+	embeddedRenew(t, w)
 	run(serverQueryLogCycle{frontend: "Q", query: create, frames: w.query(t, create)}, "CCZ")
 	const copyIn = "COPY embedded_log FROM STDIN"
+	embeddedRenew(t, w)
 	w.send(t, serverPacket('Q', append([]byte(copyIn), 0)))
 	frames = serverThrough(t, w, 'G')
+	embeddedRenew(t, w)
 	w.send(t, append(serverPacket('d', []byte("2\ttwo\n")), serverPacket('c', nil)...))
 	run(serverQueryLogCycle{frontend: "Qdc", query: copyIn, frames: append(frames, w.ready(t)...), decoded: map[int]any{1: map[string]any{"tag": "COPY 1"}}, steps: map[int]map[string]any{1: {"type": "d", "data": base64.StdEncoding.EncodeToString([]byte("2\ttwo\n")), "decoded": map[string]any{"data": "2\ttwo\n"}}, 2: {"type": "c"}}}, "GCZ")
 	const lookup = "SELECT v, w FROM embedded_log WHERE v = $1::integer"
+	embeddedRenew(t, w)
 	frames = run(serverQueryLogCycle{frontend: "PBDES", query: lookup, params: []any{serverQueryLogParam("binary", "2")}, frames: serverCycle(t, w, serverParse("", lookup), serverBind("", "", []int{1}, [][]byte{{0, 0, 0, 2}}), serverDescribe('P', ""), serverExecute("", 0)), decoded: map[int]any{3: map[string]any{"values": []any{"2", "two"}}}}, "12TDCZ")
 	serverWantRaw(t, frames, [][][]byte{{[]byte("2"), []byte("two")}})
 	const divide = "SELECT v / $1::integer FROM embedded_log WHERE v = 1"
+	embeddedRenew(t, w)
 	run(serverQueryLogCycle{frontend: "PBES", query: divide, code: "22012", params: []any{serverQueryLogParam("text", "0")}, frames: serverCycle(t, w, serverParse("", divide), serverBind("", "", nil, [][]byte{[]byte("0")}), serverExecute("", 0))}, "12EZ")
+	embeddedRenew(t, w)
 	run(serverQueryLogCycle{frontend: "Q", query: "LISTEN embedded_log", frames: w.query(t, "LISTEN embedded_log")}, "CZ")
 	sender := embeddedRaw(t, dsn)
+	embeddedRenew(t, sender)
 	serverWantCode(t, sender.query(t, "NOTIFY embedded_log, 'idle'"), "")
+	embeddedRenew(t, w)
 	idle := w.frame(t)
 	if idle.tag != 'A' || !bytes.Equal(idle.body, append(serverPut32(nil, sender.pid), []byte("embedded_log\x00idle\x00")...)) {
 		t.Fatalf("idle notification: %+v", idle)
 	}
 	cycles = append(cycles, serverQueryLogCycle{frames: []serverFrame{idle}, decoded: map[int]any{0: map[string]any{"pid": float64(sender.pid), "channel": "embedded_log", "payload": "idle"}}})
+	embeddedRenew(t, w)
 	run(serverQueryLogCycle{frontend: "Q", query: "SELECT 42 AS answer", frames: w.query(t, "SELECT 42 AS answer"), decoded: map[int]any{1: map[string]any{"values": []any{"42"}}}}, "TDCZ")
 	embeddedTerminate(t, sender)
 	embeddedTerminate(t, w)
@@ -240,25 +265,33 @@ func embeddedDualLogging(t *testing.T) {
 		cycles = append(cycles, c)
 		return c.frames
 	}
+	embeddedRenew(t, w)
 	run(serverDualCycle{frontend: "Q", query: "SELECT 1", frames: w.query(t, "SELECT 1")}, "TDCZ")
 	const extended = "SELECT $1::integer + 1 AS n"
+	embeddedRenew(t, w)
 	frames := run(serverDualCycle{frontend: "PBDES", query: extended, frames: serverCycle(t, w, serverParse("", extended), serverBind("", "", []int{1}, [][]byte{{0, 0, 0, 41}}), serverDescribe('P', ""), serverExecute("", 0))}, "12TDCZ")
 	serverWantRaw(t, frames, [][][]byte{{[]byte("42")}})
 	const create = "CREATE TABLE dual_t(v integer); INSERT INTO dual_t VALUES (1), (2)"
+	embeddedRenew(t, w)
 	run(serverDualCycle{frontend: "Q", query: create, frames: w.query(t, create)}, "CCZ")
 	const copyIn = "COPY dual_t FROM STDIN"
+	embeddedRenew(t, w)
 	w.send(t, serverPacket('Q', append([]byte(copyIn), 0)))
 	frames = serverThrough(t, w, 'G')
+	embeddedRenew(t, w)
 	w.send(t, append(serverPacket('d', []byte("3\n4\n")), serverPacket('c', nil)...))
 	run(serverDualCycle{frontend: "Qdc", query: copyIn, frames: append(frames, w.ready(t)...)}, "GCZ")
 	const total = "SELECT count(*)::integer AS n, sum(v)::integer AS s FROM dual_t"
+	embeddedRenew(t, w)
 	frames = run(serverDualCycle{frontend: "Q", query: total, frames: w.query(t, total)}, "TDCZ")
 	serverWantRaw(t, frames, [][][]byte{{[]byte("4"), []byte("10")}})
 	embeddedExec(t, f.Ctx, direct, "UPDATE dual_t SET v = 40 WHERE v = 4")
+	embeddedRenew(t, w)
 	frames = run(serverDualCycle{frontend: "Q", query: total, frames: w.query(t, total), diff: []string{`#1 DataRow values[1]: stuntgres "10", reference "46"`}}, "TDCZ")
 	serverWantRaw(t, frames, [][][]byte{{[]byte("4"), []byte("10")}})
 	embeddedInt(t, f.Ctx, direct, "SELECT sum(v)::integer FROM dual_t", 46)
 	single := embeddedRaw(t, embeddedEndpoint(t, f.Server, fixture.ServerUser, fixture.ServerPassword, "embedded_unreferenced").DSN)
+	embeddedRenew(t, single)
 	serverScalar(t, single, "SELECT 42 AS answer", "42")
 	embeddedTerminate(t, w)
 	embeddedTerminate(t, single)
