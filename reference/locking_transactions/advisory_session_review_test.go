@@ -88,7 +88,10 @@ func TestReferenceAdvisorySessionReviewCheckPreparation(t *testing.T) {
 						t.Fatal("Dump lost stored CHECK syntax/dependency", name, dump.String())
 					}
 				}
-				ctx, cancel := context.WithTimeout(p.Ctx, fixture.Liveness)
+				// Each Restore is scenario work with its own loaded-machine
+				// budget rooted in the subtest context, so earlier scenario
+				// work cannot consume it.
+				ctx, cancel := context.WithTimeout(t.Context(), fixture.ScenarioBudget)
 				err := stuntgres.Restore(ctx, p.Native, bytes.NewReader(dump.Bytes()))
 				cancel()
 				if err != nil {
@@ -141,7 +144,10 @@ func TestReferenceAdvisorySessionReviewCheckPreparation(t *testing.T) {
 					t.Fatal(err)
 				}
 				advisorySessionValue(t, p.Ctx, a, "SELECT pg_advisory_lock(3206)", "VOID", "")
-				ctx, cancel := context.WithTimeout(p.Ctx, fixture.Liveness)
+				// Each Restore is scenario work with its own loaded-machine
+				// budget rooted in the subtest context, so earlier scenario
+				// work cannot consume it.
+				ctx, cancel := context.WithTimeout(t.Context(), fixture.ScenarioBudget)
 				err := stuntgres.Restore(ctx, p.Native, strings.NewReader(dump.String()+"\nINSERT INTO advisory_review_error VALUES(3);"))
 				cancel()
 				full := advisorySessionTimeout("22012", "division by zero")
