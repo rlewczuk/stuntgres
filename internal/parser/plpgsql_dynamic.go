@@ -70,7 +70,7 @@ func (l *lexer) plDynamicInto(q *PLDynamicStatement, into lexeme, targets *PLFor
 		l.syntax(into)
 		return q
 	}
-	probe := lexer{input: l.input, offset: into.pos.Offset, positionOffset: into.pos.Offset, positionCharacters: into.pos.Character - 1, options: l.options}
+	probe := l.probeAt(l.input, into.pos, -1, l.options)
 	probe.nextRaw()
 	read, _ := l.plReadIntoTargets(&probe, probe.nextRaw(), q.Start, into.pos)
 	if l.err != nil {
@@ -92,7 +92,7 @@ func (l *lexer) plDynamicUsing(q *PLDynamicStatement, using lexeme, values []PLE
 		// list. Its syntax diagnostic belongs to that operand, not the later
 		// delimiter used to finish reading the clause.
 		start := values[0].Start
-		probe := lexer{input: l.input, offset: start.Offset, positionOffset: start.Offset, positionCharacters: start.Character - 1, options: l.options}
+		probe := l.probeAt(l.input, start, -1, l.options)
 		token := probe.nextRaw()
 		if probe.err != nil {
 			l.err = probe.err

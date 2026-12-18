@@ -165,7 +165,8 @@ func (q *PLQueryLoop) RejectedCursorArity(source string, expected int) (at Posit
 		return Position{}, false
 	}
 	start := open.Offset + 1
-	probe := lexer{input: source[:end.Offset], offset: start, positionOffset: start, positionCharacters: open.Character, pl: plLexerState{mode: true}}
+	probe := newProbeLexer(probeLexerSpec{Input: source[:end.Offset], Offset: start, PositionOffset: start, PositionCharacters: open.Character})
+	probe.pl.mode = true
 	depth, count := 0, 1
 	for {
 		token := probe.nextRaw()
@@ -279,11 +280,13 @@ func VisitPLQueryLoopTargets(source string, start Position, loop *PLQueryLoop, p
 		loop.In.Offset >= loop.Start.Offset || loop.Start.Offset >= loop.End.Offset || loop.End.Offset > len(source) {
 		return errPLQueryLoopTargetSource
 	}
-	s := plCompoundScanner{lexer: lexer{
-		input: source[:loop.End.Offset], offset: start.Offset,
-		positionOffset: start.Offset, positionCharacters: start.Character - 1,
-		options: Options{StandardConformingStrings: true}, pl: plLexerState{mode: true},
-	}}
+	inner := newProbeLexer(probeLexerSpec{
+		Input: source[:loop.End.Offset], Offset: start.Offset,
+		PositionOffset: start.Offset, PositionCharacters: start.Character - 1,
+		Options: Options{StandardConformingStrings: true},
+	})
+	inner.pl.mode = true
+	s := plCompoundScanner{lexer: inner}
 	if token := s.next(); token.code != FOR || token.lexeme.pos != start {
 		return errPLQueryLoopTargetSource
 	}
@@ -682,12 +685,8 @@ func (l *lexer) plDelimitedExpression(raw PLExpression, predecessor, delimiter l
 
 // Expressions and cursor queries share the same grammar-supplied boundary.
 func (l *lexer) plSourceStart(end, delimiter Position, predecessor lexeme) Position {
-	probe := lexer{
-		input: l.input[:delimiter.Offset], offset: predecessor.pos.Offset,
-		positionOffset: predecessor.pos.Offset, positionCharacters: predecessor.pos.Character - 1,
-		options: Options{StandardConformingStrings: true},
-		pl:      plLexerState{mode: true},
-	}
+	probe := l.probeAt(l.input[:delimiter.Offset], predecessor.pos, -1, Options{StandardConformingStrings: true})
+	probe.pl.mode = true
 	probe.nextRaw()
 	first := probe.nextRaw()
 	if first.code == 0 || probe.err != nil {
@@ -778,7 +777,7 @@ func (l *lexer) plBareTarget(target Expr) {
 		return
 	}
 	position := target.SourcePosition()
-	probe := lexer{input: l.input, offset: position.Offset, positionOffset: position.Offset, positionCharacters: position.Character - 1}
+	probe := l.probeAt(l.input, position, -1, Options{})
 	l.syntax(probe.nextRaw().lexeme)
 }
 

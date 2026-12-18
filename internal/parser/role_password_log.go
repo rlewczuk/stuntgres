@@ -85,7 +85,8 @@ type roleLogHead struct {
 }
 
 func scanRolePasswords(text string, standard bool) (log RolePasswordLog) {
-	l := lexer{input: text, backslashEscapes: !standard}
+	l := newProbeLexer(probeLexerSpec{Input: text})
+	l.backslashEscapes = !standard
 	var out strings.Builder
 	var head roleLogHead
 	var nesting statementNesting

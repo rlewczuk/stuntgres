@@ -83,7 +83,7 @@ func (t *JSONTable) WithExpressions(children []Expr) *JSONTable {
 // Grouping is normally erased from scalar ASTs. JSON_TABLE's root-path
 // diagnostic instead points at the first written token, including '('.
 func (l *lexer) jsonTablePathPosition(comma Position) Position {
-	scratch := lexer{input: l.input, offset: comma.Offset + 1}
+	scratch := newProbeLexer(probeLexerSpec{Input: l.input, Offset: comma.Offset + 1})
 	scratch.skip(true)
 	return Position{Offset: scratch.offset, Character: comma.Character + utf8.RuneCountInString(l.input[comma.Offset:scratch.offset])}
 }

@@ -169,9 +169,12 @@ func (l *lexer) validateInsertValues(values *ValuesQuery) bool {
 	if l.ruleDefinition || l.pl.mode {
 		return true
 	}
-	replay := &lexer{input: l.input, offset: values.Pos.Offset + len("values"), options: l.options,
-		backslashEscapes: l.backslashEscapes, insertScalarEntry: true, insertScalarEnd: values.rowEnd, routine: routineScanState{bodyDepth: l.routine.bodyDepth}}
-	if parseLexer(replay) != 0 || replay.err != nil {
+	replay := newProbeLexer(probeLexerSpec{Input: l.input, Offset: values.Pos.Offset + len("values"), Options: l.options})
+	replay.backslashEscapes = l.backslashEscapes
+	replay.insertScalarEntry = true
+	replay.insertScalarEnd = values.rowEnd
+	replay.routine = routineScanState{bodyDepth: l.routine.bodyDepth}
+	if parseLexer(&replay) != 0 || replay.err != nil {
 		l.err = replay.err
 		return false
 	}

@@ -8,14 +8,8 @@ func (l *lexer) plUnknownStatementDiagnostic() bool {
 	if head.pos.Character == 0 {
 		return false
 	}
-	probe := lexer{
-		input:              l.input,
-		offset:             head.pos.Offset,
-		positionOffset:     head.pos.Offset,
-		positionCharacters: head.pos.Character - 1,
-		options:            l.options,
-		backslashEscapes:   l.backslashEscapes,
-	}
+	probe := l.probeAt(l.input, head.pos, -1, l.options)
+	probe.backslashEscapes = l.backslashEscapes
 	probe.options.Notice = nil
 	probe.options.LineComment = nil
 	depth := 0

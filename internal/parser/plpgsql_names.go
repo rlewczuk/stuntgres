@@ -15,12 +15,13 @@ func VisitPLCompoundNames(source string, start, end Position, parts *[3]Identifi
 	if start.Character <= 0 || end.Character < start.Character || start.Offset < 0 || end.Offset <= start.Offset || end.Offset > len(source) {
 		return fmt.Errorf("stuntgres: invalid PL compound-name source span")
 	}
-	s := plCompoundScanner{lexer: lexer{
-		input: source[:end.Offset], offset: start.Offset,
-		positionOffset: start.Offset, positionCharacters: start.Character - 1,
-		options: Options{StandardConformingStrings: true},
-		pl:      plLexerState{mode: true},
-	}}
+	inner := newProbeLexer(probeLexerSpec{
+		Input: source[:end.Offset], Offset: start.Offset,
+		PositionOffset: start.Offset, PositionCharacters: start.Character - 1,
+		Options: Options{StandardConformingStrings: true},
+	})
+	inner.pl.mode = true
+	s := plCompoundScanner{lexer: inner}
 	for {
 		first := s.next()
 		if s.lexer.err != nil {
@@ -211,7 +212,7 @@ func (l *lexer) plForCursorAhead(first rawToken) bool {
 		return hint.rejected.Pos.Character == 0 || hint.open.Character == 0 && hint.rejected.Text == "." ||
 			hint.open.Character != 0 && first.code != SELECT && first.code != VALUES
 	}
-	probe := lexer{input: l.input, offset: first.end}
+	probe := newProbeLexer(probeLexerSpec{Input: l.input, Offset: first.end})
 	next := probe.nextRaw()
 	return plWord(next, "loop") || next.code == '.' ||
 		next.code == '(' && first.code != SELECT && first.code != VALUES
@@ -220,7 +221,7 @@ func (l *lexer) plForCursorAhead(first rawToken) bool {
 // A percent-copy name is procedural; only a complete copy suffix takes this
 // route, so the SQL type grammar still owns ordinary type names.
 func (l *lexer) plCopyTypeAhead(first rawToken) bool {
-	probe := lexer{input: l.input, offset: first.end}
+	probe := newProbeLexer(probeLexerSpec{Input: l.input, Offset: first.end})
 	probe.skip(true)
 	if probe.err != nil || probe.offset == len(probe.input) {
 		return false

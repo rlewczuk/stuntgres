@@ -127,13 +127,13 @@ func PLIntegerForTargetName(source string, start, end Position) (ObjectName, boo
 	if start.Offset < 0 || end.Offset <= start.Offset || end.Offset > len(source) || start.Character != utf8.RuneCountInString(source[:start.Offset])+1 {
 		return ObjectName{}, false
 	}
-	probe := lexer{
-		input:              source[:end.Offset],
-		offset:             start.Offset,
-		positionOffset:     start.Offset,
-		positionCharacters: start.Character - 1,
-		options:            Options{StandardConformingStrings: true},
-	}
+	probe := newProbeLexer(probeLexerSpec{
+		Input:              source[:end.Offset],
+		Offset:             start.Offset,
+		PositionOffset:     start.Offset,
+		PositionCharacters: start.Character - 1,
+		Options:            Options{StandardConformingStrings: true},
+	})
 	token := probe.nextRaw()
 	if token.unicode {
 		token = probe.filterUnicodeToken(token)

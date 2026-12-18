@@ -24,7 +24,7 @@ func (l *lexer) plHeadAssignment(first rawToken) bool {
 func (l *lexer) plNameContinuation(first rawToken) int {
 	// Most heads are followed by an operand or another word. Don't decode
 	// that token just to find that it cannot continue an assignment target.
-	probe := lexer{input: l.input, offset: first.end}
+	probe := newProbeLexer(probeLexerSpec{Input: l.input, Offset: first.end})
 	probe.skip(true)
 	if probe.err != nil || probe.offset == len(probe.input) {
 		return 0
@@ -45,13 +45,7 @@ func (l *lexer) plNameContinuation(first rawToken) int {
 // grammar; only the structurally complete procedural destination is omitted.
 func (l *lexer) plBeginCapture(first rawToken) {
 	l.pl.expression = true
-	probe := lexer{
-		input:              l.input,
-		offset:             first.lexeme.pos.Offset,
-		positionOffset:     first.lexeme.pos.Offset,
-		positionCharacters: first.lexeme.pos.Character - 1,
-		options:            l.options,
-	}
+	probe := l.probeAt(l.input, first.lexeme.pos, -1, l.options)
 	depth, previous := 0, 0
 	var into, delimiter Position
 	for {
@@ -291,14 +285,8 @@ func (l *lexer) plReadIntoTargets(probe *lexer, t rawToken, head, into Position)
 		t = probe.nextRaw()
 	}
 	end := t.lexeme.pos
-	targets := lexer{
-		input:              l.input[:end.Offset],
-		offset:             start.Offset,
-		positionOffset:     start.Offset,
-		positionCharacters: start.Character - 1,
-		options:            l.options,
-		pl:                 plLexerState{targetsEntry: true},
-	}
+	targets := l.probeAt(l.input[:end.Offset], start, -1, l.options)
+	targets.pl.targetsEntry = true
 	if parseLexer(&targets) != 0 || targets.err != nil {
 		l.err = targets.err
 		return nil, t

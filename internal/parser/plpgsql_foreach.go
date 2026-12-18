@@ -10,7 +10,7 @@ func (l *lexer) plForeachDiagnostic() bool {
 	if origin.Character == 0 || l.pl.boundary != plLoopBoundary {
 		return false
 	}
-	probe := lexer{input: l.input, offset: origin.Offset, positionOffset: origin.Offset, positionCharacters: origin.Character - 1, options: l.options}
+	probe := l.probeAt(l.input, origin, -1, l.options)
 	probe.nextRaw() // The ARRAY introducer.
 	depth := 0
 	for {
