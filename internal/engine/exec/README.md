@@ -36,8 +36,8 @@ entry points; installed contrib evaluators assert their family's Runtime,
 declared beside them, on the live host. They keep their own detached error;
 core's `statementHost` implements each such Runtime. The installed extension evaluators are methods of `installedRuntime`
 (a one-pointer view of `Context`), which `Context.Installed` returns as
-`plan.InstalledRuntime`; its family accessors return the same value as each
-family interface, and the evaluators are not methods of `Context`. `Context.FunctionPrologue` performs statement-entry work separately;
+`plan.InstalledRuntime`; its capability and family accessors return the same
+value as their interfaces, and the evaluators are not methods of `Context`. `Context.FunctionPrologue` performs statement-entry work separately;
 host lookup does not run it. `NestedSQL` lends the caller's
 admitted statement and balanced lexical scope to SQL-executing functions.
 

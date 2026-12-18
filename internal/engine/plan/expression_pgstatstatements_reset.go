@@ -48,7 +48,7 @@ func (n InstalledPgStatStatementsResetExpr) Eval(ctx expr.Context) (sqltype.Valu
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed statement statistics reset runtime")
 	}
-	return runtime.Scalar().EvalPgStatStatementsReset(n)
+	return runtime.PgStatStatementsReset().EvalPgStatStatementsReset(n)
 }
 func (n InstalledPgStatStatementsResetExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(n.Eval(ctx))

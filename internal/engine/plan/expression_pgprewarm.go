@@ -28,7 +28,7 @@ func (n InstalledPgPrewarmExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed pg_prewarm runtime")
 	}
-	return runtime.Scalar().EvalPgPrewarm(n)
+	return runtime.PgPrewarm().EvalPgPrewarm(n)
 }
 func (n InstalledPgPrewarmExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(n.Eval(ctx))

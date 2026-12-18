@@ -28,7 +28,7 @@ func (n InstalledPgstattupleExpr) Eval(ctx expr.Context) (sqltype.Value, error) 
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed pgstattuple runtime")
 	}
-	return runtime.Scalar().EvalPgstattuple(n)
+	return runtime.Pgstattuple().EvalPgstattuple(n)
 }
 func (n InstalledPgstattupleExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(n.Eval(ctx))

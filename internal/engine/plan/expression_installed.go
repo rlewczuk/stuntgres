@@ -65,7 +65,7 @@ func (n InstalledTextExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return runtime.Installed().Scalar().EvalInstalledText(n)
+	return runtime.Installed().InstalledText().EvalInstalledText(n)
 }
 
 func (e InstalledTextExpr) SameGroup(other expr.Expr, same func(a, b expr.Expr) bool, _ bool) bool {
@@ -99,7 +99,7 @@ func (e InstalledCryptoExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pgcrypto initialization context")
 	}
-	if err := runtime.Scalar().InitializePgcrypto(e.Procedure, e.Ref); err != nil {
+	if err := runtime.Pgcrypto().InitializePgcrypto(e.Procedure, e.Ref); err != nil {
 		return sqltype.Value{}, err
 	}
 	return e.Pgcrypto.Eval(ctx)

@@ -30,7 +30,7 @@ func (n InstalledPgsurgeryExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed pg_surgery runtime")
 	}
-	return runtime.Scalar().EvalPgsurgery(n)
+	return runtime.Pgsurgery().EvalPgsurgery(n)
 }
 func (n InstalledPgsurgeryExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if info.RoutineReference != n.Procedure {

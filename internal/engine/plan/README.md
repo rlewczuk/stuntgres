@@ -28,10 +28,11 @@ context, wires active domain checks, then checks cancellation in defined order.
 Runtime methods read current frames/parameters and run selected typed operations.
 Hot paths pass scalar arguments rather than copying whole nodes per row.
 `InstalledRuntime`, returned by `Runtime.Installed`, is the extension-node bridge:
-its `Scalar`, `Dblink`, `Pageinspect`, `PgBuffercache`, `PgFreespace`,
-`PgStatStatements`, `Pgvisibility` and `PostgresFDW` accessors return the
-per-family evaluation contracts: the Eval, Open and Advance methods that
-extension nodes call on them.
+its per-extension capability accessors return the single-provider evaluation
+contract that each extension node calls, and its `Dblink`, `Pageinspect`,
+`PgBuffercache`, `PgFreespace`, `PgStatStatements`, `Pgvisibility` and
+`PostgresFDW` family accessors return the per-family evaluation contracts: the
+Eval, Open and Advance methods that extension nodes call on them.
 
 ## Invariants
 

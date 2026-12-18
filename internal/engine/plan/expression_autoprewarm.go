@@ -48,7 +48,7 @@ func (n InstalledAutoprewarmExpr) Eval(ctx expr.Context) (sqltype.Value, error) 
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed autoprewarm runtime")
 	}
-	return runtime.Scalar().EvalAutoprewarm(n)
+	return runtime.Autoprewarm().EvalAutoprewarm(n)
 }
 
 func (n InstalledAutoprewarmExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {

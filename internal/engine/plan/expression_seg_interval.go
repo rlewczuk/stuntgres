@@ -32,7 +32,7 @@ func (e InstalledSegIntervalExpr) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return runtime.Installed().Scalar().EvalInstalledSegInterval(e)
+	return runtime.Installed().Seg().EvalInstalledSegInterval(e)
 }
 func (e InstalledSegIntervalExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	n, err := e.SegInterval.Rebuild(info, children)

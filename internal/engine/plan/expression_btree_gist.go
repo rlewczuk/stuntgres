@@ -55,7 +55,7 @@ func (e InstalledBtreeGiSTExpr) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return runtime.Installed().Scalar().EvalInstalledBtreeGiST(e)
+	return runtime.Installed().BtreeGiST().EvalInstalledBtreeGiST(e)
 }
 
 func (e InstalledBtreeGiSTExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
