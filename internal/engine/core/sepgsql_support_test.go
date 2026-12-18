@@ -561,7 +561,24 @@ func TestSepgsqlSimulationSupport(t *testing.T) {
 		if err != nil || internal.FunctionInput().IndexSupport != nil {
 			t.Fatal("genuine internal publication retained a client support callback", err)
 		}
-		roots, err := index.PrepareIndexPublish(&trusted, read.State(), read.State(), read, e.Storage.Relations, e.Storage.IndexRoots, rebuild, nil, nil, true, sqltype.OutputEnvironment{}, access.View{Catalog: read}, nil, nil, nil, index.ProgressBinding{})
+		roots, err := index.PrepareIndexPublish(index.IndexPublishRequest{
+			Evaluation:     &trusted,
+			Current:        read.State(),
+			Next:           read.State(),
+			View:           read,
+			Relations:      e.Storage.Relations,
+			Roots:          e.Storage.IndexRoots,
+			RebuildParents: rebuild,
+			RebuildIndexes: nil,
+			Publications:   nil,
+			Materialize:    true,
+			Output:         sqltype.OutputEnvironment{},
+			Disclosure:     access.View{Catalog: read},
+			Env:            nil,
+			RuntimeOwners:  nil,
+			Candidates:     nil,
+			Progress:       index.ProgressBinding{},
+		})
 		if err != nil {
 			t.Fatal("explicit genuine no-principal publication invoked client callback", err)
 		}
@@ -593,7 +610,24 @@ func TestSepgsqlSimulationSupport(t *testing.T) {
 			t.Fatal("internal publication failed to rebuild real Btree/hash/GIN roots", count)
 		}
 		client, _ := sepgsqlSupportEvaluation(t, e)
-		if _, err := index.PrepareIndexPublish(client, read.State(), read.State(), read, e.Storage.Relations, e.Storage.IndexRoots, rebuild, nil, nil, true, sqltype.OutputEnvironment{}, access.View{Catalog: read}, nil, nil, nil, index.ProgressBinding{}); err == nil {
+		if _, err := index.PrepareIndexPublish(index.IndexPublishRequest{
+			Evaluation:     client,
+			Current:        read.State(),
+			Next:           read.State(),
+			View:           read,
+			Relations:      e.Storage.Relations,
+			Roots:          e.Storage.IndexRoots,
+			RebuildParents: rebuild,
+			RebuildIndexes: nil,
+			Publications:   nil,
+			Materialize:    true,
+			Output:         sqltype.OutputEnvironment{},
+			Disclosure:     access.View{Catalog: read},
+			Env:            nil,
+			RuntimeOwners:  nil,
+			Candidates:     nil,
+			Progress:       index.ProgressBinding{},
+		}); err == nil {
 			t.Fatal("live SQL client borrowed explicit internal publication")
 		}
 	})

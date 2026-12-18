@@ -1,6 +1,7 @@
 package index
 
 import (
+	"context"
 	"fmt"
 	"iter"
 	"slices"
@@ -386,32 +387,115 @@ func StoresUnchanged(
 	return true
 }
 
+// IndexPublishRequest selects the index roots of Next to build and validate
+// against Publications and Current.
+type IndexPublishRequest struct {
+	Evaluation     *exec.Context
+	Current, Next  *catalog.State
+	View           catalog.Read
+	Relations      map[ids.ObjectAddress]*storage.Relation
+	Roots          map[ids.ObjectAddress]*storage.IndexRoot
+	RebuildParents map[ids.ObjectAddress]bool
+	RebuildIndexes map[ids.ObjectAddress]*catalog.Relation
+	Publications   []RowPublish
+	Materialize    bool
+	Output         sqltype.OutputEnvironment
+	Disclosure     access.View
+	Env            DisclosureEnv
+	RuntimeOwners  map[ids.ObjectAddress]authorization.PrincipalRef
+	Candidates     map[ids.ObjectAddress]RootCandidate
+	Progress       ProgressBinding
+}
+
 // PrepareIndexPublish builds and validates the index roots of next
 // against the row publications. view reads next. Duplicate keys are reported
 // to disclosure, a view of env recaptured over view; a nil env is trusted
 // publication, which has no SQL principal. Runtime owners replace the current
 // user of their tables' indexes.
-func PrepareIndexPublish(
-	evaluation *exec.Context,
-	current, next *catalog.State,
-	view catalog.Read,
-	relations map[ids.ObjectAddress]*storage.Relation,
-	roots map[ids.ObjectAddress]*storage.IndexRoot,
-	rebuildParents map[ids.ObjectAddress]bool,
-	rebuildIndexes map[ids.ObjectAddress]*catalog.Relation,
-	publications []RowPublish,
-	materialize bool,
-	output sqltype.OutputEnvironment,
-	disclosure access.View,
-	env DisclosureEnv,
-	runtimeOwners map[ids.ObjectAddress]authorization.PrincipalRef,
-	candidates map[ids.ObjectAddress]RootCandidate,
-	progress ProgressBinding,
-) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
-	ctx := evaluation.Context
-	var result map[ids.ObjectAddress]*storage.IndexRoot
-	evaluation.Catalog, evaluation.Output = view, output
-	if env == nil && view.CatalogOwner() != nil && view.CatalogOwner().Sepgsql != nil {
+func PrepareIndexPublish(req IndexPublishRequest) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
+	evaluation, view, err := prepareIndexPublishEvaluation(req)
+	if err != nil {
+		return nil, err
+	}
+	publications, err := preserveIndexPublishRoutineOutputs(req)
+	if err != nil {
+		return nil, err
+	}
+	in := &indexPublishInputs{
+		ctx:            evaluation.Context,
+		current:        req.Current,
+		next:           req.Next,
+		view:           view,
+		relations:      req.Relations,
+		roots:          req.Roots,
+		rebuildParents: req.RebuildParents,
+		rebuildIndexes: req.RebuildIndexes,
+		publications:   publications,
+		materialize:    req.Materialize,
+		output:         req.Output,
+		disclosure:     req.Disclosure,
+		env:            req.Env,
+		runtimeOwners:  req.RuntimeOwners,
+		candidates:     req.Candidates,
+		evaluation:     evaluation,
+		progress:       req.Progress,
+	}
+	for a, index := range req.Next.Indexes() {
+		if index.SQLIndex == nil {
+			continue
+		}
+		plan, skip, err := planIndexPublish(in, a, index)
+		if err != nil {
+			return nil, err
+		}
+		if skip {
+			continue
+		}
+		if err := buildIndexRoot(in, a, index, plan); err != nil {
+			return nil, err
+		}
+	}
+	return in.result, nil
+}
+
+// indexPublishInputs holds the resolved shared values of one publication.
+type indexPublishInputs struct {
+	ctx            context.Context
+	current, next  *catalog.State
+	view           catalog.Read
+	relations      map[ids.ObjectAddress]*storage.Relation
+	roots          map[ids.ObjectAddress]*storage.IndexRoot
+	rebuildParents map[ids.ObjectAddress]bool
+	rebuildIndexes map[ids.ObjectAddress]*catalog.Relation
+	publications   []RowPublish
+	materialize    bool
+	output         sqltype.OutputEnvironment
+	disclosure     access.View
+	env            DisclosureEnv
+	runtimeOwners  map[ids.ObjectAddress]authorization.PrincipalRef
+	candidates     map[ids.ObjectAddress]RootCandidate
+	evaluation     *exec.Context
+	progress       ProgressBinding
+	result         map[ids.ObjectAddress]*storage.IndexRoot
+}
+
+// indexPublishPlan is the result of deciding how one index is published.
+type indexPublishPlan struct {
+	parent    *catalog.Relation
+	old       *catalog.Relation
+	indexView access.View
+	root      *storage.IndexRoot
+	entries   []storage.IndexEntry
+	produced  bool
+	rebuild   bool
+	runtime   bool
+	physical  catalog.IndexMethod
+}
+
+func prepareIndexPublishEvaluation(req IndexPublishRequest) (*exec.Context, catalog.Read, error) {
+	evaluation := req.Evaluation
+	evaluation.Catalog, evaluation.Output = req.View, req.Output
+	if req.Env == nil && req.View.CatalogOwner() != nil && req.View.CatalogOwner().Sepgsql != nil {
 		// Nil env is the existing trusted, no-SQL-principal publication
 		// origin, not a way for a client to evade its real factory owner.
 		if evaluation.LiveHost() != nil ||
@@ -419,401 +503,438 @@ func PrepareIndexPublish(
 			evaluation.Query != nil ||
 			evaluation.RoutineInitialization.Active() ||
 			evaluation.RoutineAuthority != nil && evaluation.RoutineAuthority.AdmissionAccess().Sepgsql.Policy != nil {
-			return nil, fmt.Errorf("stuntgres: client borrowed internal index publication")
+			return nil, catalog.Read{}, fmt.Errorf("stuntgres: client borrowed internal index publication")
 		}
-		local, err := exec.InternalIndexPublishEvaluation(evaluation, view)
+		local, err := exec.InternalIndexPublishEvaluation(evaluation, req.View)
 		if err != nil {
-			return nil, err
+			return nil, catalog.Read{}, err
 		}
 		evaluation = &local
 	}
-	if env != nil {
+	if req.Env != nil {
 		local := *evaluation
-		local.RoutineAuthority = env
+		local.RoutineAuthority = req.Env
 		evaluation = &local
 	}
-	var err error
-	publications, err = preserveRoutineOutputs(publications, candidates, rebuildParents, rebuildIndexes)
-	if err != nil {
-		return nil, err
+	return evaluation, req.View, nil
+}
+
+func preserveIndexPublishRoutineOutputs(req IndexPublishRequest) ([]RowPublish, error) {
+	return preserveRoutineOutputs(req.Publications, req.Candidates, req.RebuildParents, req.RebuildIndexes)
+}
+
+func planIndexPublish(in *indexPublishInputs, a ids.ObjectAddress, index *catalog.Relation) (indexPublishPlan, bool, error) {
+	parent := in.next.MustRelation(index.SQLIndex.Parent)
+	owner, runtime := in.runtimeOwners[parent.Address()]
+	indexView := in.disclosure
+	if runtime && in.env != nil {
+		if _, err := in.disclosure.Roles.Descriptor(owner); err != nil {
+			return indexPublishPlan{}, false, err
+		}
+		indexView.State.CurrentUser = owner
 	}
-	for a, index := range next.Indexes() {
-		if index.SQLIndex == nil {
-			continue
-		}
-		parent := next.MustRelation(index.SQLIndex.Parent)
-		owner, runtime := runtimeOwners[parent.Address()]
-		indexView := disclosure
-		if runtime && env != nil {
-			if _, err := disclosure.Roles.Descriptor(owner); err != nil {
-				return nil, err
-			}
-			indexView.State.CurrentUser = owner
-		}
-		if parent.Partition != nil {
-			if current.Get(a) != index {
-				if err := ctx.Err(); err != nil {
-					return nil, err
-				}
-			}
-			if err := ValidateIndexDefinition(view, index); err != nil {
-				return nil, err
-			}
-			if roots[a] != nil {
-				return nil, fmt.Errorf("stuntgres: virtual index has physical storage")
-			}
-			continue
-		}
-		intent := rebuildParents[index.SQLIndex.Parent] || rebuildIndexes[a] != nil
-		if !index.SQLIndex.Ready && rebuildIndexes[a] == nil {
-			if current.Get(a) != index {
-				if err := ValidateIndexDefinition(view, index); err != nil {
-					return nil, err
-				}
-			}
-			// A dead index is no longer maintained, but its existing root
-			// belongs to the catalog relation until final removal.
-			if materialize && !index.SQLIndex.Live {
-				if root := roots[a]; root != nil {
-					if result == nil {
-						result = make(map[ids.ObjectAddress]*storage.IndexRoot, len(roots))
-					}
-					result[a] = root
-				}
-			}
-			continue
-		}
-		if materialize && result == nil {
-			result = make(map[ids.ObjectAddress]*storage.IndexRoot, len(roots))
-		}
-		root := roots[a]
-		candidate, produced := candidates[a]
-		if produced && candidate.routineSource != nil && intent {
-			// An authenticated preservation receipt is not newly produced
-			// physical data for a genuine rebuild. The incumbent builder below
-			// supersedes it and evaluates the current executable recipes.
-			produced = false
-		}
-		if produced {
-			if candidate.EffectiveRoot() == nil || !candidate.MatchesIndex(index, relations[parent.Address()]) {
-				return nil, catalog.Conflict{}
-			}
-			root = candidate.EffectiveRoot()
-		}
-		old, _ := current.Relation(a)
-		if roots != nil && root == nil && old != nil && old.SQLIndex.Ready && !intent {
-			return nil, fmt.Errorf("stuntgres: ready index root is missing")
-		}
-		sameKeys := SameIndexKeySemantics(old, index) || ginPresentationIndexSemantics(old, index)
-		rebuild := !produced && (root == nil || old == nil || intent || !sameKeys)
-		// Generic parent shape changes cannot heal invalid indexes. Supplied
-		// phase roots and ready-invalid maintenance still use the same core.
-		if old != nil && !index.SQLIndex.Valid && rebuildIndexes[a] == nil && !runtime {
-			if root == nil {
-				return nil, fmt.Errorf("stuntgres: ready index root is missing")
-			}
-			if old != index {
-				if err := ValidateIndexDefinition(view, index); err != nil {
-					return nil, err
-				}
-			}
-			rebuild = false
-		}
-		if index.SQLIndex.HasRuntimeDomainConversion() && env != nil {
-			needsEvaluation := rebuild
-			for _, publication := range publications {
-				if publication.Address != parent.Address() {
-					continue
-				}
-				for _, row := range publication.Writes {
-					row = publication.Headers.Apply(row)
-					if !RowMaintainsIndex(row, index) || !visibility.LiveVersion(row, ids.CommitSeq(^uint64(0)), nil, publication.Deletion) {
-						continue
-					}
-					if output, ok := row.IndexOutputs[a]; !ok || !OutputMatches(output, index) {
-						needsEvaluation = true
-						break
-					}
-				}
-				break
-			}
-			if needsEvaluation {
-				var err error
-				evaluation.Input.TypeDiagnosticName, err = env.TypeDiagnosticNames(indexView)
-				if err != nil {
-					return nil, err
-				}
+	if parent.Partition != nil {
+		if in.current.Get(a) != index {
+			if err := in.ctx.Err(); err != nil {
+				return indexPublishPlan{}, false, err
 			}
 		}
-		physical := index.SQLIndex.Method
-		hasPublication := false
-		for i := range publications {
-			if publications[i].Address == parent.Address() {
-				hasPublication = true
-				break
+		if err := ValidateIndexDefinition(in.view, index); err != nil {
+			return indexPublishPlan{}, false, err
+		}
+		if in.roots[a] != nil {
+			return indexPublishPlan{}, false, fmt.Errorf("stuntgres: virtual index has physical storage")
+		}
+		return indexPublishPlan{}, true, nil
+	}
+	intent := in.rebuildParents[index.SQLIndex.Parent] || in.rebuildIndexes[a] != nil
+	if !index.SQLIndex.Ready && in.rebuildIndexes[a] == nil {
+		if in.current.Get(a) != index {
+			if err := ValidateIndexDefinition(in.view, index); err != nil {
+				return indexPublishPlan{}, false, err
 			}
 		}
-		if env != nil && (rebuild || hasPublication) {
-			physical, err = exec.InitializeIndexMethod(evaluation, index.SQLIndex.MethodIdentity())
-			if err != nil {
-				return nil, err
+		// A dead index is no longer maintained, but its existing root
+		// belongs to the catalog relation until final removal.
+		if in.materialize && !index.SQLIndex.Live {
+			if root := in.roots[a]; root != nil {
+				if in.result == nil {
+					in.result = make(map[ids.ObjectAddress]*storage.IndexRoot, len(in.roots))
+				}
+				in.result[a] = root
 			}
 		}
-		var entries []storage.IndexEntry
-		if root != nil {
-			entries = root.Entries
+		return indexPublishPlan{}, true, nil
+	}
+	if in.materialize && in.result == nil {
+		in.result = make(map[ids.ObjectAddress]*storage.IndexRoot, len(in.roots))
+	}
+	root := in.roots[a]
+	candidate, produced := in.candidates[a]
+	if produced && candidate.routineSource != nil && intent {
+		// An authenticated preservation receipt is not newly produced
+		// physical data for a genuine rebuild. The incumbent builder below
+		// supersedes it and evaluates the current executable recipes.
+		produced = false
+	}
+	if produced {
+		if candidate.EffectiveRoot() == nil || !candidate.MatchesIndex(index, in.relations[parent.Address()]) {
+			return indexPublishPlan{}, false, catalog.Conflict{}
 		}
-		if physical == catalog.GinMethod {
-			if !rebuild && old != nil && old != index {
-				oldParent, ok := current.Relation(old.SQLIndex.Parent)
-				if !ok {
-					return nil, fmt.Errorf("stuntgres: missing GIN presentation parent")
-				}
-				root, err = RebindGinPresentationRoot(view.WithState(current), view, oldParent, parent, old, index, root)
-				if err != nil {
-					return nil, err
-				}
-			}
-			if rebuild {
-				if err := ValidateIndexDefinition(view, index); err != nil {
-					return nil, err
-				}
-				capture := BuildCapture{Index: index, Progress: progress.ObserverFor(a)}
-				root, err = BuildIndexRoot(evaluation, parent, index.SQLIndex, relations[parent.Address()], &capture)
-				if err != nil {
-					return nil, err
-				}
-			}
-			for i := range publications {
-				if publications[i].Address != parent.Address() {
-					continue
-				}
-				reconstruct := !produced && (rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
-				merged, mergeErr := MergeGinIndexRoot(evaluation, parent, index, root, &publications[i], reconstruct, materialize)
-				if mergeErr != nil {
-					return nil, mergeErr
-				}
-				if merged != nil {
-					root = merged
-				}
-				break
-			}
-			progress.Complete(a)
-			if materialize {
-				result[a] = root
-			}
-			continue
+		root = candidate.EffectiveRoot()
+	}
+	old, _ := in.current.Relation(a)
+	if in.roots != nil && root == nil && old != nil && old.SQLIndex.Ready && !intent {
+		return indexPublishPlan{}, false, fmt.Errorf("stuntgres: ready index root is missing")
+	}
+	sameKeys := SameIndexKeySemantics(old, index) || ginPresentationIndexSemantics(old, index)
+	rebuild := !produced && (root == nil || old == nil || intent || !sameKeys)
+	// Generic parent shape changes cannot heal invalid indexes. Supplied
+	// phase roots and ready-invalid maintenance still use the same core.
+	if old != nil && !index.SQLIndex.Valid && in.rebuildIndexes[a] == nil && !runtime {
+		if root == nil {
+			return indexPublishPlan{}, false, fmt.Errorf("stuntgres: ready index root is missing")
 		}
-		if physical == catalog.GistMethod && indexHasLtreeArrayGiST(view, index.SQLIndex) {
-			var err error
-			if rebuild {
-				if err := ValidateIndexDefinition(view, index); err != nil {
-					return nil, err
-				}
-				capture := BuildCapture{Index: index, Progress: progress.ObserverFor(a)}
-				root, err = BuildLtreeArrayGiSTIndexRoot(evaluation, parent, index, relations[parent.Address()], materialize, &capture)
-				if err != nil {
-					return nil, err
-				}
-			}
-			for i := range publications {
-				if publications[i].Address != parent.Address() {
-					continue
-				}
-				reconstruct := !produced && (rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
-				merged, err := MergeLtreeArrayGiSTIndexRoot(evaluation, parent, index, root, &publications[i], reconstruct, materialize)
-				if err != nil {
-					return nil, err
-				}
-				if merged != nil {
-					root = merged
-				}
-				break
-			}
-			progress.Complete(a)
-			if materialize {
-				result[a] = root
-			}
-			continue
-		}
-		if physical == catalog.BloomMethod {
-			var err error
-			if rebuild {
-				if err := ValidateIndexDefinition(view, index); err != nil {
-					return nil, err
-				}
-				capture := BuildCapture{Index: index, Progress: progress.ObserverFor(a)}
-				root, err = BuildBloomIndexRoot(evaluation, parent, index, relations[parent.Address()], materialize, &capture)
-				if err != nil {
-					return nil, err
-				}
-			}
-			for i := range publications {
-				if publications[i].Address != parent.Address() {
-					continue
-				}
-				reconstruct := !produced && (rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
-				root, err = MergeBloomIndexRoot(evaluation, parent, index, root, &publications[i], reconstruct, materialize)
-				if err != nil {
-					return nil, err
-				}
-				break
-			}
-			progress.Complete(a)
-			if materialize {
-				result[a] = root
-			}
-			continue
-		}
-		if physical == catalog.BrinMethod {
-			var err error
-			if rebuild {
-				if err := ValidateIndexDefinition(view, index); err != nil {
-					return nil, err
-				}
-				capture := BuildCapture{Index: index, Progress: progress.ObserverFor(a)}
-				root, err = BuildBrinIndexRoot(evaluation, parent, index, relations[parent.Address()], materialize, &capture)
-				if err != nil {
-					return nil, err
-				}
-			}
-			for i := range publications {
-				if publications[i].Address != parent.Address() {
-					continue
-				}
-				reconstruct := !produced && (rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
-				root, err = MergeBrinIndexRoot(evaluation, parent, index, root, &publications[i], reconstruct, materialize)
-				if err != nil {
-					return nil, err
-				}
-				break
-			}
-			progress.Complete(a)
-			if materialize {
-				result[a] = root
-			}
-			continue
-		}
-		if physical == catalog.HashMethod {
-			var err error
-			if rebuild {
-				if err := ValidateIndexDefinition(view, index); err != nil {
-					return nil, err
-				}
-				capture := BuildCapture{Index: index, Progress: progress.ObserverFor(a)}
-				root, err = BuildHashIndexRoot(evaluation, parent, index.SQLIndex, relations[parent.Address()], materialize || index.SQLIndex.IsExclusion(), &capture)
-				if err != nil {
-					return nil, err
-				}
-			}
-			for i := range publications {
-				if publications[i].Address != parent.Address() {
-					continue
-				}
-				reconstruct := !produced && (rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
-				root, err = MergeHashIndexRoot(evaluation, parent, index, root, &publications[i], reconstruct, materialize || index.SQLIndex.IsExclusion())
-				if err != nil {
-					return nil, err
-				}
-				break
-			}
-			if index.SQLIndex.IsExclusion() {
-				namespace := next.MustNamespace(parent.Namespace())
-				if err := (KeyCheck{
-					Parent:   parent,
-					Index:    index,
-					Schema:   namespace.Name(),
-					Output:   output,
-					View:     &indexView,
-					Env:      env,
-					Building: rebuild && !runtime,
-					Input:    evaluation.FunctionInput(),
-				}).Root(ctx, root); err != nil {
-					return nil, err
-				}
-			}
-			progress.Complete(a)
-			if materialize {
-				result[a] = root
-			}
-			continue
-		}
-		if rebuild {
-			if err := ValidateIndexDefinition(view, index); err != nil {
-				return nil, err
-			}
-			// Required ordering/uniqueness scratch is not an installation
-			// root. PREPARE returns neither a root wrapper nor a root map.
-			var err error
-			capture := BuildCapture{Index: index, Progress: progress.ObserverFor(a)}
-			entries, err = BuildIndexEntries(evaluation, parent, index.SQLIndex, relations[parent.Address()], &capture)
-			if err != nil {
-				return nil, err
-			}
-			root = nil
-			if index.SQLIndex.Unique || index.SQLIndex.IsExclusion() {
-				// Namespace metadata belongs to integrity diagnostics, not ordinary
-				// key construction. Replacement also accepts reduced validated
-				// parent/index catalogues for ordinary nonintegrity roots.
-				namespace := next.MustNamespace(parent.Namespace())
-				ordering, err := bindIndexKeys(view, parent, index.SQLIndex)
-				if err != nil {
-					return nil, err
-				}
-				ordering.BorrowSupport(evaluation)
-				if err := (KeyCheck{
-					Parent:   parent,
-					Index:    index,
-					Schema:   namespace.Name(),
-					Output:   output,
-					View:     &indexView,
-					Env:      env,
-					Building: !runtime,
-					Input:    ordering.input,
-				}).entries(ctx, entries, ordering); err != nil {
-					return nil, err
-				}
+		if old != index {
+			if err := ValidateIndexDefinition(in.view, index); err != nil {
+				return indexPublishPlan{}, false, err
 			}
 		}
-		for i := range publications {
-			if publications[i].Address != parent.Address() {
+		rebuild = false
+	}
+	if index.SQLIndex.HasRuntimeDomainConversion() && in.env != nil {
+		needsEvaluation := rebuild
+		for _, publication := range in.publications {
+			if publication.Address != parent.Address() {
 				continue
 			}
-			schema := ""
-			if index.SQLIndex.Unique || index.SQLIndex.IsExclusion() {
-				schema = next.MustNamespace(parent.Namespace()).Name()
-			}
-			reconstruct := !produced && (rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
-			merged, err := MergeIndexRoot(evaluation, KeyCheck{
-				Parent: parent,
-				Index:  index,
-				Schema: schema,
-				Output: output,
-				View:   &indexView,
-				Env:    env,
-			}, entries, &publications[i], reconstruct, materialize)
-			if err != nil {
-				return nil, err
-			}
-			if merged != nil {
-				if !rebuild && root != nil {
-					merged.Construction = root.Construction
-				} else if rebuild {
-					merged.Construction = newConstruction(index.SQLIndex)
+			for _, row := range publication.Writes {
+				row = publication.Headers.Apply(row)
+				if !RowMaintainsIndex(row, index) || !visibility.LiveVersion(row, ids.CommitSeq(^uint64(0)), nil, publication.Deletion) {
+					continue
 				}
-				root = merged
+				if output, ok := row.IndexOutputs[a]; !ok || !OutputMatches(output, index) {
+					needsEvaluation = true
+					break
+				}
 			}
 			break
 		}
-		progress.Complete(a)
-		if materialize {
-			if root == nil {
-				root = NewLogicalIndexRoot(index.SQLIndex, entries)
+		if needsEvaluation {
+			var err error
+			in.evaluation.Input.TypeDiagnosticName, err = in.env.TypeDiagnosticNames(indexView)
+			if err != nil {
+				return indexPublishPlan{}, false, err
 			}
-			result[a] = root
 		}
 	}
-	return result, nil
+	physical := index.SQLIndex.Method
+	hasPublication := false
+	for i := range in.publications {
+		if in.publications[i].Address == parent.Address() {
+			hasPublication = true
+			break
+		}
+	}
+	if in.env != nil && (rebuild || hasPublication) {
+		var err error
+		physical, err = exec.InitializeIndexMethod(in.evaluation, index.SQLIndex.MethodIdentity())
+		if err != nil {
+			return indexPublishPlan{}, false, err
+		}
+	}
+	var entries []storage.IndexEntry
+	if root != nil {
+		entries = root.Entries
+	}
+	return indexPublishPlan{
+		parent:    parent,
+		old:       old,
+		indexView: indexView,
+		root:      root,
+		entries:   entries,
+		produced:  produced,
+		rebuild:   rebuild,
+		runtime:   runtime,
+		physical:  physical,
+	}, false, nil
+}
+
+func buildIndexRoot(in *indexPublishInputs, a ids.ObjectAddress, index *catalog.Relation, plan indexPublishPlan) error {
+	var root *storage.IndexRoot
+	var entries []storage.IndexEntry
+	logical := false
+	var err error
+	switch {
+	case plan.physical == catalog.GinMethod:
+		root, err = buildGinIndexRoot(in, a, index, plan)
+	case plan.physical == catalog.GistMethod && indexHasLtreeArrayGiST(in.view, index.SQLIndex):
+		root, err = buildLtreeGiSTIndexRoot(in, a, index, plan)
+	case plan.physical == catalog.BloomMethod:
+		root, err = buildBloomIndexRoot(in, a, index, plan)
+	case plan.physical == catalog.BrinMethod:
+		root, err = buildBrinIndexRoot(in, a, index, plan)
+	case plan.physical == catalog.HashMethod:
+		root, err = buildHashIndexRoot(in, a, index, plan)
+	default:
+		logical = true
+		root, entries, err = buildBtreeIndexRoot(in, a, index, plan)
+	}
+	if err != nil {
+		return err
+	}
+	in.progress.Complete(a)
+	if in.materialize {
+		if logical && root == nil {
+			root = NewLogicalIndexRoot(index.SQLIndex, entries)
+		}
+		in.result[a] = root
+	}
+	return nil
+}
+
+func buildGinIndexRoot(in *indexPublishInputs, a ids.ObjectAddress, index *catalog.Relation, plan indexPublishPlan) (*storage.IndexRoot, error) {
+	parent, old, root := plan.parent, plan.old, plan.root
+	produced, rebuild := plan.produced, plan.rebuild
+	var err error
+	if !rebuild && old != nil && old != index {
+		oldParent, ok := in.current.Relation(old.SQLIndex.Parent)
+		if !ok {
+			return nil, fmt.Errorf("stuntgres: missing GIN presentation parent")
+		}
+		root, err = RebindGinPresentationRoot(in.view.WithState(in.current), in.view, oldParent, parent, old, index, root)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if rebuild {
+		if err := ValidateIndexDefinition(in.view, index); err != nil {
+			return nil, err
+		}
+		capture := BuildCapture{Index: index, Progress: in.progress.ObserverFor(a)}
+		root, err = BuildIndexRoot(in.evaluation, parent, index.SQLIndex, in.relations[parent.Address()], &capture)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for i := range in.publications {
+		if in.publications[i].Address != parent.Address() {
+			continue
+		}
+		reconstruct := !produced && (in.rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
+		merged, mergeErr := MergeGinIndexRoot(in.evaluation, parent, index, root, &in.publications[i], reconstruct, in.materialize)
+		if mergeErr != nil {
+			return nil, mergeErr
+		}
+		if merged != nil {
+			root = merged
+		}
+		break
+	}
+	return root, nil
+}
+
+func buildLtreeGiSTIndexRoot(in *indexPublishInputs, a ids.ObjectAddress, index *catalog.Relation, plan indexPublishPlan) (*storage.IndexRoot, error) {
+	parent, old, root := plan.parent, plan.old, plan.root
+	produced, rebuild := plan.produced, plan.rebuild
+	var err error
+	if rebuild {
+		if err := ValidateIndexDefinition(in.view, index); err != nil {
+			return nil, err
+		}
+		capture := BuildCapture{Index: index, Progress: in.progress.ObserverFor(a)}
+		root, err = BuildLtreeArrayGiSTIndexRoot(in.evaluation, parent, index, in.relations[parent.Address()], in.materialize, &capture)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for i := range in.publications {
+		if in.publications[i].Address != parent.Address() {
+			continue
+		}
+		reconstruct := !produced && (in.rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
+		merged, err := MergeLtreeArrayGiSTIndexRoot(in.evaluation, parent, index, root, &in.publications[i], reconstruct, in.materialize)
+		if err != nil {
+			return nil, err
+		}
+		if merged != nil {
+			root = merged
+		}
+		break
+	}
+	return root, nil
+}
+
+func buildBloomIndexRoot(in *indexPublishInputs, a ids.ObjectAddress, index *catalog.Relation, plan indexPublishPlan) (*storage.IndexRoot, error) {
+	parent, old, root := plan.parent, plan.old, plan.root
+	produced, rebuild := plan.produced, plan.rebuild
+	var err error
+	if rebuild {
+		if err := ValidateIndexDefinition(in.view, index); err != nil {
+			return nil, err
+		}
+		capture := BuildCapture{Index: index, Progress: in.progress.ObserverFor(a)}
+		root, err = BuildBloomIndexRoot(in.evaluation, parent, index, in.relations[parent.Address()], in.materialize, &capture)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for i := range in.publications {
+		if in.publications[i].Address != parent.Address() {
+			continue
+		}
+		reconstruct := !produced && (in.rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
+		root, err = MergeBloomIndexRoot(in.evaluation, parent, index, root, &in.publications[i], reconstruct, in.materialize)
+		if err != nil {
+			return nil, err
+		}
+		break
+	}
+	return root, nil
+}
+
+func buildBrinIndexRoot(in *indexPublishInputs, a ids.ObjectAddress, index *catalog.Relation, plan indexPublishPlan) (*storage.IndexRoot, error) {
+	parent, old, root := plan.parent, plan.old, plan.root
+	produced, rebuild := plan.produced, plan.rebuild
+	var err error
+	if rebuild {
+		if err := ValidateIndexDefinition(in.view, index); err != nil {
+			return nil, err
+		}
+		capture := BuildCapture{Index: index, Progress: in.progress.ObserverFor(a)}
+		root, err = BuildBrinIndexRoot(in.evaluation, parent, index, in.relations[parent.Address()], in.materialize, &capture)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for i := range in.publications {
+		if in.publications[i].Address != parent.Address() {
+			continue
+		}
+		reconstruct := !produced && (in.rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
+		root, err = MergeBrinIndexRoot(in.evaluation, parent, index, root, &in.publications[i], reconstruct, in.materialize)
+		if err != nil {
+			return nil, err
+		}
+		break
+	}
+	return root, nil
+}
+
+func buildHashIndexRoot(in *indexPublishInputs, a ids.ObjectAddress, index *catalog.Relation, plan indexPublishPlan) (*storage.IndexRoot, error) {
+	parent, old, root, indexView := plan.parent, plan.old, plan.root, plan.indexView
+	produced, rebuild, runtime := plan.produced, plan.rebuild, plan.runtime
+	var err error
+	if rebuild {
+		if err := ValidateIndexDefinition(in.view, index); err != nil {
+			return nil, err
+		}
+		capture := BuildCapture{Index: index, Progress: in.progress.ObserverFor(a)}
+		root, err = BuildHashIndexRoot(in.evaluation, parent, index.SQLIndex, in.relations[parent.Address()], in.materialize || index.SQLIndex.IsExclusion(), &capture)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for i := range in.publications {
+		if in.publications[i].Address != parent.Address() {
+			continue
+		}
+		reconstruct := !produced && (in.rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
+		root, err = MergeHashIndexRoot(in.evaluation, parent, index, root, &in.publications[i], reconstruct, in.materialize || index.SQLIndex.IsExclusion())
+		if err != nil {
+			return nil, err
+		}
+		break
+	}
+	if index.SQLIndex.IsExclusion() {
+		namespace := in.next.MustNamespace(parent.Namespace())
+		if err := (KeyCheck{
+			Parent:   parent,
+			Index:    index,
+			Schema:   namespace.Name(),
+			Output:   in.output,
+			View:     &indexView,
+			Env:      in.env,
+			Building: rebuild && !runtime,
+			Input:    in.evaluation.FunctionInput(),
+		}).Root(in.ctx, root); err != nil {
+			return nil, err
+		}
+	}
+	return root, nil
+}
+
+func buildBtreeIndexRoot(in *indexPublishInputs, a ids.ObjectAddress, index *catalog.Relation, plan indexPublishPlan) (*storage.IndexRoot, []storage.IndexEntry, error) {
+	parent, old, root, entries, indexView := plan.parent, plan.old, plan.root, plan.entries, plan.indexView
+	produced, rebuild, runtime := plan.produced, plan.rebuild, plan.runtime
+	var err error
+	if rebuild {
+		if err := ValidateIndexDefinition(in.view, index); err != nil {
+			return nil, nil, err
+		}
+		// Required ordering/uniqueness scratch is not an installation
+		// root. PREPARE returns neither a root wrapper nor a root map.
+		capture := BuildCapture{Index: index, Progress: in.progress.ObserverFor(a)}
+		entries, err = BuildIndexEntries(in.evaluation, parent, index.SQLIndex, in.relations[parent.Address()], &capture)
+		if err != nil {
+			return nil, nil, err
+		}
+		root = nil
+		if index.SQLIndex.Unique || index.SQLIndex.IsExclusion() {
+			// Namespace metadata belongs to integrity diagnostics, not ordinary
+			// key construction. Replacement also accepts reduced validated
+			// parent/index catalogues for ordinary nonintegrity roots.
+			namespace := in.next.MustNamespace(parent.Namespace())
+			ordering, err := bindIndexKeys(in.view, parent, index.SQLIndex)
+			if err != nil {
+				return nil, nil, err
+			}
+			ordering.BorrowSupport(in.evaluation)
+			if err := (KeyCheck{
+				Parent:   parent,
+				Index:    index,
+				Schema:   namespace.Name(),
+				Output:   in.output,
+				View:     &indexView,
+				Env:      in.env,
+				Building: !runtime,
+				Input:    ordering.input,
+			}).entries(in.ctx, entries, ordering); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
+	for i := range in.publications {
+		if in.publications[i].Address != parent.Address() {
+			continue
+		}
+		schema := ""
+		if index.SQLIndex.Unique || index.SQLIndex.IsExclusion() {
+			schema = in.next.MustNamespace(parent.Namespace()).Name()
+		}
+		reconstruct := !produced && (in.rebuildParents[parent.Address()] || old == nil) && index.SQLIndex.Valid
+		merged, err := MergeIndexRoot(in.evaluation, KeyCheck{
+			Parent: parent,
+			Index:  index,
+			Schema: schema,
+			Output: in.output,
+			View:   &indexView,
+			Env:    in.env,
+		}, entries, &in.publications[i], reconstruct, in.materialize)
+		if err != nil {
+			return nil, nil, err
+		}
+		if merged != nil {
+			if !rebuild && root != nil {
+				merged.Construction = root.Construction
+			} else if rebuild {
+				merged.Construction = newConstruction(index.SQLIndex)
+			}
+			root = merged
+		}
+		break
+	}
+	return root, entries, nil
 }
 
 // A backing-constraint rename changes a wrapper, not key/provider semantics.

@@ -112,24 +112,24 @@ func (e *Engine) prepareIndexRoots(
 		recaptured.Recapture(recaptured.Catalog)
 		disclosure, env = recaptured.View, DisclosureEnv(recaptured)
 	}
-	roots, err := index.PrepareIndexPublish(
-		evaluation,
-		current,
-		next,
-		view,
-		relations,
-		roots,
-		rebuildParents,
-		rebuildIndexes,
-		publications,
-		materialize,
-		output,
-		disclosure,
-		env,
-		runtimeOwners,
-		candidates,
-		progress,
-	)
+	roots, err := index.PrepareIndexPublish(index.IndexPublishRequest{
+		Evaluation:     evaluation,
+		Current:        current,
+		Next:           next,
+		View:           view,
+		Relations:      relations,
+		Roots:          roots,
+		RebuildParents: rebuildParents,
+		RebuildIndexes: rebuildIndexes,
+		Publications:   publications,
+		Materialize:    materialize,
+		Output:         output,
+		Disclosure:     disclosure,
+		Env:            env,
+		RuntimeOwners:  runtimeOwners,
+		Candidates:     candidates,
+		Progress:       progress,
+	})
 	if auth == nil || err == nil {
 		return roots, err
 	}
