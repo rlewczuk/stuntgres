@@ -26,9 +26,9 @@ The rules below also apply to `reference/inheritance` and `reference/partitions`
   `stuntgres_reference`), whose user mappings need `password_required 'false'`.
   Use `fdwScenario`/`fdwWriteScenario`/`fdwConfiguredScenario`
   (`fdw_fixture_test.go`) and `fdwHeld` (`fdw_lifecycle_helpers_test.go`).
-  `fdwCleanup` runs on the case's own connection under a fresh 15-second
-  context (ROLLBACK, RESET ROLE, then drops), so it still works after the case
-  context is canceled.
+  `fdwCleanup` runs on the case's own connection with a fresh 15-second context
+  per command (ROLLBACK, RESET ROLE, then drops), so it still works after the
+  case context is canceled and each command has its own hang guard.
   Typed query helpers execute real independent source SQL. Async helpers advance
   actual source cursors over a test-only HTTP provider; PostgreSQL uses loopback
   servers. Observe real FETCH admission rather than cursor creation. Every gated
