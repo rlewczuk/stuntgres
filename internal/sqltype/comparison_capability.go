@@ -1,5 +1,143 @@
 package sqltype
 
+type comparisonFamily uint8
+
+const (
+	comparisonFamilyUnknown comparisonFamily = iota
+	comparisonFamilyBool
+	comparisonFamilyNumeric
+	comparisonFamilyFloat
+	comparisonFamilyMoney
+	comparisonFamilyCharacter
+	comparisonFamilyName
+	comparisonFamilyBytea
+	comparisonFamilyCharCatalog
+	comparisonFamilyBitString
+	comparisonFamilyDatetime
+	comparisonFamilyTime
+	comparisonFamilyTimetz
+	comparisonFamilyInterval
+	comparisonFamilyNetwork
+	comparisonFamilyUUID
+	comparisonFamilyOid
+	comparisonFamilyReg
+	comparisonFamilyJSONB
+	comparisonFamilyTid
+	comparisonFamilyMac
+	comparisonFamilyTransaction
+	comparisonFamilyPgLSN
+	comparisonFamilyPgNodeTree
+	comparisonFamilyACLItem
+	comparisonFamilyGeometry
+	comparisonFamilyEnum
+	comparisonFamilyComposite
+	comparisonFamilyCube
+	comparisonFamilyHstore
+	comparisonFamilyLtree
+	comparisonFamilyISN
+	comparisonFamilyRange
+	comparisonFamilyMultirange
+	comparisonFamilyArray
+)
+
+type comparisonCapability struct {
+	equality, ordering bool
+	family             comparisonFamily
+}
+
+var builtinComparisonCapabilities = map[ID]comparisonCapability{
+	Bool:          {equality: true, ordering: true, family: comparisonFamilyBool},
+	Bytea:         {equality: true, ordering: true, family: comparisonFamilyBytea},
+	Char:          {equality: true, ordering: true, family: comparisonFamilyCharCatalog},
+	Name:          {equality: true, ordering: true, family: comparisonFamilyName},
+	Int2:          {equality: true, ordering: true, family: comparisonFamilyNumeric},
+	Int4:          {equality: true, ordering: true, family: comparisonFamilyNumeric},
+	Int8:          {equality: true, ordering: true, family: comparisonFamilyNumeric},
+	Float4:        {equality: true, ordering: true, family: comparisonFamilyFloat},
+	Float8:        {equality: true, ordering: true, family: comparisonFamilyFloat},
+	Numeric:       {equality: true, ordering: true, family: comparisonFamilyNumeric},
+	Money:         {equality: true, ordering: true, family: comparisonFamilyMoney},
+	Text:          {equality: true, ordering: true, family: comparisonFamilyCharacter},
+	BPChar:        {equality: true, ordering: true, family: comparisonFamilyCharacter},
+	VarChar:       {equality: true, ordering: true, family: comparisonFamilyCharacter},
+	Bit:           {equality: true, ordering: true, family: comparisonFamilyBitString},
+	VarBit:        {equality: true, ordering: true, family: comparisonFamilyBitString},
+	Date:          {equality: true, ordering: true, family: comparisonFamilyDatetime},
+	Time:          {equality: true, ordering: true, family: comparisonFamilyTime},
+	Timetz:        {equality: true, ordering: true, family: comparisonFamilyTimetz},
+	Timestamp:     {equality: true, ordering: true, family: comparisonFamilyDatetime},
+	Timestamptz:   {equality: true, ordering: true, family: comparisonFamilyDatetime},
+	Interval:      {equality: true, ordering: true, family: comparisonFamilyInterval},
+	Oid:           {equality: true, ordering: true, family: comparisonFamilyOid},
+	Tid:           {equality: true, ordering: true, family: comparisonFamilyTid},
+	Macaddr:       {equality: true, ordering: true, family: comparisonFamilyMac},
+	Macaddr8:      {equality: true, ordering: true, family: comparisonFamilyMac},
+	Xid8:          {equality: true, ordering: true, family: comparisonFamilyTransaction},
+	PgLSN:         {equality: true, ordering: true, family: comparisonFamilyPgLSN},
+	UUID:          {equality: true, ordering: true, family: comparisonFamilyUUID},
+	Inet:          {equality: true, ordering: true, family: comparisonFamilyNetwork},
+	Cidr:          {equality: true, ordering: true, family: comparisonFamilyNetwork},
+	JSONB:         {equality: true, ordering: true, family: comparisonFamilyJSONB},
+	Regclass:      {equality: true, ordering: true, family: comparisonFamilyReg},
+	Regtype:       {equality: true, ordering: true, family: comparisonFamilyReg},
+	Regrole:       {equality: true, ordering: true, family: comparisonFamilyReg},
+	Regproc:       {equality: true, ordering: true, family: comparisonFamilyReg},
+	Regprocedure:  {equality: true, ordering: true, family: comparisonFamilyReg},
+	Regoper:       {equality: true, ordering: true, family: comparisonFamilyReg},
+	Regoperator:   {equality: true, ordering: true, family: comparisonFamilyReg},
+	Regcollation:  {equality: true, ordering: true, family: comparisonFamilyReg},
+	Regnamespace:  {equality: true, ordering: true, family: comparisonFamilyReg},
+	Regconfig:     {equality: true, ordering: true, family: comparisonFamilyReg},
+	Regdictionary: {equality: true, ordering: true, family: comparisonFamilyReg},
+	PgNodeTree:    {equality: true, ordering: true, family: comparisonFamilyPgNodeTree},
+	ACLItem:       {equality: true, family: comparisonFamilyACLItem},
+	Cid:           {equality: true, family: comparisonFamilyTransaction},
+	Xid:           {equality: true, family: comparisonFamilyTransaction},
+	Box:           {family: comparisonFamilyGeometry},
+	Lseg:          {family: comparisonFamilyGeometry},
+}
+
+func comparisonCapabilityOf(d *Descriptor) comparisonCapability {
+	if d == nil || !d.Concrete() {
+		return comparisonCapability{}
+	}
+	d = d.BaseType()
+	if d.IsEnum() {
+		return comparisonCapability{equality: true, ordering: true, family: comparisonFamilyEnum}
+	}
+	if d.IsComposite() {
+		return comparisonCapability{equality: true, ordering: true, family: comparisonFamilyComposite}
+	}
+	if d.IsCube() {
+		return comparisonCapability{equality: true, ordering: true, family: comparisonFamilyCube}
+	}
+	if d.IsHstore() {
+		return comparisonCapability{equality: true, ordering: true, family: comparisonFamilyHstore}
+	}
+	if d.IsLtree() {
+		return comparisonCapability{equality: true, ordering: true, family: comparisonFamilyLtree}
+	}
+	if d.IsISN() {
+		return comparisonCapability{equality: true, ordering: true, family: comparisonFamilyISN}
+	}
+	if d.IsArray() {
+		capability := comparisonCapabilityOf(d.Element())
+		capability.family = comparisonFamilyArray
+		return capability
+	}
+	if d.IsRange() {
+		return comparisonCapability{equality: true, ordering: true, family: comparisonFamilyRange}
+	}
+	if d.IsMultirange() {
+		return comparisonCapability{equality: true, ordering: true, family: comparisonFamilyMultirange}
+	}
+	return builtinComparisonCapabilities[d.ID()]
+}
+
+func comparisonFamilyOf(d *Descriptor) comparisonFamily {
+	return comparisonCapabilityOf(d).family
+}
+
 // ComparisonCapabilities reports exact default datum-provider capabilities, not
 // whether an implicit scalar operator can be selected for the source type.
 // Structural consumers refine their reached-field demand independently.
@@ -8,30 +146,6 @@ func ComparisonCapabilities(d *Descriptor) (equality, ordering bool) {
 		return false, false
 	}
 	d = d.BaseType()
-	if d.IsEnum() || d.IsComposite() || d.IsCube() || d.IsHstore() || d.IsLtree() || d.IsISN() {
-		return true, true
-	}
-	if d.IsArray() {
-		return ComparisonCapabilities(d.Element())
-	}
-	if d.IsRange() || d.IsMultirange() {
-		return true, true
-	}
-	if d.ID() == PgNodeTree {
-		// The datum provider is binary-compatible with TEXT. This is a type
-		// capability, not a lookup of the current catalog's default class.
-		return true, true
-	}
-	switch d.ID() {
-	case ACLItem, Cid, Xid:
-		return true, false
-	case Bool, Bytea, Char, Name, Int2, Int4, Int8, Float4, Float8,
-		Numeric, Money, Text, BPChar, VarChar, Bit, VarBit,
-		Date, Time, Timetz, Timestamp, Timestamptz, Interval,
-		Oid, Tid, Macaddr, Macaddr8, Xid8, PgLSN, UUID, Inet, Cidr, JSONB,
-		Regclass, Regtype, Regrole, Regproc, Regprocedure,
-		Regoper, Regoperator, Regcollation, Regnamespace, Regconfig, Regdictionary:
-		return true, true
-	}
-	return false, false
+	capability := comparisonCapabilityOf(d)
+	return capability.equality, capability.ordering
 }

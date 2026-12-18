@@ -5,7 +5,6 @@ package sqltype
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"stuntgres/internal/sqlstate"
 )
@@ -151,83 +150,30 @@ func BindOrdering(u Usage) (Comparison, error) {
 		p.orderingBound, p.defaultBtreeOpclass = true, class.OID()
 		return p, nil
 	}
-	if u.Type.BaseType().id == Box ||
-		u.Type.BaseType().id == Point ||
-		u.Type.BaseType().id == Line ||
-		u.Type.BaseType().id == Lseg ||
-		u.Type.BaseType().id == Path ||
-		u.Type.BaseType().id == JSON ||
-		u.Type.BaseType().id == JSONPath ||
-		u.Type.BaseType().id == Xid ||
-		u.Type.BaseType().id == Cid {
-		return Comparison{}, &sqlstate.Error{
-			Severity:            "ERROR",
-			SeverityUnlocalized: "ERROR",
-			Code:                "42883",
-			Message:             "could not identify an ordering operator for type " + u.Type.DiagnosticName(),
-			Hint:                "Use an explicit ordering operator or modify the query.",
-		}
-	}
-	if !u.Type.BaseType().IsEnum() {
-		switch u.Type.BaseType().id {
-		case Bool,
-			BPChar,
-			Bytea,
-			Char,
-			Date,
-			Float4,
-			Float8,
-			Int2,
-			Int4,
-			Int8,
-			Money,
-			Interval,
-			Name,
-			Numeric,
-			Oid,
-			Regclass,
-			Regtype,
-			Regproc,
-			Regprocedure,
-			Regrole,
-			Regoper,
-			Regoperator,
-			Regcollation,
-			Regnamespace,
-			Regconfig,
-			Regdictionary,
-			Text,
-			VarChar,
-			Time,
-			Timestamp,
-			Timestamptz,
-			Timetz,
-			UUID,
-			JSONB,
-			Inet,
-			Cidr,
-			Xid8,
-			PgLSN,
-			Tid,
-			Macaddr,
-			PgNodeTree:
-		default:
-			message := "could not identify an ordering operator for type " + u.Type.DiagnosticName()
-			return Comparison{}, &sqlstate.Error{
-				Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883",
-				Message: message,
-				Hint:    "Use an explicit ordering operator or modify the query.",
-			}
-		}
+	if !comparisonCapabilityOf(u.Type).ordering {
+		return Comparison{}, orderingOperatorNotFound(u.Type)
 	}
 	class, ok := DefaultIndexClass(u.Type)
-	if !ok || class.OID() == 0 {
+	if !ok {
+		return Comparison{}, orderingOperatorNotFound(u.Type)
+	}
+	if class.OID() == 0 {
 		return Comparison{}, fmt.Errorf("invalid ordering class identity")
 	}
 	if u.Type.BaseType().id == PgNodeTree && u.Collation.ID == 0 {
 		u.Collation = CollationRef{ID: 100}
 	}
 	return Comparison{left: u.Type, right: u.Type, defaultBtreeOpclass: class.OID(), orderingBound: true, inputCollation: u.Collation}, nil
+}
+
+func orderingOperatorNotFound(t *Descriptor) error {
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42883",
+		Message:             "could not identify an ordering operator for type " + t.DiagnosticName(),
+		Hint:                "Use an explicit ordering operator or modify the query.",
+	}
 }
 
 func (p Comparison) SessionDependent() bool {
@@ -345,9 +291,9 @@ func bindComparisonTypes(left, right *Descriptor) (Comparison, error) {
 		return p, nil
 	}
 	if left == right {
-		equality, ordering := ComparisonCapabilities(left)
-		if equality || ordering {
-			p.missingOrdering = !ordering
+		capability := comparisonCapabilityOf(left)
+		if capability.equality || capability.ordering {
+			p.missingOrdering = !capability.ordering
 			return p, nil
 		}
 	}
@@ -387,245 +333,7 @@ func (p Comparison) Compare(ctx context.Context, a, b Value, input InputEnvironm
 	}
 	a.typ, b.typ = p.left.BaseType(), p.right.BaseType()
 	p.left, p.right = a.typ, b.typ
-	if p.left.IsISN() {
-		if !validIsnPayload(p.left, a.integer) || !validIsnPayload(p.right, b.integer) {
-			return 0, fmt.Errorf("invalid ISN comparison payload")
-		}
-		if a.integer < b.integer {
-			return -1, nil
-		}
-		if a.integer > b.integer {
-			return 1, nil
-		}
-		return 0, nil
-	}
-	if p.left.IsLtree() {
-		if !a.validLtree() || !b.validLtree() {
-			return 0, fmt.Errorf("invalid ltree comparison payload")
-		}
-		return compareLtree(ctx, a.ltreePayload(), b.ltreePayload())
-	}
-	if p.left.IsHstore() {
-		if !a.validHstore() || !b.validHstore() {
-			return 0, fmt.Errorf("invalid hstore comparison payload")
-		}
-		return compareHstore(ctx, a.hstorePayload(), b.hstorePayload())
-	}
-	if p.left.IsCube() {
-		if !a.validCube() || !b.validCube() {
-			return 0, fmt.Errorf("invalid cube comparison payload")
-		}
-		return compareCube(a.cubePayload(), b.cubePayload()), nil
-	}
-	if p.left.IsRange() {
-		return p.left.compareRangeValues(ctx, a.rangeDatum, b.rangeDatum, input)
-	}
-	if p.left.IsMultirange() {
-		if a.multirangePayload() == nil || b.multirangePayload() == nil {
-			return 0, fmt.Errorf("missing multirange comparison payload")
-		}
-		return p.left.multirangeRange.compareMultirangeValues(ctx, a.multirangePayload().members, b.multirangePayload().members, input)
-	}
-	if p.left.IsEnum() {
-		if _, err := p.left.enumOutput(a); err != nil {
-			return 0, err
-		}
-		if _, err := p.right.enumOutput(b); err != nil {
-			return 0, err
-		}
-		if p.left.enum.ranks[a.integer] < p.right.enum.ranks[b.integer] {
-			return -1, nil
-		}
-		if p.left.enum.ranks[a.integer] > p.right.enum.ranks[b.integer] {
-			return 1, nil
-		}
-		return 0, nil
-	}
-	if p.left.id == JSONB {
-		if a.jsonbPayload() == nil || b.jsonbPayload() == nil {
-			return 0, fmt.Errorf("missing JSONB payload")
-		}
-		return compareJSONB(ctx, &a.jsonbPayload().root, &b.jsonbPayload().root, false)
-	}
-	if p.left.id == PgNodeTree {
-		// Reuse the represented binary TEXT conversion, including prepared
-		// grouping keys. No input parser, descriptor lookup or retagging is
-		// needed, and structural-output failures are not overload retries.
-		left, err := p.left.Output(ctx, a)
-		if err != nil {
-			return 0, err
-		}
-		right, err := p.right.Output(ctx, b)
-		if err != nil {
-			return 0, err
-		}
-		return p.inputCollation.CompareText(ctx, left, right)
-	}
-	if p.left.id != p.right.id && dateTimestampType(p.left.id) && dateTimestampType(p.right.id) {
-		return compareDatetime(a, b, input), nil
-	}
-	if IsCharacter(p.left.id) && IsCharacter(p.right.id) {
-		left, right := a.text, b.text
-		if p.left.id == BPChar {
-			left = strings.TrimRight(left, " ")
-		}
-		if p.right.id == BPChar {
-			right = strings.TrimRight(right, " ")
-		}
-		if p.left.id == BPChar && p.right.id == VarChar || p.right.id == BPChar && p.left.id == VarChar {
-			left, right = strings.TrimRight(left, " "), strings.TrimRight(right, " ")
-		}
-		return p.inputCollation.CompareText(ctx, left, right)
-	}
-	if p.left.id == Name && p.right.id == Text || p.left.id == Text && p.right.id == Name {
-		return p.inputCollation.CompareText(ctx, a.text, b.text)
-	}
-	if isFloat(p.left.id) || isFloat(p.right.id) {
-		left, err := checkedFloatOperand(ctx, a)
-		if err != nil {
-			return 0, err
-		}
-		right, err := checkedFloatOperand(ctx, b)
-		if err != nil {
-			return 0, err
-		}
-		return compareFloats(left, right), nil
-	}
-	if p.left.id == Numeric || p.right.id == Numeric {
-		return compareNumeric(a, b), nil
-	}
-	if p.left.id == Timetz {
-		ak, bk := a.integer+int64(a.west)*1000000, b.integer+int64(b.west)*1000000
-		if ak < bk {
-			return -1, nil
-		}
-		if ak > bk {
-			return 1, nil
-		}
-		if a.west < b.west {
-			return -1, nil
-		}
-		if a.west > b.west {
-			return 1, nil
-		}
-		return 0, nil
-	}
-	switch p.left.id {
-	case Macaddr8:
-		left, err := a.MACADDR8()
-		if err != nil {
-			return 0, err
-		}
-		right, err := b.MACADDR8()
-		if err != nil {
-			return 0, err
-		}
-		if left < right {
-			return -1, nil
-		}
-		if left > right {
-			return 1, nil
-		}
-	case Macaddr:
-		left, err := a.MACADDR()
-		if err != nil {
-			return 0, err
-		}
-		right, err := b.MACADDR()
-		if err != nil {
-			return 0, err
-		}
-		if left < right {
-			return -1, nil
-		}
-		if left > right {
-			return 1, nil
-		}
-	case Tid:
-		ab, ao, err := a.TID()
-		if err != nil {
-			return 0, err
-		}
-		bb, bo, err := b.TID()
-		if err != nil {
-			return 0, err
-		}
-		if ab < bb || ab == bb && ao < bo {
-			return -1, nil
-		}
-		if ab > bb || ab == bb && ao > bo {
-			return 1, nil
-		}
-	case Xid, Cid:
-		right := b.oid
-		if p.right.id == Int4 {
-			right = uint32(b.integer)
-		}
-		if a.oid < right {
-			return -1, nil
-		}
-		if a.oid > right {
-			return 1, nil
-		}
-	case Xid8, PgLSN:
-		if uint64(a.integer) < uint64(b.integer) {
-			return -1, nil
-		}
-		if uint64(a.integer) > uint64(b.integer) {
-			return 1, nil
-		}
-	case Inet, Cidr:
-		return compareNetwork(a.network, b.network), nil
-	case Regclass, Regtype, Regproc, Regprocedure, Regrole, Regoper, Regoperator, Regcollation, Regnamespace, Regconfig, Regdictionary:
-		if a.integer != 1 || b.integer != 1 {
-			return 0, fmt.Errorf("invalid regclass comparison value")
-		}
-		if a.oid < b.oid {
-			return -1, nil
-		}
-		if a.oid > b.oid {
-			return 1, nil
-		}
-	case Interval:
-		return compareIntervals(a, b), nil
-	case Oid:
-		if a.oid < b.oid {
-			return -1, nil
-		}
-		if a.oid > b.oid {
-			return 1, nil
-		}
-	case UUID:
-		for i, x := range a.uuid {
-			if x < b.uuid[i] {
-				return -1, nil
-			}
-			if x > b.uuid[i] {
-				return 1, nil
-			}
-		}
-	case Int2, Int4, Int8, Money, Timestamp, Timestamptz, Time, Date:
-		if a.integer < b.integer {
-			return -1, nil
-		}
-		if a.integer > b.integer {
-			return 1, nil
-		}
-	case Name:
-		return p.inputCollation.CompareText(ctx, a.text, b.text)
-	case Bytea, Char, Bit, VarBit:
-		return strings.Compare(a.text, b.text), nil
-	case Bool:
-		if !a.boolean && b.boolean {
-			return -1, nil
-		}
-		if a.boolean && !b.boolean {
-			return 1, nil
-		}
-	default:
-		return 0, sqlstate.New("0A000", "scalar comparison provider is unsupported in embedded mode")
-	}
-	return 0, nil
+	return p.compareFamily(ctx, a, b, input)
 }
 
 // ComparisonPredicate applies strict whole-value SQL NULL policy over a bound
