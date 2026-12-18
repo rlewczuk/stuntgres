@@ -8,7 +8,6 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/parser"
@@ -209,12 +208,7 @@ func (f *expressionSQLFrame) sqlJSONQueryExprSQL(e parser.SQLJSONQueryExpr) (str
 			return "", err
 		}
 	}
-	return templateSQL(functions.SQLJSONQueryPieces(e), parts, declaration, func(piece expr.Piece) (string, error) {
-		if piece.Identifier {
-			return catalog.Identifier(piece.Text), nil
-		}
-		return rawSyntaxWord(piece)
-	})
+	return templateSQL(functions.SQLJSONQueryPieces(e), nil, parts, declaration, "stuntgres: invalid stored syntax argument", &templateWordPolicy{kind: templateWordCatalogIdentifier})
 }
 
 // sqlJSONExprSQL is the parser.SQLJSONExpr case of QueryRenderer.ExpressionSQLAt.
@@ -246,7 +240,7 @@ func (f *expressionSQLFrame) sqlJSONExprSQL(e parser.SQLJSONExpr) (string, error
 			return "", err
 		}
 	}
-	return templateSQL(functions.SQLJSONPieces(e, len(parts)), parts, declaration, rawSyntaxWord)
+	return templateSQL(functions.SQLJSONPieces(e, len(parts)), nil, parts, declaration, "stuntgres: invalid stored syntax argument", &templateWordPolicy{kind: templateWordRaw})
 }
 
 // caseExprSQL is the parser.CaseExpr case of QueryRenderer.ExpressionSQLAt.

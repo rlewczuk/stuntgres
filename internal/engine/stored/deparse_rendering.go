@@ -35,111 +35,46 @@ func (r Deparser) renderingWithReturning(
 	if spec.OwnedReturning.Type != nil {
 		returning = spec.OwnedReturning
 	}
-	switch spec.Form {
-	case expr.FormLeaf:
-		return spec.Text, nil
-	case expr.FormCall:
-		parts := make([]string, len(spec.Args))
-		for i, arg := range spec.Args {
-			text, err := r.renderingArg(ctx, spec, arg, DeparseParent{functionArgument: arg.Listed})
-			if err != nil {
-				return "", err
-			}
-			if arg.Label != "" {
-				text = r.renderingName(arg.Label, spec.LabelQuote) + " => " + text
-			}
-			if spec.Variadic && i == len(spec.Args)-1 {
-				text = "VARIADIC " + text
-			}
-			parts[i] = text
-		}
-		name := r.renderingName(spec.Name, spec.Quote)
-		if spec.Namespace != "" {
-			name = r.Identifier(spec.Namespace) + "." + name
-		}
-		return name + "(" + strings.Join(parts, ", ") + ")", nil
-	case expr.FormInfix:
-		return r.renderingInfix(ctx, spec, parent)
-	case expr.FormTemplate:
-		var text strings.Builder
-		for _, piece := range spec.Pieces {
-			if piece.Returning {
-				if returning.Type != nil {
-					declaration, err := r.typeSQL(returning)
-					if err != nil {
-						return "", err
-					}
-					text.WriteString(piece.Text)
-					text.WriteString(declaration)
-					text.WriteString(piece.Suffix)
-				}
-				continue
-			}
-			if piece.Identifier {
-				text.WriteString(r.Identifier(piece.Text))
-				continue
-			}
-			if piece.Text != "" {
-				text.WriteString(piece.Text)
-				continue
-			}
-			if piece.Arg < 0 || piece.Arg >= len(spec.Args) {
-				return "", fmt.Errorf("stuntgres: invalid deparse syntax argument")
-			}
-			arg := spec.Args[piece.Arg]
-			if piece.Value {
-				literal, ok := arg.Expr.(plan.LiteralExpr)
-				if !ok {
-					return "", fmt.Errorf("stuntgres: invalid deparse syntax keyword")
-				}
-				word, err := literal.Value.Text()
-				if err != nil {
-					return "", err
-				}
-				text.WriteString(word)
-				continue
-			}
-			part, err := r.renderingArg(ctx, spec, arg, DeparseParent{functionArgument: arg.Listed})
-			if err != nil {
-				return "", err
-			}
-			text.WriteString(part)
-		}
-		return text.String(), nil
-	default:
-		return "", fmt.Errorf("stuntgres: unsupported deparse node %T", node)
+	operator := ""
+	if spec.Form == expr.FormInfix {
+		operator = r.operatorSpelling(spec.Namespace, spec.Name)
 	}
+	policy := protocolRenderPolicy{
+		kind:     protocolDeparse,
+		deparser: r,
+		parent:   parent,
+		operator: operator,
+	}
+	return renderProtocolForm(ctx, node, spec, returning, policy)
 }
 
-func (r Deparser) renderingInfix(ctx context.Context, spec expr.Rendering, parent DeparseParent) (string, error) {
-	if len(spec.Args) != 2 {
-		return "", fmt.Errorf("stuntgres: invalid deparse operator operands")
+// templateWord renders a template's identifier or value piece.
+func (r Deparser) templateWord(args []expr.RenderArg, piece expr.Piece) (string, error) {
+	if piece.Identifier {
+		return r.Identifier(piece.Text), nil
 	}
-	op := r.operatorSpelling(spec.Namespace, spec.Name)
-	var operands [2]string
-	for i, arg := range spec.Args {
-		operandParent := DeparseParent{functionArgument: arg.Listed}
-		if spec.Grouping == expr.GroupPrecedence {
-			operandParent = DeparseParent{Precedence: 5, Operator: op, Right: i == 1}
-		}
-		text, err := r.renderingArg(ctx, spec, arg, operandParent)
-		if err != nil {
-			return "", err
-		}
-		operands[i] = text
+	literal, ok := args[piece.Arg].Expr.(plan.LiteralExpr)
+	if !ok {
+		return "", fmt.Errorf("stuntgres: invalid deparse syntax keyword")
 	}
-	text := operands[0] + " " + op + " " + operands[1]
+	return literal.Value.Text()
+}
+
+// renderingInfix assembles an operator from its qualified spelling and
+// rendered operands.
+func (r Deparser) renderingInfix(spec expr.Rendering, operator string, operands [2]string, parent DeparseParent) string {
+	text := operands[0] + " " + operator + " " + operands[1]
 	grouped := true
 	switch spec.Grouping {
 	case expr.GroupPrecedence:
-		grouped = !r.Pretty || OperatorGrouped(op, true, parent)
+		grouped = !r.Pretty || OperatorGrouped(operator, true, parent)
 	case expr.GroupNested:
 		grouped = OperatorGrouped(spec.Name, true, parent)
 	}
 	if grouped {
 		text = "(" + text + ")"
 	}
-	return text, nil
+	return text
 }
 
 func (r Deparser) renderingArg(ctx context.Context, spec expr.Rendering, arg expr.RenderArg, parent DeparseParent) (string, error) {

@@ -3,7 +3,6 @@ package stored
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
@@ -64,159 +63,23 @@ func (r ScalarRenderer) renderingWithReturning(ctx context.Context, view catalog
 		}
 		*r.VisibilitySnapshot = *r.VisibilitySnapshot || demand
 	}
-	parts := make([]string, len(args))
-	for i, arg := range args {
-		if arg.Absorbed {
-			if err := r.recordStoredRoutine(view, arg.Expr); err != nil {
-				return "", err
-			}
-			continue
-		}
-		text, err := r.replayArgument(ctx, view, arg)
-		if err != nil {
-			return "", err
-		}
-		parts[i] = text
-	}
-	declaration := ""
-	if returning.Type != nil {
-		var err error
-		declaration, err = regobj.TypeDeclarationAt(view, r.Definition, returning)
-		if err != nil {
-			return "", err
-		}
-	}
+	spec.Args = args
 	if replay.Pieces != nil {
-		return r.replayTemplate(replay.Pieces, args, parts, declaration)
+		spec.Form = expr.FormTemplate
+		spec.Pieces = replay.Pieces
 	}
-	switch spec.Form {
-	case expr.FormLeaf:
-		if replay.Text != "" {
-			return replay.Text, nil
-		}
-		return spec.Text, nil
-	case expr.FormCall:
-		for i, arg := range args {
-			if arg.Label != "" {
-				label := arg.Label
-				if spec.LabelQuote != expr.QuoteVerbatim {
-					label = catalog.QuoteIdentifier(label)
-				}
-				parts[i] = label + " => " + parts[i]
-			}
-			if spec.Variadic && i == len(args)-1 {
-				parts[i] = "VARIADIC " + parts[i]
-			}
-		}
-		name := spec.Name
-		if replay.Name != "" {
-			name = replay.Name
-		}
-		if spec.Namespace != "" {
-			return catalog.QuoteIdentifier(spec.Namespace) + "." + catalog.QuoteIdentifier(name) + "(" + strings.Join(parts, ", ") + ")", nil
-		}
-		return "pg_catalog." + name + "(" + strings.Join(parts, ", ") + ")", nil
-	case expr.FormInfix:
-		if len(parts) != 2 {
-			return "", fmt.Errorf("stuntgres: invalid stored operator operands")
-		}
-		op := spec.Name
-		if spec.Namespace != "" {
-			namespace := catalog.Identifier(spec.Namespace)
-			if replay.QuoteNamespace {
-				namespace = catalog.QuoteIdentifier(spec.Namespace)
-			}
-			op = "OPERATOR(" + namespace + "." + op + ")"
-		}
-		return "(" + parts[0] + " " + op + " " + parts[1] + ")", nil
-	case expr.FormTemplate:
-		return r.replayTemplate(spec.Pieces, args, parts, declaration)
-	default:
-		return "", fmt.Errorf("stuntgres: unsupported stored default node")
+	policy := protocolRenderPolicy{
+		kind:   protocolScalar,
+		scalar: r,
+		view:   view,
 	}
+	return renderProtocolForm(ctx, nil, spec, returning, policy)
 }
 
 // replayTemplate assembles keyword syntax over the rendered arguments.
 func (r ScalarRenderer) replayTemplate(pieces []expr.Piece, args []expr.RenderArg, parts []string, returning string) (string, error) {
-	return templateSQL(pieces, parts, returning, func(piece expr.Piece) (string, error) {
-		if piece.Identifier {
-			return catalog.Identifier(piece.Text), nil
-		}
-		literal, ok := args[piece.Arg].Expr.(plan.LiteralExpr)
-		if !ok {
-			return "", fmt.Errorf("stuntgres: invalid normalization syntax form")
-		}
-		return literal.Value.Text()
-	})
-}
-
-// templateSQL assembles template pieces over already rendered arguments; word
-// renders identifier and value pieces.
-func templateSQL(pieces []expr.Piece, parts []string, returning string, word func(expr.Piece) (string, error)) (string, error) {
-	var text strings.Builder
-	for _, piece := range pieces {
-		switch {
-		case piece.Returning:
-			if returning != "" {
-				text.WriteString(piece.Text)
-				text.WriteString(returning)
-				text.WriteString(piece.Suffix)
-			}
-			continue
-		case piece.Identifier:
-		case piece.Text != "":
-			text.WriteString(piece.Text)
-			continue
-		case piece.Arg < 0 || piece.Arg >= len(parts):
-			return "", fmt.Errorf("stuntgres: invalid stored syntax argument")
-		case !piece.Value:
-			text.WriteString(parts[piece.Arg])
-			continue
-		}
-		part, err := word(piece)
-		if err != nil {
-			return "", err
-		}
-		text.WriteString(part)
-	}
-	return text.String(), nil
-}
-
-// replayArgument renders one argument with the transport that keeps its type
-// on replay.
-func (r ScalarRenderer) replayArgument(ctx context.Context, view catalog.Read, arg expr.RenderArg) (string, error) {
-	if arg.XMLSource != (parser.Position{}) {
-		var failure error
-		plan.WalkExpression(arg.Expr, func(node expr.Expr) {
-			if failure == nil {
-				failure = r.recordStoredRoutine(view, node)
-			}
-		})
-		if failure != nil {
-			return "", failure
-		}
-		var err error
-		arg.Expr, err = plan.XMLSourceOperand(arg.Expr, arg.XMLSource)
-		if err != nil {
-			return "", err
-		}
-	}
-	if arg.JSONFormattedSource {
-		arg.Expr = plan.SQLJSONSource(arg.Expr)
-	}
-	argRenderer := r
-	if arg.Transport == expr.TransportIntervalNulls {
-		argRenderer.uuidShiftIntervalNulls = true
-	}
-	text, err := argRenderer.SQL(ctx, view, arg.Expr)
-	if err != nil {
-		return "", err
-	}
-	declaration, err := r.transportDeclaration(view, arg)
-	if err != nil || declaration == "" {
-		return text, err
-	}
-	return "CAST(" + text + " AS " + declaration + ")", nil
+	words := templateWordPolicy{kind: templateWordScalar}
+	return templateSQL(pieces, args, parts, returning, "stuntgres: invalid stored syntax argument", &words)
 }
 
 // transportDeclaration is the type a replayed argument is cast to, or "".
@@ -259,8 +122,39 @@ func (r ScalarRenderer) transportDeclaration(view catalog.Read, arg expr.RenderA
 	return "", nil
 }
 
-// rawSyntaxWord rejects identifier and value pieces, which raw SQL-standard
-// call spellings never contain.
-func rawSyntaxWord(expr.Piece) (string, error) {
-	return "", fmt.Errorf("stuntgres: invalid SQL binary syntax")
+// replayArgument renders one argument with the transport that keeps its type
+// on replay.
+func (r ScalarRenderer) replayArgument(ctx context.Context, view catalog.Read, arg expr.RenderArg) (string, error) {
+	if arg.XMLSource != (parser.Position{}) {
+		var failure error
+		plan.WalkExpression(arg.Expr, func(node expr.Expr) {
+			if failure == nil {
+				failure = r.recordStoredRoutine(view, node)
+			}
+		})
+		if failure != nil {
+			return "", failure
+		}
+		var err error
+		arg.Expr, err = plan.XMLSourceOperand(arg.Expr, arg.XMLSource)
+		if err != nil {
+			return "", err
+		}
+	}
+	if arg.JSONFormattedSource {
+		arg.Expr = plan.SQLJSONSource(arg.Expr)
+	}
+	argRenderer := r
+	if arg.Transport == expr.TransportIntervalNulls {
+		argRenderer.uuidShiftIntervalNulls = true
+	}
+	text, err := argRenderer.SQL(ctx, view, arg.Expr)
+	if err != nil {
+		return "", err
+	}
+	declaration, err := r.transportDeclaration(view, arg)
+	if err != nil || declaration == "" {
+		return text, err
+	}
+	return "CAST(" + text + " AS " + declaration + ")", nil
 }

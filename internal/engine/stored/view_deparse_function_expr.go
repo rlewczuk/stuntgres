@@ -242,7 +242,7 @@ func (f *expressionSQLFrame) functionExprSQL(e parser.FunctionExpr) (string, err
 		if err != nil {
 			return "", err
 		}
-		return templateSQL(pieces, parts, "", rawSyntaxWord)
+		return templateSQL(pieces, nil, parts, "", "stuntgres: invalid stored syntax argument", &templateWordPolicy{kind: templateWordRaw})
 	}
 	if name == "position" {
 		text, err := f.args(e.Args)
@@ -462,7 +462,7 @@ func (f *expressionSQLFrame) trimSyntaxSQL(e parser.FunctionExpr, name string) (
 	if err != nil {
 		return "", err
 	}
-	return templateSQL(pieces, []string{source, set}, "", rawSyntaxWord)
+	return templateSQL(pieces, nil, []string{source, set}, "", "stuntgres: invalid stored syntax argument", &templateWordPolicy{kind: templateWordRaw})
 }
 
 // extractSyntaxSQL renders the EXTRACT syntax.
