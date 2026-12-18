@@ -42,22 +42,9 @@ const (
 	dropCascade
 )
 
-// schemaStatement is what the schema pipeline knows about one statement
-// type beyond staging it.
-type schemaStatement struct {
-	mutation   definitionMutation
-	retirement schemaRetirement
-	drop       schemaDrop
-	// identity: ALTER DOMAIN or TYPE RENAME and SET SCHEMA lock the type and
-	// recheck it under current authority.
-	identity bool
-	// typedSource: DROP TYPE and DROP DOMAIN drop the sources of typed tables.
-	typedSource bool
-}
-
 // dropMode is the drop behavior for dependency discovery.
-func (k schemaStatement) dropMode() parser.DropMode {
-	if k.drop == dropRestrict {
+func (k *schemaStatementSpec) dropMode() parser.DropMode {
+	if k.Drop == dropRestrict {
 		return parser.DropRestrict
 	}
 	return parser.DropCascade
@@ -68,81 +55,4 @@ func dropOf(mode parser.DropMode) schemaDrop {
 		return dropCascade
 	}
 	return dropRestrict
-}
-
-// schemaStatementOf classifies stmt for the schema pipeline. Every statement
-// type that needs more than staging and publication is listed here once.
-func schemaStatementOf(stmt parser.Statement) schemaStatement {
-	switch s := stmt.(type) {
-	case *parser.Subscription:
-		if s.Action != "create" && s.Action != "drop" {
-			return schemaStatement{mutation: definitionAltered}
-		}
-		return schemaStatement{mutation: definitionReplaced}
-	case *parser.Publication:
-		if s.Action != parser.PublicationActionCreate && s.Action != parser.PublicationActionDrop {
-			return schemaStatement{mutation: definitionAltered}
-		}
-		return schemaStatement{mutation: definitionReplaced}
-	case *parser.AlterLanguage,
-		*parser.AlterParser,
-		*parser.AlterTemplate,
-		*parser.AlterStatisticsTarget,
-		*parser.AlterStatisticsRename,
-		*parser.AlterStatisticsSchema,
-		*parser.AlterCollation,
-		*parser.AlterConversion,
-		*parser.AlterDictionary,
-		*parser.AlterConfiguration,
-		*parser.AlterEventTrigger:
-		return schemaStatement{mutation: definitionAltered}
-	case *parser.CreateLanguage, *parser.CreateTransform, *parser.CreateFunction, *parser.DropEventTrigger:
-		return schemaStatement{mutation: definitionReplaced}
-	case *parser.AlterDomain, *parser.AlterType:
-		return schemaStatement{identity: true}
-	case *parser.AlterOperatorFamily:
-		if s.Action == parser.AlterOperatorFamilyActionDrop {
-			return schemaStatement{drop: dropRestrict}
-		}
-	case *parser.DropSchema:
-		if s.Cascade {
-			return schemaStatement{drop: dropCascade}
-		}
-		return schemaStatement{drop: dropRestrict}
-	case *parser.DropLanguage:
-		return schemaStatement{mutation: definitionReplaced, retirement: retirementRoots, drop: dropOf(s.Mode)}
-	case *parser.DropTransform:
-		return schemaStatement{mutation: definitionReplaced, retirement: retirementRoots, drop: dropOf(s.Mode)}
-	case *parser.DropRoutine:
-		return schemaStatement{mutation: definitionReplaced, retirement: retirementRoots, drop: dropOf(s.Mode)}
-	case *parser.DropAccessMethod:
-		return schemaStatement{retirement: retirementProviders, drop: dropOf(s.Mode)}
-	case *parser.DropOperatorFamily:
-		return schemaStatement{retirement: retirementProviders, drop: dropOf(s.Mode)}
-	case *parser.DropOperatorClass:
-		return schemaStatement{retirement: retirementProviders, drop: dropOf(s.Mode)}
-	case *parser.DropTemplate:
-		return schemaStatement{mutation: definitionReplaced, drop: dropOf(s.Mode)}
-	case *parser.DropDictionary:
-		return schemaStatement{mutation: definitionReplaced, drop: dropOf(s.Mode)}
-	case *parser.DropConfiguration:
-		return schemaStatement{mutation: definitionReplaced, drop: dropOf(s.Mode)}
-	case *parser.DropParser:
-		return schemaStatement{mutation: definitionReplaced, drop: dropOf(s.Mode)}
-	case *parser.DropCollation:
-		return schemaStatement{mutation: definitionReplaced, drop: dropOf(s.Mode)}
-	case *parser.DropConversion:
-		return schemaStatement{mutation: definitionReplaced, drop: dropOf(s.Mode)}
-	case *parser.DropStatistics:
-		return schemaStatement{mutation: definitionReplaced, drop: dropOf(s.Mode)}
-	case *parser.DropCast:
-		return schemaStatement{mutation: definitionReplaced, drop: dropOf(s.Mode)}
-	case *parser.DropOperator:
-		return schemaStatement{drop: dropOf(s.Mode)}
-	case *parser.DropType:
-		return schemaStatement{typedSource: true, drop: dropOf(s.Mode)}
-	case *parser.DropDomain:
-		return schemaStatement{typedSource: true, drop: dropOf(s.Mode)}
-	}
-	return schemaStatement{}
 }

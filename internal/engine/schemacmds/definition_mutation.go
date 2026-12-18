@@ -43,7 +43,11 @@ func admitDefinitionMutation(
 	if stage == nil || stage.Owner != s.Engine() || stage.Base.Domain() != s.Engine().Catalog.Domain || stage.Base.Epoch() != s.TxRef.Epoch() {
 		return stage, ids.ErrCatalogReplaced
 	}
-	mutation := schemaStatementOf(stmt).mutation
+	spec, ok := schemaSpecOf(stmt)
+	if !ok {
+		return stage, fmt.Errorf("stuntgres: invalid schema statement")
+	}
+	mutation := spec.Mutation
 	if mutation == definitionUnadmitted {
 		return stage, nil
 	}
@@ -51,7 +55,7 @@ func admitDefinitionMutation(
 	var scratch [8]ids.ObjectAddress
 	addresses := scratch[:0]
 	var relations []ids.ObjectAddress
-	if _, publication := stmt.(*parser.Publication); publication {
+	if spec.PublicationTopology {
 		for _, original := range stage.DomainBases {
 			if _, relation := original.(*catalog.Relation); relation {
 				relations = append(relations, original.Address())
@@ -90,7 +94,7 @@ func admitDefinitionMutation(
 	for _, address := range addresses {
 		ref := s.Engine().Catalog.Domain.Ref(stage.Base.Epoch(), address)
 		mode := lock.AccessExclusive
-		if _, configuration := stmt.(*parser.AlterConfiguration); configuration &&
+		if spec.AlterConfigurationAccessShare &&
 			(address.ClassID == ids.TSDictionaryClassID || address.ClassID == ids.TSParserClassID) {
 			mode = lock.AccessShare
 		}
@@ -159,7 +163,7 @@ func admitDefinitionMutation(
 	// earlier statements in a retained message remain owned by that message.
 	s.Op.Notices = s.Op.Notices[:noticeMark]
 	var current *core.CatalogStage
-	if _, dictionary := stmt.(*parser.AlterDictionary); dictionary {
+	if spec.DetachedRestage {
 		// Dictionary initialization consumes shipped resources outside Mu even
 		// when lock admission requires a fresh authority capture.
 		e.Mu.Unlock()
@@ -183,7 +187,7 @@ func admitDefinitionMutation(
 	// and removals must all belong to the original admitted mutation set.
 	for _, original := range current.DomainBases {
 		if _, relation := original.(*catalog.Relation); relation {
-			if _, publication := stmt.(*parser.Publication); publication && !slices.Contains(relations, original.Address()) {
+			if spec.PublicationTopology && !slices.Contains(relations, original.Address()) {
 				e.DiscardCatalogStage(current)
 				return stage, ids.ErrCatalogReplaced
 			}

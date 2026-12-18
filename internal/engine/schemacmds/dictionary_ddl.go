@@ -91,11 +91,8 @@ func CompleteDictionaryLocked(
 			current.StagedTemporary = namespace.Address()
 		}
 		host := preparation.Host(newSchemaHost(e, op, stage))
-		switch s := stmt.(type) {
-		case *parser.CreateDictionary:
-			err = extension.StageCreateDictionary(host, current, s)
-		case *parser.AlterDictionary:
-			err = extension.StageAlterDictionary(host, current, s)
+		if spec, ok := schemaSpecOf(stmt); ok && spec.CompleteDictionary != nil {
+			err = spec.CompleteDictionary(host, current, stmt)
 		}
 	}
 	if err != nil {
