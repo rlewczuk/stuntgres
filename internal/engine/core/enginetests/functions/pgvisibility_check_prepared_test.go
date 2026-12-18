@@ -30,7 +30,7 @@ func visibilityCopyJournal(t *testing.T, e *core.Engine, actor *session.Session,
 		t.Fatal("missing real transaction journal")
 	}
 	change, ok := journal.Storage[ref.Address]
-	if !ok || !change.PreservesVisibility || change.Original == nil || change.Replacement == change.Original || change.ObservedVisibility != change.Replacement.Visibility {
+	if !ok || !change.Shape.PreservesVisibility || change.Shape.Original == nil || change.Shape.Replacement == change.Shape.Original || change.Shape.ObservedVisibility != change.Shape.Replacement.Visibility {
 		t.Fatal("missing actual preserving copy/first VM observation", change)
 	}
 	return change
@@ -51,7 +51,7 @@ func TestPgvisibilityCheckPreparedPublication(t *testing.T) {
 				}
 			}()
 			change := visibilityCopyJournal(t, e, actor, ref, old)
-			if change.Original != original || change.ObservedVisibility != root {
+			if change.Shape.Original != original || change.Shape.ObservedVisibility != root {
 				t.Fatal("wrong first predecessor", change)
 			}
 			if stale {
@@ -71,7 +71,7 @@ func TestPgvisibilityCheckPreparedPublication(t *testing.T) {
 				t.Fatal("PREPARE did not transfer ownership")
 			}
 			transferred := entry.Catalog.Storage[ref.Address]
-			if transferred.Original != original || transferred.Replacement != change.Replacement || !transferred.PreservesVisibility || transferred.ObservedVisibility != root || transferred.Replacement.Visibility != root {
+			if transferred.Shape.Original != original || transferred.Shape.Replacement != change.Shape.Replacement || !transferred.Shape.PreservesVisibility || transferred.Shape.ObservedVisibility != root || transferred.Shape.Replacement.Visibility != root {
 				t.Fatal("PREPARE refreshed/lost first-copy authority", transferred)
 			}
 			if e.CatalogRead().State() != base || e.Storage.Relations[ref.Address] != original || original.Visibility != currentMap {
@@ -106,7 +106,7 @@ func TestPgvisibilityCheckPreparedPublication(t *testing.T) {
 					t.Fatal("valid prepared copy did not materialize", err, remaining)
 				}
 				installed := e.Storage.Relations[ref.Address]
-				if installed != change.Replacement || installed.Visibility != root || e.CatalogRead().Get(old.Address()) == old || installed.Versions[0].Values[0].Type().EnumMembers()[0].Label != "renamed" {
+				if installed != change.Shape.Replacement || installed.Visibility != root || e.CatalogRead().Get(old.Address()) == old || installed.Versions[0].Values[0].Type().EnumMembers()[0].Label != "renamed" {
 					t.Fatal("valid prepared publication lost real codec/map state")
 				}
 			}

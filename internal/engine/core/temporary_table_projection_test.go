@@ -251,7 +251,7 @@ func TestTemporaryTablePrivateProjectionRoots(t *testing.T) {
 	enginetest.SessionSQL(t, owner, "SAVEPOINT before_shape")
 	enginetest.SessionSQL(t, owner, "DROP TABLE private_shape_provider CASCADE")
 	shape := owner.Transactions.Catalog.Storage[address]
-	if shape.Original != nil || e.Storage.Relations[address] != nil || len(shape.Relation.Columns) != 2 {
+	if shape.Shape.Original != nil || e.Storage.Relations[address] != nil || len(shape.Relation.Columns) != 2 {
 		t.Fatal("invented committed predecessor")
 	}
 	rows := owner.Transactions.Writes[address]

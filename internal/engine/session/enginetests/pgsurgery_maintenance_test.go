@@ -31,7 +31,7 @@ func TestPgsurgeryFreezeMaintenanceProjection(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := &storage.Relation{Discarded: discarded, Headers: headers, Generation: 8}
-	shape := session.StorageChange{Fills: map[int32]sqltype.Value{2: sqltype.Null(integer)}}
+	shape := session.StorageChange{Shape: storage.RowShape{Fills: map[int32]sqltype.Value{2: sqltype.Null(integer)}}}
 	projected, _, _, err := session.ProjectColumnShapeRoots(context.Background(), session.ProjectColumnShapeRootsInput{
 		Stable:         false,
 		Old:            old,
@@ -46,7 +46,7 @@ func TestPgsurgeryFreezeMaintenanceProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replacement := projected.Replacement
+	replacement := projected.Shape.Replacement
 	if replacement == store || replacement.Generation != 9 || replacement.Discarded == discarded || replacement.Headers == headers {
 		t.Fatal("projection did not own changed roots")
 	}

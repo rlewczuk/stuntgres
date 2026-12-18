@@ -127,23 +127,23 @@ func TestAlterAddColumnGeneratedVirtualNoRewrite(t *testing.T) {
 			if next.ColumnMeta.Generations[2].Kind != catalog.GenerationVirtual || next.ColumnMeta.Generations[2].Expression == nil || next.ColumnMeta.Generations[2].Planned == nil || next.ColumnMeta.Generations[2].OID == 0 || e.Catalog.State != snapshot || e.Storage.Relations[ref.Address] != store {
 				t.Fatal("private virtual candidate or definition missing")
 			}
-			if shape.Original != store || !storage.SameVersionRoot(shape.Root, originalVersions) || shape.Ends != originalEnds || shape.Generation != originalGeneration || shape.Relation != next || shape.Rewritten || shape.Replacement == nil || shape.Replacement == store || shape.Replacement.Generation != originalGeneration+1 {
+			if shape.Shape.Original != store || !storage.SameVersionRoot(shape.Shape.Root, originalVersions) || shape.Shape.ObservedEnds != originalEnds || shape.Shape.Generation != originalGeneration || shape.Relation != next || shape.Shape.Rewritten || shape.Shape.Replacement == nil || shape.Shape.Replacement == store || shape.Shape.Replacement.Generation != originalGeneration+1 {
 				t.Fatal("virtual ADD lost ordinary projection fences", shape)
 			}
 			writes, deletes := scope.ColumnProjectionRoots(ref.Address)
-			addGeneratedProjectedRows(t, originalVersions, shape.Replacement.Versions, next.Columns[1].Usage.Type)
+			addGeneratedProjectedRows(t, originalVersions, shape.Shape.Replacement.Versions, next.Columns[1].Usage.Type)
 			addGeneratedProjectedRows(t, sourceWrites, writes, next.Columns[1].Usage.Type)
-			addGeneratedProjectedHistory(t, originalRetained, shape.Replacement.Retained, next.Columns[1].Usage.Type)
-			addGeneratedProjectedHistory(t, originalDiscarded, shape.Replacement.Discarded, next.Columns[1].Usage.Type)
-			if shape.Replacement.Ends != originalEnds {
+			addGeneratedProjectedHistory(t, originalRetained, shape.Shape.Replacement.Retained, next.Columns[1].Usage.Type)
+			addGeneratedProjectedHistory(t, originalDiscarded, shape.Shape.Replacement.Discarded, next.Columns[1].Usage.Type)
+			if shape.Shape.Replacement.Ends != originalEnds {
 				t.Fatal("virtual projection changed committed ends")
 			}
 			if originalHeaders == nil || len(originalHeaders.Additional) == 0 {
-				if shape.Replacement.Headers != originalHeaders {
+				if shape.Shape.Replacement.Headers != originalHeaders {
 					t.Fatal("virtual projection replaced untouched header authority")
 				}
 			} else {
-				headers := shape.Replacement.Headers
+				headers := shape.Shape.Replacement.Headers
 				if headers == nil || headers.Stamp != originalHeaders.Stamp || !reflect.DeepEqual(headers.Versions, originalHeaders.Versions) {
 					t.Fatal("virtual projection changed exact-version headers")
 				}
@@ -157,7 +157,7 @@ func TestAlterAddColumnGeneratedVirtualNoRewrite(t *testing.T) {
 					matched := false
 					for _, produced := range deletes.All() {
 						if produced.Row == source.Row && produced.Version == source.Version {
-							source.Storage = shape.Replacement
+							source.Storage = shape.Shape.Replacement
 							if produced != source {
 								t.Fatal("virtual projection changed deletion identity")
 							}
@@ -183,10 +183,10 @@ func TestAlterAddColumnGeneratedVirtualNoRewrite(t *testing.T) {
 			}
 			published := e.Storage.Relations[ref.Address]
 			if scope.Owner.Catalog != nil {
-				published = scope.Owner.Catalog.Storage[ref.Address].Replacement
+				published = scope.Owner.Catalog.Storage[ref.Address].Shape.Replacement
 			}
 			rows := append(slices.Clone(published.Versions), scope.Owner.Writes[ref.Address]...)
-			expected := append(slices.Clone(shape.Replacement.Versions), writes...)
+			expected := append(slices.Clone(shape.Shape.Replacement.Versions), writes...)
 			if len(rows) != len(expected) {
 				t.Fatal("virtual publication lost committed/private rows")
 			}
@@ -292,10 +292,10 @@ func TestAlterAddColumnGeneratedStoredRewrite(t *testing.T) {
 			}
 			next := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
 			shape := scope.Catalog.Storage[ref.Address]
-			if shape.Replacement == store || shape.Replacement.Generation != store.Generation+1 || len(shape.Replacement.Versions) != 2 || next.ColumnMeta.Generations[2].OID == 0 {
+			if shape.Shape.Replacement == store || shape.Shape.Replacement.Generation != store.Generation+1 || len(shape.Shape.Replacement.Versions) != 2 || next.ColumnMeta.Generations[2].OID == 0 {
 				t.Fatal("constant/NULL stored ADD lacked genuine rewrite", shape)
 			}
-			for _, row := range shape.Replacement.Versions {
+			for _, row := range shape.Shape.Replacement.Versions {
 				if len(row.Values) != 2 {
 					t.Fatal(row)
 				}

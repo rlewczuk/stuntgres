@@ -32,7 +32,7 @@ func TestMaterializedRefreshConcurrentRetainedProvenance(t *testing.T) {
 			for _, mode := range sequence[:i+1] {
 				continuous = continuous && mode
 			}
-			if shape.Original != original || shape.Replacement != replacement || shape.MaterializedConcurrent != concurrent || shape.MaterializedContinuous != continuous {
+			if shape.Shape.Original != original || shape.Shape.Replacement != replacement || shape.MaterializedConcurrent != concurrent || shape.MaterializedContinuous != continuous {
 				t.Fatal("lost first predecessor or interrupted provenance", sequence, i, shape)
 			}
 			if original.MaterializedLineage != nil || replacement.MaterializedLineage != nil {
@@ -45,13 +45,13 @@ func TestMaterializedRefreshConcurrentRetainedProvenance(t *testing.T) {
 	d := concurrentUnitRelation(t, e)
 	private := &storage.Relation{}
 	changes := session.NewJournal()
-	changes.Storage[d.Address()] = session.StorageChange{Replacement: private, Relation: d}
+	changes.Storage[d.Address()] = session.StorageChange{Shape: storage.RowShape{Replacement: private}, Relation: d}
 	stage := &core.CatalogStage{}
 	stage.Slots.Materialized = &view.MaterializedStage{Replacement: &view.MaterializedReplacement{Original: d, Descriptor: d, Predecessor: private, Storage: &storage.Relation{}, Concurrent: true}}
 	e.Mu.Lock()
 	core.EngineStageCatalogChangesLocked(e, stage, changes)
 	e.Mu.Unlock()
-	if shape := changes.Storage[d.Address()]; shape.Original != nil || shape.MaterializedContinuous || !shape.MaterializedConcurrent {
+	if shape := changes.Storage[d.Address()]; shape.Shape.Original != nil || shape.MaterializedContinuous || !shape.MaterializedConcurrent {
 		t.Fatal("private CREATE acquired committed provenance", shape)
 	}
 }

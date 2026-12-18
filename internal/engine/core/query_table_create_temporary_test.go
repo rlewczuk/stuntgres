@@ -148,7 +148,7 @@ func TestQueryTableCreateTemporaryDescriptor(t *testing.T) {
 					t.Fatal(err)
 				}
 				change := scope.Catalog.Storage[d.Address()]
-				if change.Original != nil || change.Replacement == nil || change.Relation != d || len(change.Replacement.Versions) != 0 || e.Storage.Relations[d.Address()] != nil || len(scope.Stage.Rows[d.Address()]) != len(rows) {
+				if change.Shape.Original != nil || change.Shape.Replacement == nil || change.Relation != d || len(change.Shape.Replacement.Versions) != 0 || e.Storage.Relations[d.Address()] != nil || len(scope.Stage.Rows[d.Address()]) != len(rows) {
 					t.Fatal("overlay lost honest committed absence or detached rows", change)
 				}
 				scope.CompleteUtility()

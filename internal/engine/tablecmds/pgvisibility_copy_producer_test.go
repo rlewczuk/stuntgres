@@ -138,16 +138,16 @@ func TestPgvisibilityCheckAlterPhysicalProducer(t *testing.T) {
 				t.Fatal(err)
 			}
 			change, ok := scope.Catalog.Storage[ref.Address]
-			if !ok || change.Original != store || change.Replacement == store {
+			if !ok || change.Shape.Original != store || change.Shape.Replacement == store {
 				t.Fatal("producer did not make actual private storage", change)
 			}
 			if rewrite {
-				if change.PreservesVisibility || !change.Rewritten || change.Replacement.Visibility != nil || change.Replacement.Generation <= generation {
+				if change.Shape.PreservesVisibility || !change.Shape.Rewritten || change.Shape.Replacement.Visibility != nil || change.Shape.Replacement.Generation <= generation {
 					t.Fatal("destructive producer borrowed VM authority", change)
 				}
 			} else {
-				copy := change.Replacement
-				if !change.PreservesVisibility || change.Rewritten || change.ObservedVisibility != root || copy.Visibility != root || copy.Generation != generation || copy.Ends != ends || copy.Headers != headers || copy.Versions[0].Version != versions[0].Version || copy.Versions[0].Born != versions[0].Born || copy.Versions[0].Values[0].Type() != codec {
+				copy := change.Shape.Replacement
+				if !change.Shape.PreservesVisibility || change.Shape.Rewritten || change.Shape.ObservedVisibility != root || copy.Visibility != root || copy.Generation != generation || copy.Ends != ends || copy.Headers != headers || copy.Versions[0].Version != versions[0].Version || copy.Versions[0].Born != versions[0].Born || copy.Versions[0].Values[0].Type() != codec {
 					t.Fatal("actual ReownRelation seam did not mint coherent provenance", change)
 				}
 			}

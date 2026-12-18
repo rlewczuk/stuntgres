@@ -710,7 +710,7 @@ func TestPreparedValidationOmitsInstallationRoots(t *testing.T) {
 	stores := index.CaptureIndexStores(e.Storage.Relations, e.Catalog.State)
 	rebuild := map[ids.ObjectAddress]bool{}
 	for address, change := range entry.Catalog.Storage {
-		stores[address], rebuild[address] = change.Replacement, true
+		stores[address], rebuild[address] = change.Shape.Replacement, true
 	}
 	roots, err := core.EnginePrepareIndexRoots(e, &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}, e.Catalog.State, entry.Catalog.Cached.State(), stores, e.Storage.IndexRoots, rebuild, nil, []index.RowPublish{publication}, false, sqltype.OutputEnvironment{}, nil, nil, nil)
 	if err != nil || roots != nil {

@@ -60,7 +60,7 @@ func TestDriverBatchCatalogRowsRolesAndIndexes(t *testing.T) {
 			if !ok {
 				t.Fatal("pending index")
 			}
-			if changes.Storage[table].Original != nil || len(index.JournalIndexesOrZero(changes).UniqueRoots[idx].Entries) != 0 || len(a.Transactions.Writes[table]) != 2 {
+			if changes.Storage[table].Shape.Original != nil || len(index.JournalIndexesOrZero(changes).UniqueRoots[idx].Entries) != 0 || len(a.Transactions.Writes[table]) != 2 {
 				t.Fatal("baseline and own writes conflated")
 			}
 			if e.Catalog.State != beforeCatalog || e.RoleStore.Published != beforeRoles || e.Visibility.CommitSeq() != frontier || e.Storage.Relations[table] != nil || e.Storage.IndexRoots[idx] != nil {

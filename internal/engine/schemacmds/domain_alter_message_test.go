@@ -61,7 +61,7 @@ func TestDomainAlterConstraintMessagePublication(t *testing.T) {
 			if e.Storage.Sequences[sequence.Address].Last != 2 || domain.DomainChecks[0].NotValid || e.Catalog.State != entry {
 				t.Fatal("selected truth count or private publication", e.Storage.Sequences[sequence.Address].Last)
 			}
-			if kind == "private_create" && (changes.Originals[domain.Address()] != nil || changes.Storage[table.Address].Original != nil) {
+			if kind == "private_create" && (changes.Originals[domain.Address()] != nil || changes.Storage[table.Address].Shape.Original != nil) {
 				t.Fatal("private creation lacks honest committed absence")
 			}
 			if kind == "later_own_container" {

@@ -220,7 +220,7 @@ func vacuumMaterializedExplicitBoundary(t *testing.T) {
 				t.Fatal(err)
 			}
 			shape := s.Transactions.Catalog.Storage[ref.Address]
-			if shape.Original != store || shape.Replacement == nil || shape.Replacement == store || !storage.SameVersionRoot(shape.Root, root) || shape.Ends != ends || shape.Generation != generation {
+			if shape.Shape.Original != store || shape.Shape.Replacement == nil || shape.Shape.Replacement == store || !storage.SameVersionRoot(shape.Shape.Root, root) || shape.Shape.ObservedEnds != ends || shape.Shape.Generation != generation {
 				t.Fatal("explicit replacement lost committed predecessor", shape)
 			}
 			if e.Catalog.State != base || e.Storage.Relations[ref.Address] != store || !storage.SameVersionRoot(root, store.Versions) || store.Ends != ends || store.Generation != generation || store.Maintenance != facts {
@@ -233,7 +233,7 @@ func vacuumMaterializedExplicitBoundary(t *testing.T) {
 			enginetest.LockEmpty(t, e)
 			enginetest.SessionSQL(t, s, "BEGIN")
 			enginetest.SessionSQL(t, s, q)
-			private := s.Transactions.Catalog.Storage[ref.Address].Replacement
+			private := s.Transactions.Catalog.Storage[ref.Address].Shape.Replacement
 			enginetest.SessionSQL(t, s, "COMMIT")
 			if e.Storage.Relations[ref.Address] != private || private == store || len(private.Versions) != 2 || private.Maintenance.VacuumCount != facts.VacuumCount || private.Maintenance.LastVacuum != facts.LastVacuum {
 				t.Fatal("explicit commit lost replacement or cumulative maintenance")

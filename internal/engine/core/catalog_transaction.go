@@ -252,13 +252,7 @@ func (e *Engine) catalogPreflightLocked(c *session.Journal, successors *[]sessio
 		}
 	}
 	for a, shape := range c.Storage {
-		store := e.Storage.Relations[a]
-		if store != shape.Original ||
-			store != nil &&
-				(store.Generation != shape.Generation ||
-					len(store.Versions) != len(shape.Root) ||
-					store.Ends != shape.Ends ||
-					!storage.SameVersionRoot(store.Versions, shape.Root)) {
+		if !shape.Shape.MatchesPredecessor(e.Storage.Relations[a]) {
 			return catalog.Conflict{}
 		}
 	}
@@ -283,16 +277,7 @@ func (e *Engine) catalogPreflightLocked(c *session.Journal, successors *[]sessio
 // observation unchanged; neither installs a physical VM over its predecessor.
 func (e *Engine) catalogVisibilityPreflightLocked(c *session.Journal) error {
 	for address, shape := range c.Storage {
-		if !shape.PreservesVisibility ||
-			shape.Rewritten ||
-			shape.Original == nil ||
-			shape.Replacement == nil ||
-			shape.Replacement == shape.Original ||
-			shape.Replacement.Generation != shape.Generation {
-			continue
-		}
-		current := e.Storage.Relations[address]
-		if current != shape.Original || current.Visibility != shape.ObservedVisibility || current.Auxiliary != shape.ObservedAuxiliary {
+		if !shape.Shape.VisibilityPreflight(e.Storage.Relations[address]) {
 			return catalog.Conflict{}
 		}
 	}

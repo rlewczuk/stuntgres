@@ -246,7 +246,7 @@ func TestVacuumFullMixedRetention(t *testing.T) {
 				t.Fatal(err)
 			}
 			candidate := scope.Catalog.Storage[before.ref.Address]
-			if !candidate.Truncated || candidate.Replacement.RetainedOrigin != 0 || candidate.Replacement.TruncateBoundary != 0 || before.store.TruncateLineage != before.truncateLineage {
+			if !candidate.Truncated || candidate.Shape.Replacement.RetainedOrigin != 0 || candidate.Shape.Replacement.TruncateBoundary != 0 || before.store.TruncateLineage != before.truncateLineage {
 				t.Fatal("staging invented a committed family/boundary/token stamp")
 			}
 			if err := scope.Finish(context.Canceled); !errors.Is(err, context.Canceled) {
@@ -265,7 +265,7 @@ func TestVacuumFullMixedRetention(t *testing.T) {
 		sessionSQL(t, writer, "ALTER TABLE full_mixed_heap ALTER COLUMN id TYPE BIGINT USING id::bigint")
 		sessionSQL(t, writer, "TRUNCATE full_mixed_heap")
 		shape := writer.Transactions.Catalog.Storage[before.ref.Address]
-		if shape.Truncated || shape.Replacement.RetainedOrigin != 0 || shape.Replacement.TruncateBoundary != 0 {
+		if shape.Truncated || shape.Shape.Replacement.RetainedOrigin != 0 || shape.Shape.Replacement.TruncateBoundary != 0 {
 			t.Fatal("private destructive rewrite acquired pure TRUNCATE authority")
 		}
 		sessionSQL(t, writer, "COMMIT")
@@ -295,7 +295,7 @@ func TestVacuumFullMixedRetention(t *testing.T) {
 			sessionSQL(t, writer, "TRUNCATE full_mixed_heap")
 			staged := e.Visibility.CommitSeq()
 			shape := writer.Transactions.Catalog.Storage[a.owned.ref.Address]
-			if !shape.Truncated || shape.Replacement.TruncateBoundary != 0 || shape.Replacement.RetainedOrigin != 0 {
+			if !shape.Truncated || shape.Shape.Replacement.TruncateBoundary != 0 || shape.Shape.Replacement.RetainedOrigin != 0 {
 				t.Fatal("staged truncate advertised a future commit boundary")
 			}
 			preparedActive := false
@@ -307,7 +307,7 @@ func TestVacuumFullMixedRetention(t *testing.T) {
 			if prepared {
 				sessionSQL(t, writer, "PREPARE TRANSACTION 'full_mixed_truncate'")
 				preparedActive = true
-				if shape.Replacement.TruncateBoundary != 0 || shape.Replacement.RetainedOrigin != 0 || a.owned.store.TruncateLineage != a.owned.truncateLineage {
+				if shape.Shape.Replacement.TruncateBoundary != 0 || shape.Shape.Replacement.RetainedOrigin != 0 || a.owned.store.TruncateLineage != a.owned.truncateLineage {
 					t.Fatal("PREPARE stamped private or old published provenance")
 				}
 			}

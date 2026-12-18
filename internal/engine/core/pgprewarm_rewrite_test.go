@@ -62,13 +62,13 @@ func TestPgPrewarmRewriteLocators(t *testing.T) {
    privateHeapDefinition, privateIndexDefinition := *destination, *destinationIndex
    shape := journal.Storage[heapRef.Address]
    candidate := index.JournalIndexesOrZero(journal).Candidates[indexRef.Address]
-   exact := shape.Rewritten && shape.Replacement != nil && shape.Replacement != originalStore && candidate.Index == destinationIndex && candidate.Root != nil && candidate.Storage == shape.Replacement.IndexIdentity() && candidate.Generation == shape.Replacement.Generation && candidate.Ends == shape.Replacement.Ends && candidate.Length == len(shape.Replacement.Versions)
+   exact := shape.Shape.Rewritten && shape.Shape.Replacement != nil && shape.Shape.Replacement != originalStore && candidate.Index == destinationIndex && candidate.Root != nil && candidate.Storage == shape.Shape.Replacement.IndexIdentity() && candidate.Generation == shape.Shape.Replacement.Generation && candidate.Ends == shape.Shape.Replacement.Ends && candidate.Length == len(shape.Shape.Replacement.Versions)
    e.Mu.Unlock()
    actor.Transactions.Mu.Unlock()
    if !exact { t.Fatal("produced root did not capture exact private destination storage", tc.name, shape, candidate) }
-   privateVersions, privateHeaders, privateEnds := shape.Replacement.Versions, shape.Replacement.Headers, shape.Replacement.Ends
+   privateVersions, privateHeaders, privateEnds := shape.Shape.Replacement.Versions, shape.Shape.Replacement.Headers, shape.Shape.Replacement.Ends
    privateRows := slices.Clone(privateVersions)
-   privateGeneration, privateAuxiliary := shape.Replacement.Generation, shape.Replacement.Auxiliary
+   privateGeneration, privateAuxiliary := shape.Shape.Replacement.Generation, shape.Shape.Replacement.Auxiliary
    definition, construction := destinationIndex.SQLIndex, candidate.Root.Construction
    if construction == nil || !index.ConstructionMatches(candidate.Root, destinationIndex) { t.Fatal("private root lacks actual destination construction", candidate) }
    // Producer reads can change usage. Snapshot immediately before the explicit
@@ -82,7 +82,7 @@ func TestPgPrewarmRewriteLocators(t *testing.T) {
    warm()
    if got := prewarmOwnerCoordinates(t, e, observer, oldHeap); !reflect.DeepEqual(got, heapBefore) { t.Fatal("private heap changed incumbent coordinates/usage/pins", got, heapBefore) }
    if got := prewarmOwnerCoordinates(t, e, observer, oldIndex); !reflect.DeepEqual(got, indexBefore) { t.Fatal("private index changed incumbent coordinates/usage/pins", got, indexBefore) }
-   if !storage.SameVersionRoot(privateVersions, shape.Replacement.Versions) || shape.Replacement.Headers != privateHeaders || shape.Replacement.Ends != privateEnds || shape.Replacement.Generation != privateGeneration || shape.Replacement.Auxiliary != privateAuxiliary || !reflect.DeepEqual(shape.Replacement.Versions, privateRows) { t.Fatal("prewarm mutated private destination roots/headers/forks") }
+   if !storage.SameVersionRoot(privateVersions, shape.Shape.Replacement.Versions) || shape.Shape.Replacement.Headers != privateHeaders || shape.Shape.Replacement.Ends != privateEnds || shape.Shape.Replacement.Generation != privateGeneration || shape.Shape.Replacement.Auxiliary != privateAuxiliary || !reflect.DeepEqual(shape.Shape.Replacement.Versions, privateRows) { t.Fatal("prewarm mutated private destination roots/headers/forks") }
    enginetest.SessionSQL(t, actor, "COMMIT")
    e.Mu.Lock()
    publishedView := e.Catalog.Current()
@@ -90,7 +90,7 @@ func TestPgPrewarmRewriteLocators(t *testing.T) {
    acceptedStore, acceptedRoot := e.Storage.Relations[heapRef.Address], e.Storage.IndexRoots[indexRef.Address]
    newHeap, newIndex := publishedHeap.EffectiveStorageLocator(publishedView), publishedIndex.EffectiveStorageLocator(publishedView)
    e.Mu.Unlock()
-   if acceptedStore != shape.Replacement { t.Fatal("commit reconstructed rather than retained accepted destination storage") }
+   if acceptedStore != shape.Shape.Replacement { t.Fatal("commit reconstructed rather than retained accepted destination storage") }
    if publishedIndex.SQLIndex != definition || acceptedRoot == nil || acceptedRoot.Construction != construction || !index.ConstructionMatches(acceptedRoot, publishedIndex) { t.Fatal("commit lost actual accepted definition/construction backing", publishedIndex, acceptedRoot) }
    if len(publishedHeap.Columns) != len(destination.Columns) || len(destination.Columns) == 0 || &publishedHeap.Columns[0] != &destination.Columns[0] || publishedHeap.View != destination.View { t.Fatal("locator publication replaced defining heap backing") }
    // Ignore only the newly published locator, not defining metadata or retained

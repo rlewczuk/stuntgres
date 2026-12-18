@@ -173,7 +173,7 @@ func TestInheritanceGraphOnCommitPhysicalActions(t *testing.T) {
 			e.Mu.Lock()
 			e.CatalogChangeLocked(changes, child.Address(), &child)
 			childStore := &storage.Relation{}
-			changes.Storage[child.Address()] = session.StorageChange{Replacement: childStore, Relation: &child}
+			changes.Storage[child.Address()] = session.StorageChange{Shape: storage.RowShape{Replacement: childStore}, Relation: &child}
 			e.Mu.Unlock()
 			one, err := sqltype.Integer(parent.Columns[0].Usage.Type, 1)
 			if err != nil {
@@ -202,10 +202,10 @@ func TestInheritanceGraphOnCommitPhysicalActions(t *testing.T) {
 					t.Fatal("ON COMMIT DROP omitted descendant closure")
 				}
 			} else if actions.child == parser.OnCommitDelete {
-				if len(nextWrites[child.Address()]) != 0 || next.Storage[child.Address()].Replacement == childStore {
+				if len(nextWrites[child.Address()]) != 0 || next.Storage[child.Address()].Shape.Replacement == childStore {
 					t.Fatal("child's own DELETE action not applied")
 				}
-			} else if !reflect.DeepEqual(nextWrites[child.Address()], writes[child.Address()]) || next.Storage[child.Address()].Replacement != childStore || next.Descriptors[child.Address()] != &child {
+			} else if !reflect.DeepEqual(nextWrites[child.Address()], writes[child.Address()]) || next.Storage[child.Address()].Shape.Replacement != childStore || next.Descriptors[child.Address()] != &child {
 				t.Fatal("parent DELETE recursively cleared preserving child")
 			}
 		})

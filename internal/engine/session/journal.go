@@ -76,30 +76,18 @@ type Journal struct {
 	journalFlags
 }
 
-// StorageChange is a relation's private storage in the journal.
+// StorageChange is a relation's private storage in the journal: one canonical
+// planned heap replacement plus the session-specific snapshot and runtime
+// flags.
 type StorageChange struct {
-	Original *storage.Relation
-	Root     []storage.RowVersion
-	Ends     *storage.DeletionRoot
-	// First actual preserving-copy VM observation. Earlier same-store metadata
-	// is not a VM snapshot; later copies/savepoints never refresh this authority.
-	ObservedVisibility *storage.VisibilityRoot
-	ObservedAuxiliary  storage.AuxiliaryForks
-	// PreservesVisibility records continuous codec-only transport from Original.
-	// A metadata-only same-pointer step keeps continuity; a destructive copy ends it.
-	PreservesVisibility bool
-	Generation          uint64
-	Replacement         *storage.Relation
-	Relation            *catalog.Relation
-	Snapshot            []storage.RowVersion
-	HasSnapshot         bool
-	Rewritten           bool
-	Truncated           bool
+	Shape       storage.RowShape
+	Relation    *catalog.Relation
+	Snapshot    []storage.RowVersion
+	HasSnapshot bool
+	Truncated   bool
 	// Every actual TRUNCATE resets scan authority, independently of whether
 	// Truncated can certify uninterrupted original-to-final heap lineage.
 	TruncateScanReset bool
-	Frontier          ids.CommitSeq
-	Fills             map[int32]sqltype.Value
 	// Latest replacement's diagnostic mode is distinct from uninterrupted
 	// original-to-final concurrent provenance. A plain rewrite breaks the latter.
 	MaterializedConcurrent bool
@@ -118,16 +106,16 @@ type HeapDiscard struct {
 // fills of attributes that next no longer has. It replaces, never mutates, the
 // change's fill map, which earlier journals may share.
 func (c *StorageChange) MergeFills(fills map[int32]sqltype.Value, next *catalog.Relation) {
-	if len(fills) == 0 && len(c.Fills) == 0 {
+	if len(fills) == 0 && len(c.Shape.Fills) == 0 {
 		return
 	}
-	merged := maps.Clone(c.Fills)
+	merged := maps.Clone(c.Shape.Fills)
 	if merged == nil {
 		merged = make(map[int32]sqltype.Value, len(fills))
 	}
 	maps.Copy(merged, fills)
 	maps.DeleteFunc(merged, func(attribute int32, _ sqltype.Value) bool { return !next.HasAttribute(attribute) })
-	c.Fills = merged
+	c.Shape.Fills = merged
 }
 
 // NewJournal returns an empty shareable journal. Its leaf cache mutex shares

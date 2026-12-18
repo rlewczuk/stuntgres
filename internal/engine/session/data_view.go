@@ -145,7 +145,7 @@ func (in *DataViewInput) captureRoot(data *visibility.Data, address ids.ObjectAd
 	if in.Journal != nil {
 		rewrite = in.Journal.Storage[address]
 	}
-	if !in.Latest && in.Base == nil && !in.Stable && !rewrite.Rewritten {
+	if !in.Latest && in.Base == nil && !in.Stable && !rewrite.Shape.Rewritten {
 		if root, exists := in.targetRoot(address); exists {
 			current, ok := in.Read.Relation(address)
 			if !ok || root.Storage != stored || !in.SameRowShape(root.Relation, current) {
@@ -155,23 +155,23 @@ func (in *DataViewInput) captureRoot(data *visibility.Data, address ids.ObjectAd
 			c.needsBirthFilter = false
 		}
 	}
-	if in.Base != nil && (!in.Stable || rewrite.Rewritten) {
+	if in.Base != nil && (!in.Stable || rewrite.Shape.Rewritten) {
 		root, ok := in.Base.DynamicRoots[address]
 		if !ok || root.Storage != stored {
 			return ids.ErrCatalogReplaced
 		}
 		c.versions, c.ends = root.Versions, root.Ends
 	}
-	if !in.Latest && in.Stable && !rewrite.Rewritten {
+	if !in.Latest && in.Stable && !rewrite.Shape.Rewritten {
 		if err := in.stableRoot(address, &c); err != nil {
 			return err
 		}
 	}
-	if !in.Latest && rewrite.Rewritten && in.Stable {
+	if !in.Latest && rewrite.Shape.Rewritten && in.Stable {
 		if data.RewrittenFrontiers == nil {
 			data.RewrittenFrontiers = make(map[ids.ObjectAddress]ids.CommitSeq)
 		}
-		data.RewrittenFrontiers[address] = rewrite.Frontier
+		data.RewrittenFrontiers[address] = rewrite.Shape.Frontier
 	}
 	data.Committed[address] = c.versions
 	if stored.Headers != nil {

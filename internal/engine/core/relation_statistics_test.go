@@ -122,7 +122,7 @@ func TestRelationStatisticsResetPublicationOwnership(t *testing.T) {
 	enginetest.SessionSQL(t, s, "TRUNCATE rst_order_unit")
 	journal := s.Transactions.Catalog
 	reset := journal.Statistics[address]
-	if reset.ImportedReset != storage.RelationStatisticsAll || reset.Imported.Mask != storage.RelationStatisticsAll || reset.Imported.Tuples != -1 || reset.ImportedStorage != journal.Storage[address].Replacement || e.Storage.RelationMetadata[address] != canonical {
+	if reset.ImportedReset != storage.RelationStatisticsAll || reset.Imported.Mask != storage.RelationStatisticsAll || reset.Imported.Tuples != -1 || reset.ImportedStorage != journal.Storage[address].Shape.Replacement || e.Storage.RelationMetadata[address] != canonical {
 		t.Fatal("reset staged outside immutable journal authority", reset)
 	}
 	enginetest.SessionSQL(t, s, "SAVEPOINT rst_order_save")
@@ -144,7 +144,7 @@ func TestRelationStatisticsResetPublicationOwnership(t *testing.T) {
 	}
 	enginetest.SessionSQL(t, s, "COMMIT PREPARED 'rst_order_prepared'")
 	current := e.Storage.RelationMetadata[address].Imported
-	if current.Tuples != 43.5 || current.Pages != 0 || current.AllVisible != 0 || current.AllFrozen != 0 || canonical.Imported.Tuples != 21.5 || !storage.SameVersionRoot(oldRows, owned.Storage[address].Root) {
+	if current.Tuples != 43.5 || current.Pages != 0 || current.AllVisible != 0 || current.AllFrozen != 0 || canonical.Imported.Tuples != 21.5 || !storage.SameVersionRoot(oldRows, owned.Storage[address].Shape.Root) {
 		t.Fatal("completion lost later write or mutated retained roots", current)
 	}
 }
@@ -173,7 +173,7 @@ func TestRelationStatisticsInternalResetEntryOwnership(t *testing.T) {
 	enginetest.SessionSQL(t, s, "SELECT rst_internal_reset()")
 	journal := s.Transactions.Catalog
 	change := journal.Statistics[address]
-	if change.Imported.Tuples != -1 || change.ImportedReset != storage.RelationStatisticsAll || change.ImportedStorage != journal.Storage[address].Replacement || e.Storage.RelationMetadata[address] != canonical || len(s.Transactions.Savepoints) != 0 {
+	if change.Imported.Tuples != -1 || change.ImportedReset != storage.RelationStatisticsAll || change.ImportedStorage != journal.Storage[address].Shape.Replacement || e.Storage.RelationMetadata[address] != canonical || len(s.Transactions.Savepoints) != 0 {
 		t.Fatal("internal entry ignored statement journal or leaked ownership", change)
 	}
 	retained := journal.Clone()

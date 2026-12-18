@@ -157,7 +157,7 @@ func TestTypedPublicationTemporaryAuthorityExpiresAtFinish(t *testing.T) {
 			relation = table
 		}
 	}
-	if relation == nil || relation.OfType != source.Address() || private.Storage[relation.Address()].Replacement == nil {
+	if relation == nil || relation.OfType != source.Address() || private.Storage[relation.Address()].Shape.Replacement == nil {
 		t.Fatal("successful statement did not install actual private TEMP attachment/store")
 	}
 	typedReviewTypeACL(t, e, observed, authorization.ACLValue{Explicit: true})

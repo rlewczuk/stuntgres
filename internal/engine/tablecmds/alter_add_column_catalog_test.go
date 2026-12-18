@@ -98,7 +98,7 @@ func TestAlterAddColumnPrivateSnapshotEqualWidthProjection(t *testing.T) {
 	original := &storage.Relation{Versions: []storage.RowVersion{{Row: 1, Version: 1, Born: 1, Values: []sqltype.Value{one}}}}
 	historical := []storage.RowVersion{{Row: 2, Version: 2, Born: 1, Values: []sqltype.Value{one}}}
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 20000}
-	shape := session.StorageChange{Original: original, Root: original.Versions, Relation: next, Replacement: &storage.Relation{}, Fills: map[int32]sqltype.Value{2: seven}}
+	shape := session.StorageChange{Shape: storage.RowShape{Original: original, Root: original.Versions, ObservedLength: len(original.Versions), Replacement: &storage.Relation{}, Fills: map[int32]sqltype.Value{2: seven}}, Relation: next}
 	catalog := &session.Journal{Storage: map[ids.ObjectAddress]session.StorageChange{address: shape}}
 	roots := map[ids.ObjectAddress]visibility.Root{address: {Storage: original, Relation: old, Versions: historical}}
 	projected, err := session.ProjectPrivateSnapshotRoots(context.Background(), catalog, roots)

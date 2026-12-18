@@ -60,7 +60,7 @@ func TestDriverBatchMaterializedReplacementRoots(t *testing.T) {
 						t.Fatal(err)
 					}
 					shape := s.Transactions.Catalog.Storage[target.Address]
-					if shape.Original != original || !storage.SameVersionRoot(shape.Root, root) || shape.Ends != ends || shape.Generation != generation || shape.Replacement == entry || shape.Replacement == previous || shape.Replacement.Generation != entry.Generation+1 || !shape.Rewritten || shape.HasSnapshot || shape.Relation != s.Transactions.Catalog.Descriptors[target.Address] {
+					if shape.Shape.Original != original || !storage.SameVersionRoot(shape.Shape.Root, root) || shape.Shape.ObservedEnds != ends || shape.Shape.Generation != generation || shape.Shape.Replacement == entry || shape.Shape.Replacement == previous || shape.Shape.Replacement.Generation != entry.Generation+1 || !shape.Shape.Rewritten || shape.HasSnapshot || shape.Relation != s.Transactions.Catalog.Descriptors[target.Address] {
 						t.Fatal("replacement lost first committed or immediate private predecessor", shape)
 					}
 					if len(s.Transactions.Writes[target.Address]) != 0 {
@@ -70,10 +70,10 @@ func TestDriverBatchMaterializedReplacementRoots(t *testing.T) {
 					if suffix == "WITH NO DATA" {
 						want = 0
 					}
-					if len(shape.Replacement.Versions) != want || shape.Relation.Populated != (want != 0) {
+					if len(shape.Shape.Replacement.Versions) != want || shape.Relation.Populated != (want != 0) {
 						t.Fatal("incomplete private population", shape)
 					}
-					for _, row := range shape.Replacement.Versions {
+					for _, row := range shape.Shape.Replacement.Versions {
 						if row.Born != 0 {
 							t.Fatal("replacement row born before true end", row)
 						}
@@ -81,7 +81,7 @@ func TestDriverBatchMaterializedReplacementRoots(t *testing.T) {
 					if e.Catalog.State != base || e.Visibility.CommitSeq() != frontier || e.Storage.Relations[target.Address] != original || e.Catalog.State.Get(target.Address) != originalDescriptor || e.Storage.IndexRoots[index.Address] != indexRoot {
 						t.Fatal("replacement/source index escaped before message end")
 					}
-					previous = shape.Replacement
+					previous = shape.Shape.Replacement
 				}
 				latest := previous
 				if commit {
@@ -143,7 +143,7 @@ func TestDriverBatchMaterializedPublicationGuards(t *testing.T) {
 			view := e.PrivateCatalogLocked(s.Transactions.Catalog)
 			e.Mu.Unlock()
 			pending := enginetest.CatalogRef(t, e, view, "refresh_pending_idx")
-			replacement := s.Transactions.Catalog.Storage[target.Address].Replacement
+			replacement := s.Transactions.Catalog.Storage[target.Address].Shape.Replacement
 			var err error
 			switch fence {
 			case "cancel":
@@ -227,14 +227,14 @@ func TestDriverBatchMaterializedPromotionSavepoint(t *testing.T) {
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO kept")
 	restored := s.Transactions.Catalog.Storage[target.Address]
-	if s.Transactions.State != session.TxActive || s.Transactions.Ref != ref || s.Transactions.Ticket != ticket || s.Transactions.Start != start || restored.Original != shape.Original || restored.Replacement != shape.Replacement || restored.Generation != shape.Generation || restored.Ends != shape.Ends || !restored.Rewritten || len(s.Transactions.Writes[source.Address]) != 1 || e.Storage.Relations[target.Address] != original || e.Visibility.CommitSeq() != frontier {
+	if s.Transactions.State != session.TxActive || s.Transactions.Ref != ref || s.Transactions.Ticket != ticket || s.Transactions.Start != start || restored.Shape.Original != shape.Shape.Original || restored.Shape.Replacement != shape.Shape.Replacement || restored.Shape.Generation != shape.Shape.Generation || restored.Shape.ObservedEnds != shape.Shape.ObservedEnds || !restored.Shape.Rewritten || len(s.Transactions.Writes[source.Address]) != 1 || e.Storage.Relations[target.Address] != original || e.Visibility.CommitSeq() != frontier {
 		t.Fatal("savepoint recovery rebuilt or published retained replacement authority")
 	}
 	enginetest.SessionSQL(t, s, "COMMIT")
-	if e.Storage.Relations[target.Address] != shape.Replacement || len(shape.Replacement.Versions) != 2 || e.Visibility.CommitSeq() != frontier+1 {
+	if e.Storage.Relations[target.Address] != shape.Shape.Replacement || len(shape.Shape.Replacement.Versions) != 2 || e.Visibility.CommitSeq() != frontier+1 {
 		t.Fatal("promoted replacement did not survive savepoint publication")
 	}
-	for _, row := range shape.Replacement.Versions {
+	for _, row := range shape.Shape.Replacement.Versions {
 		if row.Born != frontier+1 {
 			t.Fatal("promoted replacement row birth preceded commit", row)
 		}

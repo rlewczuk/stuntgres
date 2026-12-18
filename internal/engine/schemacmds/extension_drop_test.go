@@ -352,7 +352,7 @@ func extensionDropUnitStorage(t *testing.T, e *core.Engine) func() {
 	shapes := make(map[ids.ObjectAddress]session.StorageChange, len(relations))
 	for address, store := range relations {
 		if store != nil {
-			shapes[address] = session.StorageChange{Original: store, Root: store.Versions, Ends: store.Ends, Generation: store.Generation}
+			shapes[address] = session.StorageChange{Shape: storage.RowShape{Original: store, Root: store.Versions, ObservedLength: len(store.Versions), ObservedEnds: store.Ends, Generation: store.Generation}}
 		}
 	}
 	indexes := maps.Clone(e.Storage.IndexRoots)
@@ -363,7 +363,7 @@ func extensionDropUnitStorage(t *testing.T, e *core.Engine) func() {
 		}
 		for address, shape := range shapes {
 			store := e.Storage.Relations[address]
-			if store != shape.Original || store.Generation != shape.Generation || store.Ends != shape.Ends || !storage.SameVersionRoot(store.Versions, shape.Root) {
+			if store != shape.Shape.Original || store.Generation != shape.Shape.Generation || store.Ends != shape.Shape.ObservedEnds || !storage.SameVersionRoot(store.Versions, shape.Shape.Root) {
 				t.Error("failed retirement changed committed row root", address)
 			}
 		}

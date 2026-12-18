@@ -77,7 +77,7 @@ func TestTruncateGeneration(t *testing.T) {
 			scope := truncateUnitStage(t, e, s, "p", "q")
 			for _, ref := range []ids.ObjectRef{p, q} {
 				shape := scope.Catalog.Storage[ref.Address]
-				if shape.Original != e.Storage.Relations[ref.Address] || len(shape.Replacement.Versions) != 0 || shape.Replacement.Ends != nil || !shape.Truncated || !shape.Rewritten || shape.Replacement.Generation != shape.Original.Generation+1 {
+				if shape.Shape.Original != e.Storage.Relations[ref.Address] || len(shape.Shape.Replacement.Versions) != 0 || shape.Shape.Replacement.Ends != nil || !shape.Truncated || !shape.Shape.Rewritten || shape.Shape.Replacement.Generation != shape.Shape.Original.Generation+1 {
 					t.Fatal("not an empty generation replacement", shape)
 				}
 				if shape.Relation != e.Catalog.State.Get(ref.Address) {
@@ -123,7 +123,7 @@ func TestTruncateIndexes(t *testing.T) {
 	}
 	scope.Op.Done()
 	shape := s.Transactions.Catalog.Storage[p.Address]
-	if e.Storage.Relations[p.Address] == shape.Replacement {
+	if e.Storage.Relations[p.Address] == shape.Shape.Replacement {
 		t.Fatal("explicit generation published before commit")
 	}
 	enginetest.TransactionEnd(t, s, tx, true)
@@ -151,7 +151,7 @@ func TestTruncatePrivateRoots(t *testing.T) {
 	enginetest.SessionSQL(t, s, "INSERT INTO p VALUES(4)")
 	truncateUnitExecute(t, e, s, truncateUnitAST("p"))
 	second := s.Transactions.Catalog.Storage[p.Address]
-	if second.Original != original || second.Replacement == first.Replacement || second.Replacement.TruncateLineage != first.Replacement.TruncateLineage || !storage.SameVersionRoot(second.Root, first.Root) || second.Ends != first.Ends || second.Generation != first.Generation || len(s.Transactions.Writes[p.Address]) != 0 {
+	if second.Shape.Original != original || second.Shape.Replacement == first.Shape.Replacement || second.Shape.Replacement.TruncateLineage != first.Shape.Replacement.TruncateLineage || !storage.SameVersionRoot(second.Shape.Root, first.Shape.Root) || second.Shape.ObservedEnds != first.Shape.ObservedEnds || second.Shape.Generation != first.Shape.Generation || len(s.Transactions.Writes[p.Address]) != 0 {
 		t.Fatal("repeat did not retain first committed fences/retire latest writes")
 	}
 	enginetest.TransactionEnd(t, s, tx, false)
@@ -167,7 +167,7 @@ func TestTruncateSavepoints(t *testing.T) {
 	beforeMark := s.Transactions.Savepoints[s.Transactions.FindSavepoint("before")]
 	beforeWrites, beforeCatalog := beforeMark.Writes[p.Address], beforeMark.Catalog
 	truncateUnitExecute(t, e, s, truncateUnitAST("p"))
-	first := s.Transactions.Catalog.Storage[p.Address].Replacement
+	first := s.Transactions.Catalog.Storage[p.Address].Shape.Replacement
 	firstJournal := s.Transactions.Catalog
 	firstFences := len(firstJournal.Fences)
 	firstDiscards := len(firstJournal.DiscardedHeaps)
@@ -175,7 +175,7 @@ func TestTruncateSavepoints(t *testing.T) {
 	emptyMark := s.Transactions.Savepoints[s.Transactions.FindSavepoint("empty")]
 	emptyCatalog := emptyMark.Catalog
 	emptyFences, emptyDiscards := len(emptyCatalog.Fences), len(emptyCatalog.DiscardedHeaps)
-	if emptyCatalog.Storage[p.Address].Replacement != first || len(emptyMark.Writes[p.Address]) != 0 {
+	if emptyCatalog.Storage[p.Address].Shape.Replacement != first || len(emptyMark.Writes[p.Address]) != 0 {
 		t.Fatal("savepoint did not capture actual empty journal/write authority")
 	}
 	enginetest.SessionSQL(t, s, "INSERT INTO p VALUES(4)")
@@ -187,7 +187,7 @@ func TestTruncateSavepoints(t *testing.T) {
 	enginetest.SessionSQL(t, s, "CREATE TABLE child_private(id INT)")
 	truncateReplayRetain(t, e, s, false, "p")
 	discarded := s.Transactions.Catalog
-	discardedRoot := discarded.Storage[p.Address].Replacement
+	discardedRoot := discarded.Storage[p.Address].Shape.Replacement
 	discardedFences := len(discarded.Fences)
 	var childBatch session.HeapDiscard
 	for _, batch := range discarded.DiscardedHeaps {
@@ -212,7 +212,7 @@ func TestTruncateSavepoints(t *testing.T) {
 		if restored == emptyCatalog || !reflect.DeepEqual(authority, *emptyCatalog) || !slices.Contains(restored.DiscardedHeaps, childBatch) || len(s.Transactions.Writes[p.Address]) != 0 {
 			t.Fatal("rollback did not restore exact saved authority with genuine tuple retention")
 		}
-		if s.Transactions.Savepoints[s.Transactions.FindSavepoint("empty")].Catalog != emptyCatalog || len(emptyCatalog.Fences) != emptyFences || len(emptyCatalog.DiscardedHeaps) != emptyDiscards || emptyCatalog.Storage[p.Address].Replacement != first || len(firstJournal.Fences) != firstFences || len(firstJournal.DiscardedHeaps) != firstDiscards || firstJournal.Storage[p.Address].Replacement != first {
+		if s.Transactions.Savepoints[s.Transactions.FindSavepoint("empty")].Catalog != emptyCatalog || len(emptyCatalog.Fences) != emptyFences || len(emptyCatalog.DiscardedHeaps) != emptyDiscards || emptyCatalog.Storage[p.Address].Shape.Replacement != first || len(firstJournal.Fences) != firstFences || len(firstJournal.DiscardedHeaps) != firstDiscards || firstJournal.Storage[p.Address].Shape.Replacement != first {
 			t.Fatal("rollback changed saved/original parent journal, roots or fence slice")
 		}
 		return restored
@@ -221,7 +221,7 @@ func TestTruncateSavepoints(t *testing.T) {
 	restored := assertEmpty()
 	restoredDiscards := len(restored.DiscardedHeaps)
 	truncateUnitExecute(t, e, s, truncateUnitAST("p"))
-	if discarded.Storage[p.Address].Replacement != discardedRoot || len(discarded.Fences) != discardedFences || !slices.Contains(discarded.DiscardedHeaps, childBatch) || restored.Storage[p.Address].Replacement != first || len(restored.Fences) != emptyFences || len(restored.DiscardedHeaps) != restoredDiscards {
+	if discarded.Storage[p.Address].Shape.Replacement != discardedRoot || len(discarded.Fences) != discardedFences || !slices.Contains(discarded.DiscardedHeaps, childBatch) || restored.Storage[p.Address].Shape.Replacement != first || len(restored.Fences) != emptyFences || len(restored.DiscardedHeaps) != restoredDiscards {
 		t.Fatal("reappend changed discarded child journal/root/fences")
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO empty")

@@ -15,7 +15,7 @@ import (
 func PrivateStorage(published *storage.Store, c *Journal, a ids.ObjectAddress) *storage.Relation {
 	if c != nil {
 		if shape, ok := c.Storage[a]; ok {
-			return shape.Replacement
+			return shape.Shape.Replacement
 		}
 	}
 	return published.Relations[a]

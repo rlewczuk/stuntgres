@@ -244,7 +244,7 @@ func (e *Engine) stageCatalogChangesLocked(stage *CatalogStage, changes *session
 	for a, d := range stage.Descriptors() {
 		e.CatalogChangeLocked(changes, a, d)
 		if table, ok := d.(*catalog.Relation); ok && table.RelationKind.Stored() && e.PrivateStorageLocked(changes, a) == nil {
-			changes.Storage[a] = session.StorageChange{Replacement: &storage.Relation{}, Relation: table}
+			changes.Storage[a] = session.StorageChange{Shape: storage.RowShape{Replacement: &storage.Relation{}}, Relation: table}
 		}
 	}
 	for address, candidate := range stage.IndexesOrZero().Candidates {

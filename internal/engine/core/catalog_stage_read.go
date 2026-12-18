@@ -210,7 +210,7 @@ func (e *Engine) captureCatalogStageLocked(s *CatalogStage, c *session.Journal, 
 		// Candidate data belongs to the actual overlay target, not the
 		// committed/private predecessor used by captureStorage's read fence.
 		if shape, staged := c.Storage[parent]; staged {
-			return shape.Replacement
+			return shape.Shape.Replacement
 		}
 		return e.StageStorageLocked(s, parent)
 	}) {

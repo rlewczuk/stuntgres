@@ -28,13 +28,13 @@ func beforeStatementTruncateAuthority(t *testing.T) {
 		t.Fatal("witness does not distinguish TRUNCATE's actual AX grant from a DML RX grant")
 	}
 	change, ok := scope.PendingCatalog().Storage[relation.Address()]
-	if !ok || change.Replacement == original || change.Replacement.Generation != original.Generation+1 || scope.Catalog == nil || e.Storage.Relations[relation.Address()] != original {
+	if !ok || change.Shape.Replacement == original || change.Shape.Replacement.Generation != original.Generation+1 || scope.Catalog == nil || e.Storage.Relations[relation.Address()] != original {
 		t.Fatal("TRUNCATE failed to stage replacement after the callback's private catalog work")
 	}
 	if err := scope.Finish(nil); err != nil {
 		t.Fatal(err)
 	}
-	if e.Storage.Relations[relation.Address()] != change.Replacement {
+	if e.Storage.Relations[relation.Address()] != change.Shape.Replacement {
 		t.Fatal("outer completion lost the admitted TRUNCATE replacement")
 	}
 	helper := enginetest.RoleTableRef(t, e, "bst_truncate_private")

@@ -20,15 +20,15 @@ func captureEnumGenerationsLocked(scope *core.StatementScope, stage *core.Catalo
 		stage.RowShapes = make(map[ids.ObjectAddress]storage.RowShape, len(pending.Storage))
 		for a, shape := range pending.Storage {
 			stage.RowShapes[a] = storage.RowShape{
-				Original:            shape.Original,
-				Replacement:         shape.Replacement,
-				Generation:          shape.Generation,
-				ObservedEnds:        shape.Ends,
-				ObservedVisibility:  shape.ObservedVisibility,
-				ObservedAuxiliary:   shape.ObservedAuxiliary,
-				PreservesVisibility: shape.PreservesVisibility,
-				ObservedLength:      len(shape.Root),
-				Rewritten:           shape.Rewritten,
+				Original:            shape.Shape.Original,
+				Replacement:         shape.Shape.Replacement,
+				Generation:          shape.Shape.Generation,
+				ObservedEnds:        shape.Shape.ObservedEnds,
+				ObservedVisibility:  shape.Shape.ObservedVisibility,
+				ObservedAuxiliary:   shape.Shape.ObservedAuxiliary,
+				PreservesVisibility: shape.Shape.PreservesVisibility,
+				ObservedLength:      len(shape.Shape.Root),
+				Rewritten:           shape.Shape.Rewritten,
 			}
 		}
 	}
@@ -95,34 +95,37 @@ func adoptEnumGenerationsLocked(scope *core.StatementScope, changes *session.Jou
 		shape, exists := changes.Storage[a]
 		if !exists {
 			shape = session.StorageChange{
-				Original:           rebound.Original,
-				Root:               rebound.Original.Versions,
-				Ends:               rebound.ObservedEnds,
-				ObservedVisibility: rebound.ObservedVisibility,
-				ObservedAuxiliary:  rebound.ObservedAuxiliary,
-				Generation:         rebound.Generation,
+				Shape: storage.RowShape{
+					Original:           rebound.Original,
+					Root:               rebound.Original.Versions,
+					ObservedLength:     len(rebound.Original.Versions),
+					ObservedEnds:       rebound.ObservedEnds,
+					ObservedVisibility: rebound.ObservedVisibility,
+					ObservedAuxiliary:  rebound.ObservedAuxiliary,
+					Generation:         rebound.Generation,
+				},
 			}
 		}
-		if shape.Replacement != rebound.Replacement {
+		if shape.Shape.Replacement != rebound.Replacement {
 			shape.Truncated = false
 		}
-		if exists && shape.Replacement == shape.Original && rebound.PreservesVisibility {
-			shape.ObservedVisibility = rebound.ObservedVisibility
-			shape.ObservedAuxiliary = rebound.ObservedAuxiliary
+		if exists && shape.Shape.Replacement == shape.Shape.Original && rebound.PreservesVisibility {
+			shape.Shape.ObservedVisibility = rebound.ObservedVisibility
+			shape.Shape.ObservedAuxiliary = rebound.ObservedAuxiliary
 		}
-		shape.Replacement, shape.Relation = rebound.Replacement, consumer
+		shape.Shape.Replacement, shape.Relation = rebound.Replacement, consumer
 		// Reowning seeded this stage with the existing chain's provenance.
-		shape.PreservesVisibility = rebound.PreservesVisibility
-		if shape.Fills != nil {
-			shape.Fills = maps.Clone(shape.Fills)
-			for attribute, value := range shape.Fills {
+		shape.Shape.PreservesVisibility = rebound.PreservesVisibility
+		if shape.Shape.Fills != nil {
+			shape.Shape.Fills = maps.Clone(shape.Shape.Fills)
+			for attribute, value := range shape.Shape.Fills {
 				target, _ := next.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(value.Type().ID())})
 				if target != nil && target.SQLType != value.Type() {
 					v, err := typedef.ReownDomainDatum(value, target.SQLType, nil, nil, nil)
 					if err != nil {
 						return err
 					}
-					shape.Fills[attribute] = v
+					shape.Shape.Fills[attribute] = v
 				}
 			}
 		}
@@ -154,7 +157,7 @@ func adoptEnumGenerationsLocked(scope *core.StatementScope, changes *session.Jou
 			return err
 		}
 		writes = reboundWrites.Versions
-		deletes = session.ProjectDeletions(deletes, shape.Replacement)
+		deletes = session.ProjectDeletions(deletes, shape.Shape.Replacement)
 		scope.StageProjectedColumnRoots(a, writes, deletes)
 		changes.Storage[a] = shape
 	}

@@ -135,7 +135,7 @@ func TestDataViewCaptureStable(t *testing.T) {
 		t.Fatalf("stable capture = %+v, want the retained root", data)
 	}
 	snapshot := make([]storage.RowVersion, 4)
-	f.in.Journal = &Journal{Storage: map[ids.ObjectAddress]StorageChange{f.ref.Address: {Replacement: f.stored, HasSnapshot: true, Snapshot: snapshot}}}
+	f.in.Journal = &Journal{Storage: map[ids.ObjectAddress]StorageChange{f.ref.Address: {Shape: storage.RowShape{Replacement: f.stored}, HasSnapshot: true, Snapshot: snapshot}}}
 	if data = f.capture(t, f.ref); len(data.Committed[f.ref.Address]) != 4 {
 		t.Fatalf("projected capture = %+v, want the projected snapshot", data)
 	}

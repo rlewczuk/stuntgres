@@ -181,11 +181,11 @@ func (r *publishRun) captureLocked() (publishVerdict, error) {
 				return publishDone, err
 			}
 			for address, shape := range r.c.Storage {
-				if shape.MaterializedContinuous && shape.Original != nil {
+				if shape.MaterializedContinuous && shape.Shape.Original != nil {
 					if r.materializedTokens == nil {
 						r.materializedTokens = make(map[ids.ObjectAddress]*storage.MaterializedLineage)
 					}
-					token := shape.Original.MaterializedLineage
+					token := shape.Shape.Original.MaterializedLineage
 					if token == nil {
 						token = &storage.MaterializedLineage{}
 					}
@@ -282,7 +282,7 @@ func (r *publishRun) preparePublish() error {
 	if r.c != nil {
 		for a, shape := range r.c.Storage {
 			if r.materialize {
-				r.nextStorage[a] = shape.Replacement
+				r.nextStorage[a] = shape.Shape.Replacement
 			}
 		}
 		for a, d := range r.c.Descriptors {
@@ -320,14 +320,14 @@ func (r *publishRun) preparePublish() error {
 	// vectors. Birth normalization needs its own vector, not new payloads.
 	if r.materialize && r.c != nil {
 		for address, shape := range r.c.Storage {
-			if !shape.Rewritten || shape.Relation.RelationKind != catalog.MaterializedViewRelation {
+			if !shape.Shape.Rewritten || shape.Relation.RelationKind != catalog.MaterializedViewRelation {
 				continue
 			}
-			rows := shape.Replacement.Versions
+			rows := shape.Shape.Replacement.Versions
 			preparedRows := false
 			for i := range r.prepared {
 				p := &r.prepared[i]
-				if p.Store != shape.Replacement {
+				if p.Store != shape.Shape.Replacement {
 					continue
 				}
 				rows, preparedRows = p.Next, true
@@ -363,7 +363,7 @@ func (r *publishRun) preparePublish() error {
 			}
 			rebuildIndexes = make(map[ids.ObjectAddress]bool, len(r.c.Storage))
 			for a, shape := range r.c.Storage {
-				buildStores[a] = shape.Replacement
+				buildStores[a] = shape.Shape.Replacement
 				rebuildIndexes[a] = true
 			}
 		}
@@ -588,7 +588,7 @@ func (r *publishRun) fenceLocked(sess *session.Session) (publishVerdict, error) 
 	}
 	if r.c != nil {
 		r.nextCatalog, err = r.e.prepareReplacementLocatorsLocked(r.nextCatalog, r.nextStorage, func(address ids.ObjectAddress) bool {
-			return r.c.Storage[address].Rewritten
+			return r.c.Storage[address].Shape.Rewritten
 		})
 		if err != nil {
 			return publishDone, err
@@ -637,28 +637,28 @@ func (r *publishRun) installLocked(
 	r.e.Cluster.installNotificationPublishLocked(r.notifications)
 	if r.c != nil {
 		for _, shape := range r.c.Storage {
-			if shape.Original != nil {
-				scanned, tuples := shape.Replacement.Maintenance.Scanned, shape.Replacement.Maintenance.Tuples
-				shape.Replacement.Maintenance = shape.Original.Maintenance
+			if shape.Shape.Original != nil {
+				scanned, tuples := shape.Shape.Replacement.Maintenance.Scanned, shape.Shape.Replacement.Maintenance.Tuples
+				shape.Shape.Replacement.Maintenance = shape.Shape.Original.Maintenance
 				if shape.Truncated {
-					shape.Replacement.Maintenance.FrozenXID = 0
-					shape.Replacement.Maintenance.Live = 0
-					shape.Replacement.Maintenance.Dead = 0
-					shape.Replacement.Maintenance.InsertsSince = 0
-					shape.Replacement.Maintenance.Scanned = false
-					shape.Replacement.Maintenance.Tuples = 0
+					shape.Shape.Replacement.Maintenance.FrozenXID = 0
+					shape.Shape.Replacement.Maintenance.Live = 0
+					shape.Shape.Replacement.Maintenance.Dead = 0
+					shape.Shape.Replacement.Maintenance.InsertsSince = 0
+					shape.Shape.Replacement.Maintenance.Scanned = false
+					shape.Shape.Replacement.Maintenance.Tuples = 0
 				}
 				if shape.TruncateScanReset {
-					shape.Replacement.Maintenance.Scanned = scanned
-					shape.Replacement.Maintenance.Tuples = 0
+					shape.Shape.Replacement.Maintenance.Scanned = scanned
+					shape.Shape.Replacement.Maintenance.Tuples = 0
 					if scanned {
-						shape.Replacement.Maintenance.Tuples = tuples
+						shape.Shape.Replacement.Maintenance.Tuples = tuples
 					}
 				}
-				if shape.Rewritten && shape.Relation.RelationKind == catalog.MaterializedViewRelation {
-					shape.Replacement.Maintenance.FrozenXID = 0
-					shape.Replacement.Maintenance.Live = 0
-					shape.Replacement.Maintenance.Dead = 0
+				if shape.Shape.Rewritten && shape.Relation.RelationKind == catalog.MaterializedViewRelation {
+					shape.Shape.Replacement.Maintenance.FrozenXID = 0
+					shape.Shape.Replacement.Maintenance.Live = 0
+					shape.Shape.Replacement.Maintenance.Dead = 0
 				}
 			}
 		}
@@ -732,40 +732,40 @@ func (r *publishRun) installLocked(
 	}
 	if r.c != nil {
 		for address, shape := range r.c.Storage {
-			if shape.Truncated && shape.Original != nil {
-				shape.Replacement.RetainedOrigin = shape.Original.RetainedOrigin
-				if shape.Replacement.RetainedOrigin == 0 {
-					shape.Replacement.RetainedOrigin = r.current.MustRelation(address).EffectiveStorageLocator(r.e.Catalog.Current())
+			if shape.Truncated && shape.Shape.Original != nil {
+				shape.Shape.Replacement.RetainedOrigin = shape.Shape.Original.RetainedOrigin
+				if shape.Shape.Replacement.RetainedOrigin == 0 {
+					shape.Shape.Replacement.RetainedOrigin = r.current.MustRelation(address).EffectiveStorageLocator(r.e.Catalog.Current())
 				}
-				shape.Replacement.TruncateBoundary = r.e.Visibility.CommitSeq() + 1
-				shape.Original.TruncateLineage = shape.Replacement.TruncateLineage
+				shape.Shape.Replacement.TruncateBoundary = r.e.Visibility.CommitSeq() + 1
+				shape.Shape.Original.TruncateLineage = shape.Shape.Replacement.TruncateLineage
 			}
 			if token := r.materializedTokens[address]; token != nil {
-				shape.Replacement.RetainedOrigin = shape.Original.RetainedOrigin
-				if shape.Replacement.RetainedOrigin == 0 {
-					shape.Replacement.RetainedOrigin = r.current.MustRelation(address).EffectiveStorageLocator(r.e.Catalog.Current())
+				shape.Shape.Replacement.RetainedOrigin = shape.Shape.Original.RetainedOrigin
+				if shape.Shape.Replacement.RetainedOrigin == 0 {
+					shape.Shape.Replacement.RetainedOrigin = r.current.MustRelation(address).EffectiveStorageLocator(r.e.Catalog.Current())
 				}
-				shape.Replacement.TruncateBoundary = shape.Original.TruncateBoundary
-				shape.Original.MaterializedLineage = token
-				shape.Replacement.MaterializedLineage = token
+				shape.Shape.Replacement.TruncateBoundary = shape.Shape.Original.TruncateBoundary
+				shape.Shape.Original.MaterializedLineage = token
+				shape.Shape.Replacement.MaterializedLineage = token
 			}
-			if shape.Rewritten && shape.Relation.RelationKind == catalog.MaterializedViewRelation {
-				shape.Replacement.Versions = r.materializedVersions[address]
-				for i := range shape.Replacement.Versions {
-					shape.Replacement.Versions[i].Born = r.e.Visibility.CommitSeq() + 1
-					shape.Replacement.Versions[i].InsertFullXID = r.e.Visibility.FullXIDLocked(r.ref)
-					shape.Replacement.Maintenance.RecordBirth(shape.Replacement.Versions[i].InsertFullXID)
-					shape.Replacement.Versions[i].Frozen = false
-					shape.Replacement.Versions[i].ImportFrozen = false
+			if shape.Shape.Rewritten && shape.Relation.RelationKind == catalog.MaterializedViewRelation {
+				shape.Shape.Replacement.Versions = r.materializedVersions[address]
+				for i := range shape.Shape.Replacement.Versions {
+					shape.Shape.Replacement.Versions[i].Born = r.e.Visibility.CommitSeq() + 1
+					shape.Shape.Replacement.Versions[i].InsertFullXID = r.e.Visibility.FullXIDLocked(r.ref)
+					shape.Shape.Replacement.Maintenance.RecordBirth(shape.Shape.Replacement.Versions[i].InsertFullXID)
+					shape.Shape.Replacement.Versions[i].Frozen = false
+					shape.Shape.Replacement.Versions[i].ImportFrozen = false
 				}
-				n := int64(len(shape.Replacement.Versions))
-				shape.Replacement.Maintenance.Inserts += n
-				shape.Replacement.Maintenance.InsertsSince += n
-				shape.Replacement.Maintenance.Modifications += n
-				shape.Replacement.Maintenance.Live = n
+				n := int64(len(shape.Shape.Replacement.Versions))
+				shape.Shape.Replacement.Maintenance.Inserts += n
+				shape.Shape.Replacement.Maintenance.InsertsSince += n
+				shape.Shape.Replacement.Maintenance.Modifications += n
+				shape.Shape.Replacement.Maintenance.Live = n
 			}
 			if shape.Relation.RelationKind.Stored() {
-				r.e.Visibility.InitializeMaintenanceLocked(shape.Replacement)
+				r.e.Visibility.InitializeMaintenanceLocked(shape.Shape.Replacement)
 			}
 		}
 		r.e.Storage.ReplaceSequencesLocked(r.nextSequences)

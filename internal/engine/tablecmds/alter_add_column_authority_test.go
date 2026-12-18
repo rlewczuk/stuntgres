@@ -134,7 +134,7 @@ func TestAlterAddColumnFinishFences(t *testing.T) {
 				}
 				candidate := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
 				shape := scope.Catalog.Storage[ref.Address]
-				if candidate == old || candidate.ColumnMeta.HighWater != old.ColumnMeta.HighWater+1 || len(candidate.Columns) != 2 || shape.Replacement == stored || !shape.Rewritten || generator.Last != 6 {
+				if candidate == old || candidate.ColumnMeta.HighWater != old.ColumnMeta.HighWater+1 || len(candidate.Columns) != 2 || shape.Shape.Replacement == stored || !shape.Shape.Rewritten || generator.Last != 6 {
 					t.Fatal("complete candidate/backfill missing", candidate, shape, generator.Last)
 				}
 				if e.Catalog.State.Get(ref.Address) != old || e.Storage.Relations[ref.Address] != stored || old.ColumnMeta.HighWater != 1 {

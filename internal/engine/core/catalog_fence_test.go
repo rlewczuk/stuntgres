@@ -338,16 +338,16 @@ func TestTruncateReplayReceiptIsolation(t *testing.T) {
 	parent := s.Transactions.Savepoints[s.Transactions.FindSavepoint("parent_mark")].Catalog
 	graphs := fenceReplaySnapshotGraphs(t, parent)
 	parentFences := parent.Fences
-	parentRoot := parent.Storage[target].Replacement
+	parentRoot := parent.Storage[target].Shape.Replacement
 	if err := fenceReplayDDL(t, e, s, "child_ddl", nil); err != nil {
 		t.Fatal(err)
 	}
 	fenceReplaySQL(t, e, s, "TRUNCATE marker")
 	child := s.Transactions.Catalog
 	childGraphs := fenceReplaySnapshotGraphs(t, child)
-	childRoot := child.Storage[target].Replacement
+	childRoot := child.Storage[target].Shape.Replacement
 	fenceReplaySQL(t, e, s, "ROLLBACK TO parent_mark")
-	if s.Transactions.Catalog != parent || parent.Storage[target].Replacement != parentRoot {
+	if s.Transactions.Catalog != parent || parent.Storage[target].Shape.Replacement != parentRoot {
 		t.Fatal("rollback failed to restore exact parent journal/storage root")
 	}
 	fenceReplayAssertGraphs(t, parent, graphs)
@@ -355,7 +355,7 @@ func TestTruncateReplayReceiptIsolation(t *testing.T) {
 		t.Fatal("discarded child replaced the saved fence slice")
 	}
 	fenceReplaySQL(t, e, s, "TRUNCATE marker")
-	if child.Storage[target].Replacement != childRoot || &child.Fences[0] == &s.Transactions.Catalog.Fences[0] {
+	if child.Storage[target].Shape.Replacement != childRoot || &child.Fences[0] == &s.Transactions.Catalog.Fences[0] {
 		t.Fatal("reappend reused discarded child fence slice/storage")
 	}
 	fenceReplayAssertGraphs(t, child, childGraphs)
@@ -366,7 +366,7 @@ func TestTruncateReplayReceiptIsolation(t *testing.T) {
 	fenceReplaySQL(t, e, s, "SAVEPOINT rejected_stage")
 	entry := s.Transactions.Savepoints[s.Transactions.FindSavepoint("rejected_stage")].Catalog
 	entryGraphs := fenceReplaySnapshotGraphs(t, entry)
-	entryRoot := entry.Storage[target].Replacement
+	entryRoot := entry.Storage[target].Shape.Replacement
 	// A real graph check succeeds against a changed private inventory, then
 	// the later materialized-source kind fails. No saved receipt can change.
 	var seen []string
@@ -376,7 +376,7 @@ func TestTruncateReplayReceiptIsolation(t *testing.T) {
 	if !errors.Is(err, failure) {
 		t.Fatal("later-kind preflight did not veto", err)
 	}
-	if !slices.Equal(seen, []string{"later"}) || s.Transactions.Catalog != entry || entry.Storage[target].Replacement != entryRoot || rejected == entry || &rejected.Fences[0] == &entry.Fences[0] {
+	if !slices.Equal(seen, []string{"later"}) || s.Transactions.Catalog != entry || entry.Storage[target].Shape.Replacement != entryRoot || rejected == entry || &rejected.Fences[0] == &entry.Fences[0] {
 		t.Fatal("failed later-kind stage changed the saved journal/storage/fence ownership")
 	}
 	fenceReplayAssertGraphs(t, parent, graphs)
@@ -448,7 +448,7 @@ func TestTruncateReplayRestartCheckpoint(t *testing.T) {
 			t.Fatal("actual restart graph did not retain the committed binding")
 		}
 	}
-	root, generator := parent.Storage[target].Replacement, parent.Generators[address]
+	root, generator := parent.Storage[target].Shape.Replacement, parent.Generators[address]
 	fenceReplaySQL(t, e, s, "SAVEPOINT restart_parent")
 	if err := fenceReplayDDL(t, e, s, "restart_child_ddl", nil); err != nil {
 		t.Fatal(err)
@@ -459,9 +459,9 @@ func TestTruncateReplayRestartCheckpoint(t *testing.T) {
 	fenceReplaySQL(t, e, s, "RELEASE restart_child")
 	discarded := s.Transactions.Catalog
 	discardedGraphs := fenceReplaySnapshotGraphs(t, discarded)
-	discardedRoot, discardedGenerator := discarded.Storage[target].Replacement, discarded.Generators[address]
+	discardedRoot, discardedGenerator := discarded.Storage[target].Shape.Replacement, discarded.Generators[address]
 	fenceReplaySQL(t, e, s, "ROLLBACK TO restart_parent")
-	if s.Transactions.Catalog != parent || parent.Storage[target].Replacement != root || parent.Generators[address] != generator {
+	if s.Transactions.Catalog != parent || parent.Storage[target].Shape.Replacement != root || parent.Generators[address] != generator {
 		t.Fatal("restart rollback lost exact parent storage/generator/journal roots")
 	}
 	fenceReplaySQL(t, e, s, "TRUNCATE marker RESTART IDENTITY")
@@ -472,7 +472,7 @@ func TestTruncateReplayRestartCheckpoint(t *testing.T) {
 			t.Fatal("rollback/release/reappend mutated saved restart graph authority")
 		}
 	}
-	if discarded.Storage[target].Replacement != discardedRoot || discarded.Generators[address] != discardedGenerator || e.Storage.Sequences[address] != published || published.Last != 9 || published.Called {
+	if discarded.Storage[target].Shape.Replacement != discardedRoot || discarded.Generators[address] != discardedGenerator || e.Storage.Sequences[address] != published || published.Last != 9 || published.Called {
 		t.Fatal("reappend changed discarded or published sequence/storage state")
 	}
 	for i, graph := range fenceReplayGraphs(t, discarded) {
@@ -526,7 +526,7 @@ func TestTruncateReplayException(t *testing.T) {
 	if len(sequences) != 1 || sequences[address] != published {
 		t.Fatal("exception fixture did not retain a real committed sequence map")
 	}
-	root := parent.Storage[target].Replacement
+	root := parent.Storage[target].Shape.Replacement
 	generator := parent.Generators[address]
 	mark, err := scope.BeginPLException()
 	if err != nil {
@@ -541,21 +541,21 @@ func TestTruncateReplayException(t *testing.T) {
 	discarded := scope.Catalog
 	discardedGraphs := fenceReplaySnapshotGraphs(t, discarded)
 	discardedFences := discarded.Fences
-	discardedRoot, discardedGenerator := discarded.Storage[target].Replacement, discarded.Generators[address]
+	discardedRoot, discardedGenerator := discarded.Storage[target].Shape.Replacement, discarded.Generators[address]
 	if len(discardedGraphs) != len(parentGraphs)+1 || &discarded.Fences[0] == &parent.Fences[0] || discardedRoot == root || discardedGenerator == generator {
 		t.Fatal("exception child did not own a genuine new truncate/fence/generator")
 	}
 	if err := scope.EndPLException(mark, true, errors.New("body failure")); err != nil {
 		t.Fatal(err)
 	}
-	if scope.Catalog != parent || parent.Storage[target].Replacement != root || parent.Generators[address] != generator {
+	if scope.Catalog != parent || parent.Storage[target].Shape.Replacement != root || parent.Generators[address] != generator {
 		t.Fatal("exception rollback did not restore actual statement journal/root")
 	}
 	if err := invoke(); err != nil {
 		t.Fatal(err)
 	}
 	reappended := scope.Catalog
-	if len(fenceReplayGraphs(t, reappended)) != len(parentGraphs)+1 || &reappended.Fences[0] == &parent.Fences[0] || &reappended.Fences[0] == &discarded.Fences[0] || reappended.Storage[target].Replacement == root || reappended.Storage[target].Replacement == discardedRoot || reappended.Generators[address] == generator || reappended.Generators[address] == discardedGenerator {
+	if len(fenceReplayGraphs(t, reappended)) != len(parentGraphs)+1 || &reappended.Fences[0] == &parent.Fences[0] || &reappended.Fences[0] == &discarded.Fences[0] || reappended.Storage[target].Shape.Replacement == root || reappended.Storage[target].Shape.Replacement == discardedRoot || reappended.Generators[address] == generator || reappended.Generators[address] == discardedGenerator {
 		t.Fatal("exception reappend reused saved or discarded child ownership")
 	}
 	fenceReplayAssertGraphs(t, parent, parentGraphs)
@@ -563,7 +563,7 @@ func TestTruncateReplayException(t *testing.T) {
 	if len(parent.Fences) != len(parentFences) || &parent.Fences[0] != &parentFences[0] || len(discarded.Fences) != len(discardedFences) || &discarded.Fences[0] != &discardedFences[0] {
 		t.Fatal("exception/reappend replaced a retained fence slice")
 	}
-	if discarded.Storage[target].Replacement != discardedRoot || discarded.Generators[address] != discardedGenerator || e.Storage.Sequences[address] != published || published.Last != 9 || published.Called {
+	if discarded.Storage[target].Shape.Replacement != discardedRoot || discarded.Generators[address] != discardedGenerator || e.Storage.Sequences[address] != published || published.Last != 9 || published.Called {
 		t.Fatal("exception reappend changed discarded or published roots/generator state")
 	}
 	// A changed graph must still reconcile; discarded-child success cannot
@@ -613,11 +613,11 @@ func TestTruncateReplayAdmissionReceiptIsolation(t *testing.T) {
 	fenceReplaySQL(t, e, s, "SAVEPOINT admission_parent")
 	parent := s.Transactions.Savepoints[s.Transactions.FindSavepoint("admission_parent")].Catalog
 	graphs := fenceReplaySnapshotGraphs(t, parent)
-	root := parent.Storage[target].Replacement
+	root := parent.Storage[target].Shape.Replacement
 	var seen []string
 	expected := make(map[ids.ObjectAddress]catalog.Descriptor)
 	rejected, err := fenceReplayDDLAttempt(t, e, s, "admission_failure", orderProbeFence{kind: fenceTruncateGraph, name: "after_real_graphs", seen: &seen}, true, expected)
-	if err == nil || err.Error() != "stuntgres: authorization changed before publication" || !slices.Equal(seen, []string{"after_real_graphs"}) || s.Transactions.Catalog != parent || parent.Storage[target].Replacement != root || rejected == parent || &rejected.Fences[0] == &parent.Fences[0] {
+	if err == nil || err.Error() != "stuntgres: authorization changed before publication" || !slices.Equal(seen, []string{"after_real_graphs"}) || s.Transactions.Catalog != parent || parent.Storage[target].Shape.Replacement != root || rejected == parent || &rejected.Fences[0] == &parent.Fences[0] {
 		t.Fatal("post-preflight authorization veto did not preserve saved journal/storage/fence ownership", err, seen)
 	}
 	fenceReplayAssertGraphs(t, rejected, graphs)

@@ -192,7 +192,7 @@ func TestTruncateRestartClosure(t *testing.T) {
 		root, low, high := roleTableRef(t, e, "r"), roleTableRef(t, e, "low"), roleTableRef(t, e, "high")
 		rs, ls, hs := roleTableRef(t, e, "r_s"), roleTableRef(t, e, "low_s"), roleTableRef(t, e, "high_s")
 		scope := truncateRestartUnitStage(t, e, s, "low")
-		if len(scope.Catalog.Generators) != 1 || scope.Catalog.Generators[ls.Address] == nil || scope.Catalog.Generators[rs.Address] != nil || scope.Catalog.Generators[hs.Address] != nil || scope.Catalog.Storage[high.Address].Replacement != nil {
+		if len(scope.Catalog.Generators) != 1 || scope.Catalog.Generators[ls.Address] == nil || scope.Catalog.Generators[rs.Address] != nil || scope.Catalog.Generators[hs.Address] != nil || scope.Catalog.Storage[high.Address].Shape.Replacement != nil {
 			t.Fatal("direct leaf widened ownership closure")
 		}
 		if err := scope.Finish(context.Canceled); err != context.Canceled {
@@ -200,7 +200,7 @@ func TestTruncateRestartClosure(t *testing.T) {
 		}
 		scope.Op.Done()
 		scope = truncateRestartUnitStage(t, e, s, "r")
-		if len(scope.Catalog.Generators) != 3 || len(scope.Catalog.Storage) != 2 || e.Storage.Relations[root.Address] != nil || scope.Catalog.Storage[low.Address].Replacement == nil || scope.Catalog.Storage[high.Address].Replacement == nil {
+		if len(scope.Catalog.Generators) != 3 || len(scope.Catalog.Storage) != 2 || e.Storage.Relations[root.Address] != nil || scope.Catalog.Storage[low.Address].Shape.Replacement == nil || scope.Catalog.Storage[high.Address].Shape.Replacement == nil {
 			t.Fatal("virtual root omitted its sequence/descendant")
 		}
 		for _, ref := range []ids.ObjectRef{rs, ls, hs} {

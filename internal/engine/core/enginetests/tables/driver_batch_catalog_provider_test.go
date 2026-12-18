@@ -73,7 +73,7 @@ func TestDriverBatchCatalogInitialTablesAndProviders(t *testing.T) {
 			mv := private.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: "mv"})
 			seq := private.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: "batch_s"})
 			idx := private.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: "ci"})
-			if c == nil || ct == (ids.ObjectAddress{}) || mv == (ids.ObjectAddress{}) || seq == (ids.ObjectAddress{}) || idx == (ids.ObjectAddress{}) || c.Generators[seq] == nil || c.Storage[ct].Original != nil || c.Storage[mv].Original != nil || len(c.Storage[ct].Replacement.Versions) != 0 || len(c.Storage[mv].Replacement.Versions) != 0 || len(writes[ct]) != 1 || len(writes[mv]) != 1 || len(index.JournalIndexesOrZero(c).UniqueRoots[idx].Entries) != 0 || calls == 0 {
+			if c == nil || ct == (ids.ObjectAddress{}) || mv == (ids.ObjectAddress{}) || seq == (ids.ObjectAddress{}) || idx == (ids.ObjectAddress{}) || c.Generators[seq] == nil || c.Storage[ct].Shape.Original != nil || c.Storage[mv].Shape.Original != nil || len(c.Storage[ct].Shape.Replacement.Versions) != 0 || len(c.Storage[mv].Shape.Replacement.Versions) != 0 || len(writes[ct]) != 1 || len(writes[mv]) != 1 || len(index.JournalIndexesOrZero(c).UniqueRoots[idx].Entries) != 0 || calls == 0 {
 				t.Fatalf("catalog stage fields or initial rows omitted: ct=%v mv=%v sequence=%v index=%v generator=%v ctShape=%+v mvShape=%+v ctWrites=%d mvWrites=%d indexRoot=%v calls=%d", ct, mv, seq, idx, c.Generators[seq], c.Storage[ct], c.Storage[mv], len(writes[ct]), len(writes[mv]), index.JournalIndexesOrZero(c).UniqueRoots[idx], calls)
 			}
 			// CREATE of one index on a private parent captures committed storage

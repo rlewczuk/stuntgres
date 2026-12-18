@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 )
@@ -111,14 +112,17 @@ func (r *alterTableRun) captureLocked(actions []parser.AlterTableAction) error {
 		}
 		if !exists {
 			r.shape = session.StorageChange{
-				Original:           original,
-				Root:               original.Versions,
-				Ends:               original.Ends,
-				ObservedVisibility: original.Visibility,
-				ObservedAuxiliary:  original.Auxiliary,
-				Generation:         original.Generation,
-				Replacement:        r.store,
-				Relation:           r.old,
+				Shape: storage.RowShape{
+					Original:           original,
+					Root:               original.Versions,
+					ObservedLength:     len(original.Versions),
+					ObservedEnds:       original.Ends,
+					ObservedVisibility: original.Visibility,
+					ObservedAuxiliary:  original.Auxiliary,
+					Generation:         original.Generation,
+					Replacement:        r.store,
+				},
+				Relation: r.old,
 			}
 		}
 		if r.validityOnly {

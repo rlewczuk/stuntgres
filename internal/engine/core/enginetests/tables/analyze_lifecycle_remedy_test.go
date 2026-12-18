@@ -217,7 +217,7 @@ func TestAnalyzeTruncateJournalOrdering(t *testing.T) {
 				}
 				journal := s.Transactions.Catalog
 				shape := journal.Storage[ref.Address]
-				if !shape.TruncateScanReset || shape.Truncated == rewrite || shape.Original != old || shape.Replacement == nil || shape.Replacement == old {
+				if !shape.TruncateScanReset || shape.Truncated == rewrite || shape.Shape.Original != old || shape.Shape.Replacement == nil || shape.Shape.Replacement == old {
 					t.Fatal("actual TRUNCATE omitted private storage authority", shape)
 				}
 				delta, exists := journal.Statistics[ref.Address]
@@ -231,7 +231,7 @@ func TestAnalyzeTruncateJournalOrdering(t *testing.T) {
 					}
 				}
 				clone := journal.Clone()
-				if clone.Storage[ref.Address].Replacement != shape.Replacement || !clone.Storage[ref.Address].TruncateScanReset || clone.Statistics[ref.Address].Columns[key] != delta.Columns[key] {
+				if clone.Storage[ref.Address].Shape.Replacement != shape.Shape.Replacement || !clone.Storage[ref.Address].TruncateScanReset || clone.Statistics[ref.Address].Columns[key] != delta.Columns[key] {
 					t.Fatal("Journal.Clone lost composed truncation/statistics backing")
 				}
 				wantFact := baseline.Statistics.Columns[key]
@@ -242,7 +242,7 @@ func TestAnalyzeTruncateJournalOrdering(t *testing.T) {
 					enginetest.SessionSQL(t, s, "ROLLBACK TO before_scan")
 					journal = s.Transactions.Catalog
 					reset, retained := journal.Statistics[ref.Address]
-					if !retained || len(reset.Columns) != 0 || len(reset.Extended) != 0 || reset.Imported.Mask != 0 || reset.ImportedReset != storage.RelationStatisticsAll || reset.ImportedStorage != shape.Replacement || reset.ImportedAnalyzeCount != baseline.AnalyzeCount || journal.Storage[ref.Address].Replacement != shape.Replacement {
+					if !retained || len(reset.Columns) != 0 || len(reset.Extended) != 0 || reset.Imported.Mask != 0 || reset.ImportedReset != storage.RelationStatisticsAll || reset.ImportedStorage != shape.Shape.Replacement || reset.ImportedAnalyzeCount != baseline.AnalyzeCount || journal.Storage[ref.Address].Shape.Replacement != shape.Shape.Replacement {
 						t.Fatal("savepoint failed to discard collected facts while retaining earlier TRUNCATE reset/storage ownership")
 					}
 					wantFact = baseline.Statistics.Columns[key]
@@ -251,17 +251,17 @@ func TestAnalyzeTruncateJournalOrdering(t *testing.T) {
 					enginetest.SessionSQL(t, s, "SAVEPOINT keep_scan")
 					enginetest.SessionSQL(t, s, "TRUNCATE analyze_truncate")
 					enginetest.SessionSQL(t, s, "INSERT INTO analyze_truncate VALUES(9)")
-					if s.Transactions.Catalog.Storage[ref.Address].Replacement == shape.Replacement {
+					if s.Transactions.Catalog.Storage[ref.Address].Shape.Replacement == shape.Shape.Replacement {
 						t.Fatal("later TRUNCATE did not replace private authority")
 					}
 					enginetest.SessionSQL(t, s, "ROLLBACK TO keep_scan")
 					journal = s.Transactions.Catalog
-					if journal.Storage[ref.Address].Replacement != shape.Replacement || journal.Statistics[ref.Address].Columns[key] != delta.Columns[key] {
+					if journal.Storage[ref.Address].Shape.Replacement != shape.Shape.Replacement || journal.Statistics[ref.Address].Columns[key] != delta.Columns[key] {
 						t.Fatal("savepoint lost exact scanned-TRUNCATE ownership")
 					}
 				}
-				if shape.Replacement.Maintenance.Scanned != wantScanned || shape.Replacement.Maintenance.Tuples != wantTuples {
-					t.Fatal("private successor lost actual ordered scan witness", shape.Replacement.Maintenance)
+				if shape.Shape.Replacement.Maintenance.Scanned != wantScanned || shape.Shape.Replacement.Maintenance.Tuples != wantTuples {
+					t.Fatal("private successor lost actual ordered scan witness", shape.Shape.Replacement.Maintenance)
 				}
 				collected := *e.Storage.RelationMetadata[ref.Address]
 				if collected.AnalyzeCount != baseline.AnalyzeCount+1 || collected.LastAnalyze.IsZero() || collected.LastAnalyze.Before(baseline.LastAnalyze) {
@@ -270,7 +270,7 @@ func TestAnalyzeTruncateJournalOrdering(t *testing.T) {
 				if prepared {
 					enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'analyze_truncate'")
 					entry := core.EngineTwoPhaseRef(e).Lookup("analyze_truncate")
-					if entry == nil || entry.Catalog == nil || entry.Catalog.Storage[ref.Address].Replacement != shape.Replacement || !entry.Catalog.Storage[ref.Address].TruncateScanReset || entry.Catalog.Statistics[ref.Address].Columns[key] != journal.Statistics[ref.Address].Columns[key] {
+					if entry == nil || entry.Catalog == nil || entry.Catalog.Storage[ref.Address].Shape.Replacement != shape.Shape.Replacement || !entry.Catalog.Storage[ref.Address].TruncateScanReset || entry.Catalog.Statistics[ref.Address].Columns[key] != journal.Statistics[ref.Address].Columns[key] {
 						t.Fatal("PREPARE lost actual composed journal ownership")
 					}
 					enginetest.SessionSQL(t, finisher, "COMMIT PREPARED 'analyze_truncate'")
@@ -406,23 +406,23 @@ func analyzePostTruncateRewrite(t *testing.T, sequence string, prepared bool) {
 	collected := *e.Storage.RelationMetadata[ref.Address]
 	predecessorJournal := s.Transactions.Catalog
 	predecessor := predecessorJournal.Storage[ref.Address]
-	if predecessor.Original != committed || predecessor.Replacement == nil || !predecessor.Truncated || !predecessor.TruncateScanReset || predecessor.Replacement.Maintenance.Scanned != scanned || predecessor.Replacement.Maintenance.Tuples != wantTuples {
+	if predecessor.Shape.Original != committed || predecessor.Shape.Replacement == nil || !predecessor.Truncated || !predecessor.TruncateScanReset || predecessor.Shape.Replacement.Maintenance.Scanned != scanned || predecessor.Shape.Replacement.Maintenance.Tuples != wantTuples {
 		t.Fatal("actual TRUNCATE predecessor lacks ordered scan provenance", predecessor)
 	}
-	predecessorRows, predecessorMaintenance := predecessor.Replacement.Versions, predecessor.Replacement.Maintenance
+	predecessorRows, predecessorMaintenance := predecessor.Shape.Replacement.Versions, predecessor.Shape.Replacement.Maintenance
 	rewrite := func() session.StorageChange {
 		t.Helper()
 		// Changing b forces an actual physical rewrite while a retains exactly
 		// the same stable attribute and concrete type as the captured statistic.
 		enginetest.SessionSQL(t, s, "ALTER TABLE analyze_successor ALTER COLUMN b TYPE BIGINT")
 		successor := s.Transactions.Catalog.Storage[ref.Address]
-		if successor.Original != committed || successor.Replacement == nil || successor.Replacement == predecessor.Replacement || successor.Truncated || !successor.TruncateScanReset {
+		if successor.Shape.Original != committed || successor.Shape.Replacement == nil || successor.Shape.Replacement == predecessor.Shape.Replacement || successor.Truncated || !successor.TruncateScanReset {
 			t.Fatal("compatible ALTER did not create a distinct composed successor", successor)
 		}
-		if successor.Replacement.Maintenance.Scanned != scanned || successor.Replacement.Maintenance.Tuples != wantTuples {
-			t.Fatal("later rewrite lost real scan or manufactured pre-TRUNCATE scan", successor.Replacement.Maintenance)
+		if successor.Shape.Replacement.Maintenance.Scanned != scanned || successor.Shape.Replacement.Maintenance.Tuples != wantTuples {
+			t.Fatal("later rewrite lost real scan or manufactured pre-TRUNCATE scan", successor.Shape.Replacement.Maintenance)
 		}
-		if !storage.SameVersionRoot(predecessorRows, predecessor.Replacement.Versions) || predecessor.Replacement.Maintenance != predecessorMaintenance || predecessorJournal.Storage[ref.Address].Replacement != predecessor.Replacement {
+		if !storage.SameVersionRoot(predecessorRows, predecessor.Shape.Replacement.Versions) || predecessor.Shape.Replacement.Maintenance != predecessorMaintenance || predecessorJournal.Storage[ref.Address].Shape.Replacement != predecessor.Shape.Replacement {
 			t.Fatal("later rewrite mutated retained predecessor storage or Journal authority")
 		}
 		return successor
@@ -432,19 +432,19 @@ func analyzePostTruncateRewrite(t *testing.T, sequence string, prepared bool) {
 		discarded := rewrite()
 		enginetest.SessionSQL(t, s, "ROLLBACK TO before_rewrite")
 		restored := s.Transactions.Catalog.Storage[ref.Address]
-		if restored.Replacement != predecessor.Replacement || restored.Replacement == discarded.Replacement || !restored.Truncated || !restored.TruncateScanReset || restored.Replacement.Maintenance.Scanned != scanned || restored.Replacement.Maintenance.Tuples != wantTuples {
+		if restored.Shape.Replacement != predecessor.Shape.Replacement || restored.Shape.Replacement == discarded.Shape.Replacement || !restored.Truncated || !restored.TruncateScanReset || restored.Shape.Replacement.Maintenance.Scanned != scanned || restored.Shape.Replacement.Maintenance.Tuples != wantTuples {
 			t.Fatal("savepoint did not restore exact predecessor and scan authority", restored)
 		}
 	}
 	successor := rewrite()
 	journal := s.Transactions.Catalog
-	if clone := journal.Clone(); clone.Storage[ref.Address].Replacement != successor.Replacement || !clone.Storage[ref.Address].TruncateScanReset || clone.Storage[ref.Address].Truncated || scanned && clone.Statistics[ref.Address].Columns[key] != wantFact {
+	if clone := journal.Clone(); clone.Storage[ref.Address].Shape.Replacement != successor.Shape.Replacement || !clone.Storage[ref.Address].TruncateScanReset || clone.Storage[ref.Address].Truncated || scanned && clone.Statistics[ref.Address].Columns[key] != wantFact {
 		t.Fatal("Journal.Clone lost later-successor identity, truncate provenance or selected backing")
 	}
 	if prepared {
 		enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'analyze_successor'")
 		entry := core.EngineTwoPhaseRef(e).Lookup("analyze_successor")
-		if entry == nil || entry.Catalog == nil || entry.Catalog.Storage[ref.Address].Replacement != successor.Replacement || !entry.Catalog.Storage[ref.Address].TruncateScanReset || entry.Catalog.Storage[ref.Address].Truncated || scanned && entry.Catalog.Statistics[ref.Address].Columns[key] != wantFact {
+		if entry == nil || entry.Catalog == nil || entry.Catalog.Storage[ref.Address].Shape.Replacement != successor.Shape.Replacement || !entry.Catalog.Storage[ref.Address].TruncateScanReset || entry.Catalog.Storage[ref.Address].Truncated || scanned && entry.Catalog.Statistics[ref.Address].Columns[key] != wantFact {
 			t.Fatal("PREPARE lost later rewrite successor or selected backing ownership")
 		}
 		enginetest.SessionSQL(t, finisher, "COMMIT PREPARED 'analyze_successor'")
@@ -455,7 +455,7 @@ func analyzePostTruncateRewrite(t *testing.T, sequence string, prepared bool) {
 		enginetest.SessionSQL(t, s, "COMMIT")
 	}
 	fresh := e.Storage.Relations[ref.Address]
-	if fresh == committed || fresh != successor.Replacement || fresh.Maintenance.Scanned != scanned || fresh.Maintenance.Tuples != wantTuples {
+	if fresh == committed || fresh != successor.Shape.Replacement || fresh.Maintenance.Scanned != scanned || fresh.Maintenance.Tuples != wantTuples {
 		t.Fatal("completion lost later successor scan authority", fresh.Maintenance)
 	}
 	metadata := *e.Storage.RelationMetadata[ref.Address]

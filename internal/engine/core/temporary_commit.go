@@ -61,16 +61,19 @@ func (e *Engine) prepareTemporaryCommit(
 		if !exists {
 			store := e.Storage.Relations[a]
 			shape = session.StorageChange{
-				Original:           store,
-				Root:               store.Versions,
-				Ends:               store.Ends,
-				ObservedVisibility: store.Visibility,
-				ObservedAuxiliary:  store.Auxiliary,
-				Generation:         store.Generation,
+				Shape: storage.RowShape{
+					Original:           store,
+					Root:               store.Versions,
+					ObservedLength:     len(store.Versions),
+					ObservedEnds:       store.Ends,
+					ObservedVisibility: store.Visibility,
+					ObservedAuxiliary:  store.Auxiliary,
+					Generation:         store.Generation,
+				},
 			}
 		}
-		shape.Replacement = &storage.Relation{}
-		shape.PreservesVisibility = false
+		shape.Shape.Replacement = &storage.Relation{}
+		shape.Shape.PreservesVisibility = false
 		shape.Truncated = false
 		shape.Relation = base.MustRelation(a)
 		next.Storage[a] = shape
@@ -80,7 +83,7 @@ func (e *Engine) prepareTemporaryCommit(
 	}
 	e.Mu.Unlock()
 	for _, address := range cleared {
-		if err := index.TransportEmptyIndexStorage(op.Context(), base, next, nil, address, next.Storage[address].Replacement); err != nil {
+		if err := index.TransportEmptyIndexStorage(op.Context(), base, next, nil, address, next.Storage[address].Shape.Replacement); err != nil {
 			return nil, nil, nil, err
 		}
 	}

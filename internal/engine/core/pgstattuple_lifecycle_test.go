@@ -60,18 +60,18 @@ func heapUnitHeapReplacements(t *testing.T) {
 	s:=enginetest.StartSession(t,e,nil)
 	for _,q:=range []string{"BEGIN","UPDATE replace_heap SET n=3","ALTER TABLE replace_heap ADD COLUMN s text"} {enginetest.SessionSQL(t,s,q)}
 	shape:=s.Transactions.Catalog.Storage[base.Parent.Address()]
-	if shape.Replacement==nil || shape.Replacement.Retained==nil || len(shape.Replacement.Retained.Version.Values)!=2 || len(base.Store.Retained.Version.Values)!=1 {t.Fatal("projection changed old payload or lost physical history")}
-	projected:=shape.Replacement
+	if shape.Shape.Replacement==nil || shape.Shape.Replacement.Retained==nil || len(shape.Shape.Replacement.Retained.Version.Values)!=2 || len(base.Store.Retained.Version.Values)!=1 {t.Fatal("projection changed old payload or lost physical history")}
+	projected:=shape.Shape.Replacement
 	writes:=s.Transactions.Writes[base.Parent.Address()]
 	if len(writes)!=1 || writes[0].PrivateHistory==nil || len(writes[0].PrivateHistory.Version.Values)!=2 {t.Fatal("projection omitted private predecessor payload")}
 	enginetest.SessionSQL(t,s,"ALTER TABLE replace_heap ALTER COLUMN n TYPE bigint")
-	rewritten:=s.Transactions.Catalog.Storage[base.Parent.Address()].Replacement
+	rewritten:=s.Transactions.Catalog.Storage[base.Parent.Address()].Shape.Replacement
 	if rewritten==projected || rewritten.Retained!=nil || projected.Retained==nil {t.Fatal("genuine rewrite retained an old physical history root")}
 	for _,row:=range s.Transactions.Writes[base.Parent.Address()] {if row.PrivateHistory!=nil {t.Fatal("rewrite retained private old-layout history")}}
 	enginetest.SessionSQL(t,s,"ROLLBACK")
 	if e.Storage.Relations[base.Parent.Address()].Retained!=base.Store.Retained || len(base.Store.Retained.Version.Values)!=1 {t.Fatal("rollback did not preserve original immutable heap")}
 	for _,q:=range []string{"BEGIN","TRUNCATE replace_heap"} {enginetest.SessionSQL(t,s,q)}
-	truncated:=s.Transactions.Catalog.Storage[base.Parent.Address()].Replacement
+	truncated:=s.Transactions.Catalog.Storage[base.Parent.Address()].Shape.Replacement
 	if truncated.Retained!=nil || len(truncated.Versions)!=0 {t.Fatal("TRUNCATE revived old physical versions")}
 	enginetest.SessionSQL(t,s,"COMMIT")
 	if e.Storage.Relations[base.Parent.Address()]!=truncated || truncated.Retained!=nil || base.Store.Retained==nil {t.Fatal("TRUNCATE publication changed an old capture")}

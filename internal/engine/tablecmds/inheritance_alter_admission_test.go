@@ -332,7 +332,7 @@ func TestInheritanceAlterAdmissionStops(t *testing.T) {
 		if err := inheritanceAlterJoin(t, result, joined); err != nil {
 			t.Fatal("valid root fact reached held/foreign-owner child", err)
 		}
-		if tablecmds.HoldsColumnDropGrant(command.scope, e.Catalog.Domain.Ref(e.CatalogRead().Epoch(), c.Address())) || command.scope.Catalog.Descriptors[c.Address()] != nil || command.scope.Catalog.Storage[c.Address()].Replacement != nil {
+		if tablecmds.HoldsColumnDropGrant(command.scope, e.Catalog.Domain.Ref(e.CatalogRead().Epoch(), c.Address())) || command.scope.Catalog.Descriptors[c.Address()] != nil || command.scope.Catalog.Storage[c.Address()].Shape.Replacement != nil {
 			t.Fatal("valid NN no-op acquired or changed child")
 		}
 		if err := command.scope.Finish(nil); err != nil {

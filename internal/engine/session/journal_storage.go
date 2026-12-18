@@ -16,38 +16,31 @@ func (c *Journal) RecordRowShapes(shapes map[ids.ObjectAddress]storage.RowShape,
 	for a, rowShape := range shapes {
 		shape, exists := c.Storage[a]
 		if !exists {
-			shape = StorageChange{
-				Original:            rowShape.Original,
-				Root:                rowShape.Root,
-				Ends:                rowShape.ObservedEnds,
-				ObservedVisibility:  rowShape.ObservedVisibility,
-				ObservedAuxiliary:   rowShape.ObservedAuxiliary,
-				PreservesVisibility: rowShape.PreservesVisibility,
-				Generation:          rowShape.Generation,
-			}
-		} else if shape.Replacement == shape.Original {
-			shape.PreservesVisibility = rowShape.PreservesVisibility
+			shape = StorageChange{Shape: rowShape}
+			shape.Shape.ObservedLength = len(rowShape.Root)
+		} else if shape.Shape.Replacement == shape.Shape.Original {
+			shape.Shape.PreservesVisibility = rowShape.PreservesVisibility
 			if rowShape.PreservesVisibility {
 				// This is the first actual VM copy, not the earlier metadata step.
-				shape.ObservedVisibility = rowShape.ObservedVisibility
-				shape.ObservedAuxiliary = rowShape.ObservedAuxiliary
+				shape.Shape.ObservedVisibility = rowShape.ObservedVisibility
+				shape.Shape.ObservedAuxiliary = rowShape.ObservedAuxiliary
 			}
 		} else if rowShape.Replacement != rowShape.Original {
-			shape.PreservesVisibility = shape.PreservesVisibility && rowShape.PreservesVisibility
+			shape.Shape.PreservesVisibility = shape.Shape.PreservesVisibility && rowShape.PreservesVisibility
 		}
-		if shape.Replacement != rowShape.Replacement {
-			if shape.TruncateScanReset && shape.Replacement != nil {
-				rowShape.Replacement.Maintenance.Scanned = shape.Replacement.Maintenance.Scanned
-				rowShape.Replacement.Maintenance.Tuples = shape.Replacement.Maintenance.Tuples
+		if shape.Shape.Replacement != rowShape.Replacement {
+			if shape.TruncateScanReset && shape.Shape.Replacement != nil {
+				rowShape.Replacement.Maintenance.Scanned = shape.Shape.Replacement.Maintenance.Scanned
+				rowShape.Replacement.Maintenance.Tuples = shape.Shape.Replacement.Maintenance.Tuples
 			}
 			shape.Truncated = false
 			shape.MaterializedConcurrent, shape.MaterializedContinuous = false, false
 		}
-		shape.Replacement = rowShape.Replacement
+		shape.Shape.Replacement = rowShape.Replacement
 		if rowShape.Rewritten {
-			shape.PreservesVisibility = false
-			shape.Rewritten, shape.Frontier = true, rowShape.Frontier
-			shape.Fills = nil
+			shape.Shape.PreservesVisibility = false
+			shape.Shape.Rewritten, shape.Shape.Frontier = true, rowShape.Frontier
+			shape.Shape.Fills = nil
 			shape.Snapshot, shape.HasSnapshot = nil, false
 		}
 		shape.Relation, _ = staged.Get(a).(*catalog.Relation)
@@ -81,20 +74,28 @@ type MaterializedRefresh struct {
 func (c *Journal) RecordMaterializedRefresh(r MaterializedRefresh) {
 	shape, exists := c.Storage[r.Address]
 	if !exists {
-		shape = StorageChange{Original: r.Predecessor, Root: r.Predecessor.Versions, Ends: r.Ends, Generation: r.Generation}
+		shape = StorageChange{
+			Shape: storage.RowShape{
+				Original:       r.Predecessor,
+				Root:           r.Predecessor.Versions,
+				ObservedLength: len(r.Predecessor.Versions),
+				ObservedEnds:   r.Ends,
+				Generation:     r.Generation,
+			},
+		}
 		shape.MaterializedContinuous = r.Concurrent && r.Committed
 	} else {
 		shape.MaterializedContinuous = shape.MaterializedContinuous && r.Concurrent
 	}
-	if shape.TruncateScanReset && shape.Replacement != nil && shape.Replacement != r.Storage {
-		r.Storage.Maintenance.Scanned = shape.Replacement.Maintenance.Scanned
-		r.Storage.Maintenance.Tuples = shape.Replacement.Maintenance.Tuples
+	if shape.TruncateScanReset && shape.Shape.Replacement != nil && shape.Shape.Replacement != r.Storage {
+		r.Storage.Maintenance.Scanned = shape.Shape.Replacement.Maintenance.Scanned
+		r.Storage.Maintenance.Tuples = shape.Shape.Replacement.Maintenance.Tuples
 	}
 	shape.MaterializedConcurrent = r.Concurrent
-	shape.Replacement, shape.Relation = r.Storage, r.Descriptor
+	shape.Shape.Replacement, shape.Relation = r.Storage, r.Descriptor
 	shape.Truncated = false
-	shape.PreservesVisibility = false
-	shape.Rewritten, shape.Frontier = true, r.Frontier
+	shape.Shape.PreservesVisibility = false
+	shape.Shape.Rewritten, shape.Shape.Frontier = true, r.Frontier
 	shape.Snapshot, shape.HasSnapshot = nil, false
 	c.Storage[r.Address] = shape
 }

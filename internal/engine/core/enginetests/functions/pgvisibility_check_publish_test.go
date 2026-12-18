@@ -135,7 +135,7 @@ func visibilityCheckCodecPublication(t *testing.T) {
 			}
 		}()
 		enginetest.SessionSQL(t, actor, "ALTER TABLE visibility_heap ALTER COLUMN n SET DEFAULT 'old'")
-		if change, ok := actor.Transactions.Catalog.Storage[ref.Address]; ok && (change.Original != original || change.Replacement != original || change.PreservesVisibility) {
+		if change, ok := actor.Transactions.Catalog.Storage[ref.Address]; ok && (change.Shape.Original != original || change.Shape.Replacement != original || change.Shape.PreservesVisibility) {
 			t.Fatal("metadata-only DDL unexpectedly copied the heap", change)
 		}
 		visibilityTruncateInSession(t, e, actor, ref)
@@ -169,13 +169,13 @@ func visibilityCheckCodecPublication(t *testing.T) {
 		}
 		enginetest.SessionSQL(t, actor, "ALTER TYPE visibility_mood RENAME VALUE 'old' TO 'new'")
 		change := actor.Transactions.Catalog.Storage[ref.Address]
-		if change.Original != original || change.Replacement == original || !change.PreservesVisibility || change.ObservedVisibility != empty || change.Replacement.Visibility != empty {
+		if change.Shape.Original != original || change.Shape.Replacement == original || !change.Shape.PreservesVisibility || change.Shape.ObservedVisibility != empty || change.Shape.Replacement.Visibility != empty {
 			t.Fatal("first actual copy used an earlier metadata VM observation", change)
 		}
 		if err := visibilitySessionFailure(t, e, actor, "COMMIT"); err != nil {
 			t.Fatal("first copy of current physical VM was spuriously rejected", err)
 		}
-		if e.Storage.Relations[ref.Address] != change.Replacement || change.Replacement.Visibility != empty || original.Visibility != empty || root.Invalidated || root.Map.AllVisible != 1 {
+		if e.Storage.Relations[ref.Address] != change.Shape.Replacement || change.Shape.Replacement.Visibility != empty || original.Visibility != empty || root.Invalidated || root.Map.AllVisible != 1 {
 			t.Fatal("first preserving publication restored or changed physical VM")
 		}
 	})
@@ -195,18 +195,18 @@ func visibilityCheckCodecPublication(t *testing.T) {
 		}()
 		enginetest.SessionSQL(t, actor, "ALTER TABLE visibility_heap ADD COLUMN extra integer DEFAULT 0")
 		first := actor.Transactions.Catalog.Storage[ref.Address]
-		if first.Replacement == original || first.PreservesVisibility || first.Replacement.Visibility != nil {
+		if first.Shape.Replacement == original || first.Shape.PreservesVisibility || first.Shape.Replacement.Visibility != nil {
 			t.Fatal("destructive projection retained predecessor VM authority", first)
 		}
 		enginetest.SessionSQL(t, actor, "ALTER TYPE visibility_mood RENAME VALUE 'old' TO 'new'")
 		change := actor.Transactions.Catalog.Storage[ref.Address]
-		if change.Replacement == first.Replacement || change.PreservesVisibility || change.ObservedVisibility != empty || change.Replacement.Visibility != nil {
+		if change.Shape.Replacement == first.Shape.Replacement || change.Shape.PreservesVisibility || change.Shape.ObservedVisibility != empty || change.Shape.Replacement.Visibility != nil {
 			t.Fatal("later codec transport reminted predecessor continuity", change)
 		}
 		if err := visibilitySessionFailure(t, e, actor, "COMMIT"); err != nil {
 			t.Fatal("fresh replacement spuriously fenced predecessor VM", err)
 		}
-		if e.Storage.Relations[ref.Address] != change.Replacement || change.Replacement.Visibility != nil || original.Visibility != empty || !empty.Invalidated || root.Invalidated {
+		if e.Storage.Relations[ref.Address] != change.Shape.Replacement || change.Shape.Replacement.Visibility != nil || original.Visibility != empty || !empty.Invalidated || root.Invalidated {
 			t.Fatal("fresh modeled replacement inherited or restored predecessor VM")
 		}
 	})
@@ -238,13 +238,13 @@ func visibilityCheckCodecPublication(t *testing.T) {
 				t.Fatal("codec stage did not transfer to actual transaction journal")
 			}
 			change := journal.Storage[ref.Address]
-			if change.Original != original || !change.PreservesVisibility || change.ObservedVisibility != root || change.Replacement == original {
+			if change.Shape.Original != original || !change.Shape.PreservesVisibility || change.Shape.ObservedVisibility != root || change.Shape.Replacement == original {
 				t.Fatal("journal lost first VM observation", change)
 			}
 			enginetest.SessionSQL(t, actor, "SAVEPOINT after_copy")
 			if phase == "private_copy_truncate" {
 				visibilityTruncateInSession(t, e, actor, ref)
-				if original.Visibility != root || !change.Replacement.Visibility.Invalidated {
+				if original.Visibility != root || !change.Shape.Replacement.Visibility.Invalidated {
 					t.Fatal("private target truncated wrong incarnation")
 				}
 			} else {
@@ -256,10 +256,10 @@ func visibilityCheckCodecPublication(t *testing.T) {
 			if phase == "repeated_copy_conflict" || phase == "private_copy_truncate" {
 				enginetest.SessionSQL(t, actor, "ALTER TYPE visibility_mood RENAME VALUE 'renamed' TO 'again'")
 				later := actor.Transactions.Catalog.Storage[ref.Address]
-				if later.Original != original || !later.PreservesVisibility || later.ObservedVisibility != root || later.Replacement == change.Replacement {
+				if later.Shape.Original != original || !later.Shape.PreservesVisibility || later.Shape.ObservedVisibility != root || later.Shape.Replacement == change.Shape.Replacement {
 					t.Fatal("later genuine codec copy refreshed first observation or lost continuity", later)
 				}
-				if phase == "private_copy_truncate" && !later.Replacement.Visibility.Invalidated {
+				if phase == "private_copy_truncate" && !later.Shape.Replacement.Visibility.Invalidated {
 					t.Fatal("later codec copy lost private physical truncation")
 				}
 				change = later
@@ -278,7 +278,7 @@ func visibilityCheckCodecPublication(t *testing.T) {
 				if actor.Transactions.Catalog != nil {
 					kept, exists = actor.Transactions.Catalog.Storage[ref.Address]
 				}
-				if phase == "savepoint_keeps_copy" && (!exists || kept.ObservedVisibility != root || kept.Replacement != change.Replacement) {
+				if phase == "savepoint_keeps_copy" && (!exists || kept.Shape.ObservedVisibility != root || kept.Shape.Replacement != change.Shape.Replacement) {
 					t.Fatal("savepoint refreshed first predecessor observation", kept)
 				}
 				if phase == "savepoint_discards_copy" && exists {
@@ -302,7 +302,7 @@ func visibilityCheckCodecPublication(t *testing.T) {
 				if current.Visibility == nil || !current.Visibility.Invalidated {
 					t.Fatal("successful commit erased real physical truncation")
 				}
-				if phase == "private_copy_truncate" && (current != change.Replacement || original.Visibility != root) {
+				if phase == "private_copy_truncate" && (current != change.Shape.Replacement || original.Visibility != root) {
 					t.Fatal("publication overwrote private VM with predecessor state")
 				}
 				if phase == "savepoint_discards_copy" && (current != original || e.CatalogRead().Get(old.Address()) != old) {

@@ -15,7 +15,7 @@ func TestPrivateStorage(t *testing.T) {
 	published := &storage.Relation{Generation: 1}
 	replacement := &storage.Relation{Generation: 2}
 	store := &storage.Store{Relations: map[ids.ObjectAddress]*storage.Relation{a: published, b: published}}
-	journal := &Journal{Storage: map[ids.ObjectAddress]StorageChange{a: {Replacement: replacement}}}
+	journal := &Journal{Storage: map[ids.ObjectAddress]StorageChange{a: {Shape: storage.RowShape{Replacement: replacement}}}}
 	if got := PrivateStorage(store, nil, a); got != published {
 		t.Fatalf("nil journal storage = %p, want published %p", got, published)
 	}

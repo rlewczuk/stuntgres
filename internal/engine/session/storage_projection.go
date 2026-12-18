@@ -136,13 +136,13 @@ func ProjectPrivateSnapshotRoots(ctx context.Context, catalog *Journal, roots ma
 	var next *Journal
 	for address, shape := range catalog.Storage {
 		root, exists := roots[address]
-		if !exists || shape.Rewritten || shape.HasSnapshot || slices.Equal(root.Relation.Attributes, shape.Relation.Attributes) {
+		if !exists || shape.Shape.Rewritten || shape.HasSnapshot || slices.Equal(root.Relation.Attributes, shape.Relation.Attributes) {
 			continue
 		}
-		versions := shape.Replacement.Versions
-		if root.Storage != shape.Original || root.Ends != shape.Ends || !storage.SameVersionRoot(root.Versions, shape.Root) {
+		versions := shape.Shape.Replacement.Versions
+		if root.Storage != shape.Shape.Original || root.Ends != shape.Shape.ObservedEnds || !storage.SameVersionRoot(root.Versions, shape.Shape.Root) {
 			var err error
-			versions, err = ProjectVersions(ctx, root.Versions, root.Relation, shape.Relation, shape.Fills)
+			versions, err = ProjectVersions(ctx, root.Versions, root.Relation, shape.Relation, shape.Shape.Fills)
 			if err != nil {
 				return nil, err
 			}
@@ -191,13 +191,13 @@ func ProjectColumnShapeRoots(ctx context.Context, in ProjectColumnShapeRootsInpu
 	if in.Store.Generation == ^uint64(0) {
 		return shape, nil, nil, fmt.Errorf("stuntgres: storage generation exhausted")
 	}
-	shape.Fills = maps.Clone(shape.Fills)
-	for attribute := range shape.Fills {
+	shape.Shape.Fills = maps.Clone(shape.Shape.Fills)
+	for attribute := range shape.Shape.Fills {
 		if !in.Next.HasAttribute(attribute) {
-			delete(shape.Fills, attribute)
+			delete(shape.Shape.Fills, attribute)
 		}
 	}
-	projection, err := NewColumnProjection(in.Old, in.Next, shape.Fills)
+	projection, err := NewColumnProjection(in.Old, in.Next, shape.Shape.Fills)
 	if err != nil {
 		return shape, nil, nil, err
 	}
@@ -226,21 +226,21 @@ func ProjectColumnShapeRoots(ctx context.Context, in ProjectColumnShapeRootsInpu
 	replacement.TruncateLineage = nil
 	// A physical shape rewrite starts its own modeled visibility incarnation.
 	replacement.Visibility = nil
-	shape.PreservesVisibility = false
+	shape.Shape.PreservesVisibility = false
 	replacement.Versions, replacement.Retained, replacement.Discarded, replacement.Headers = versions, retained, discarded, headers
 	replacement.Generation++
-	shape.Replacement = &replacement
+	shape.Shape.Replacement = &replacement
 	shape.Truncated = false
 	writes, err = projection.Versions(ctx, writes)
 	if err != nil {
 		return shape, nil, nil, err
 	}
-	deletes = ProjectDeletions(deletes, shape.Replacement)
-	if in.Stable && in.SnapshotExists && !shape.Rewritten {
+	deletes = ProjectDeletions(deletes, shape.Shape.Replacement)
+	if in.Stable && in.SnapshotExists && !shape.Shape.Rewritten {
 		if slices.Equal(in.Snapshot.Relation.Attributes, in.Old.Attributes) {
 			shape.Snapshot, err = projection.Versions(ctx, in.Snapshot.Versions)
 		} else {
-			shape.Snapshot, err = ProjectVersions(ctx, in.Snapshot.Versions, in.Snapshot.Relation, in.Next, shape.Fills)
+			shape.Snapshot, err = ProjectVersions(ctx, in.Snapshot.Versions, in.Snapshot.Relation, in.Next, shape.Shape.Fills)
 		}
 		if err != nil {
 			return shape, nil, nil, err

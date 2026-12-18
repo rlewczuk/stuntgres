@@ -159,7 +159,7 @@ func TestPgvisibilityCheckDetachedPublication(t *testing.T) {
 				}
 			}()
 			change := visibilityBoundaryCopyJournal(t, e, actor, ref, old)
-			if !change.PreservesVisibility || change.ObservedVisibility != root || change.Replacement == original || change.Replacement.Visibility != root {
+			if !change.Shape.PreservesVisibility || change.Shape.ObservedVisibility != root || change.Shape.Replacement == original || change.Shape.Replacement.Visibility != root {
 				t.Fatal("not an actual preserving journal", change)
 			}
 			// The pending indexed write is on a different relation. It creates
@@ -225,7 +225,7 @@ func TestPgvisibilityCheckDetachedPublication(t *testing.T) {
 			// first final fence. Only final readmission can reject this mutation.
 			visibilityBoundarySQL(t, peer, "SELECT pg_truncate_visibility_map('visibility_boundary_heap'::regclass)")
 			empty := original.Visibility
-			if empty == root || !empty.Invalidated || change.Replacement.Visibility != root {
+			if empty == root || !empty.Invalidated || change.Shape.Replacement.Visibility != root {
 				t.Fatal("legal predecessor truncate or candidate isolation failed")
 			}
 			if e.CatalogRead().State() != base || e.Storage.Relations[ref.Address] != original || e.Storage.IndexRoots[idx.Address] != indexRoot || !storage.SameVersionRoot(auxiliary.Versions, rows) {
@@ -245,7 +245,7 @@ func TestPgvisibilityCheckDetachedPublication(t *testing.T) {
 			if e.CatalogRead().State() != base || e.Storage.Relations[ref.Address] != original || original.Visibility != empty || !empty.Invalidated || e.Storage.Relations[aux.Address] != auxiliary || !storage.SameVersionRoot(auxiliary.Versions, rows) || auxiliary.Ends != ends || auxiliary.Headers != headers || auxiliary.Generation != generation || e.Storage.IndexRoots[idx.Address] != indexRoot {
 				t.Fatal("final rejection installed catalog/heap/index prefix")
 			}
-			if root.Invalidated || root.Map.AllVisible != 1 || change.Replacement.Visibility != root {
+			if root.Invalidated || root.Map.AllVisible != 1 || change.Shape.Replacement.Visibility != root {
 				t.Fatal("retained predecessor/candidate mutated")
 			}
 			if remote != nil && (len(remote.calls) == 0 || remote.calls[len(remote.calls)-1] != "commit") {

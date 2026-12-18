@@ -65,7 +65,7 @@ func TestDriverBatchUtilityQueuedReaderPublicationOrder(t *testing.T) {
 			unchanged := e.Catalog.State == catalog && e.Storage.Relations[table.Address] == store && e.Visibility.CommitSeq() == frontier && len(e.Catalog.State.MustRelation(table.Address).Columns) == 1
 			private := e.PrivateCatalogLocked(owner.Transactions.Catalog)
 			e.Mu.Unlock()
-			if !unchanged || len(private.MustRelation(table.Address).Columns) != 2 || owner.Transactions.Catalog.Storage[table.Address].Replacement == store {
+			if !unchanged || len(private.MustRelation(table.Address).Columns) != 2 || owner.Transactions.Catalog.Storage[table.Address].Shape.Replacement == store {
 				t.Fatal("queued observer did not see distinct real candidate and committed roots")
 			}
 			select {

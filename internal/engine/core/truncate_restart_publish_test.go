@@ -108,12 +108,12 @@ func TestTruncateRestartPublication(t *testing.T) {
 	enginetest.SequenceScalar(t, s, "SELECT nextval('p_id_seq')", 1)
 	truncateUnitExecute(t, e, s, truncateRestartUnitAST("p", "q"))
 	second := s.Transactions.Catalog
-	if first.Generators[ps.Address] == second.Generators[ps.Address] || second.Originals[ps.Address] != oldD || second.Storage[p.Address].Original != oldP || second.Storage[q.Address].Original != oldQ || e.Storage.Sequences[ps.Address] != oldPS || oldPS.Last != 3 || e.Storage.Sequences[qs.Address] != oldQS {
+	if first.Generators[ps.Address] == second.Generators[ps.Address] || second.Originals[ps.Address] != oldD || second.Storage[p.Address].Shape.Original != oldP || second.Storage[q.Address].Shape.Original != oldQ || e.Storage.Sequences[ps.Address] != oldPS || oldPS.Last != 3 || e.Storage.Sequences[qs.Address] != oldQS {
 		t.Fatal("repeat lost originals or mutated live binding")
 	}
 	frontier := e.Visibility.CommitSeq()
 	enginetest.TransactionEnd(t, s, tx, true)
-	if e.Visibility.CommitSeq() != frontier+1 || e.Storage.Sequences[ps.Address] != second.Generators[ps.Address] || e.Storage.Sequences[qs.Address] != second.Generators[qs.Address] || e.Storage.Relations[p.Address] != second.Storage[p.Address].Replacement || e.Storage.Relations[q.Address] != second.Storage[q.Address].Replacement {
+	if e.Visibility.CommitSeq() != frontier+1 || e.Storage.Sequences[ps.Address] != second.Generators[ps.Address] || e.Storage.Sequences[qs.Address] != second.Generators[qs.Address] || e.Storage.Relations[p.Address] != second.Storage[p.Address].Shape.Replacement || e.Storage.Relations[q.Address] != second.Storage[q.Address].Shape.Replacement {
 		t.Fatal("explicit commit did not install combined candidate once")
 	}
 	enginetest.SequenceScalar(t, peer, "SELECT nextval('p_id_seq')", 1)

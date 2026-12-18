@@ -59,7 +59,7 @@ func TestAlterAddColumnGeneratedCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	shape := scope.Catalog.Storage[ref.Address]
-	if shape.Replacement == store || shape.Replacement.Generation != store.Generation+1 {
+	if shape.Shape.Replacement == store || shape.Shape.Replacement.Generation != store.Generation+1 {
 		t.Fatal("no actual private rewrite")
 	}
 	cancel()
@@ -153,10 +153,10 @@ func addGeneratedFTSProviderFences(t *testing.T, pruned bool) {
 	}
 	candidate := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
 	shape := scope.Catalog.Storage[ref.Address]
-	if !shape.Rewritten || shape.Replacement == sourceStore || len(shape.Replacement.Versions) != 2 || candidate.ColumnMeta.Generations[3].OID == 0 {
+	if !shape.Shape.Rewritten || shape.Shape.Replacement == sourceStore || len(shape.Shape.Replacement.Versions) != 2 || candidate.ColumnMeta.Generations[3].OID == 0 {
 		t.Fatal("FTS ADD did not retain the real populated rewrite")
 	}
-	for _, row := range shape.Replacement.Versions {
+	for _, row := range shape.Shape.Replacement.Versions {
 		if len(row.Values) != 3 || row.Values[2].IsNull() || row.Values[2].Type() != candidate.Columns[2].Usage.Type {
 			t.Fatal("FTS rewrite lost its generated payload")
 		}
@@ -384,10 +384,10 @@ func TestAlterAddColumnGeneratedPreparedInheritance(t *testing.T) {
 		candidate := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
 		shape := scope.Catalog.Storage[ref.Address]
 		source := e.Storage.Relations[ref.Address]
-		if len(candidate.Columns) != 2 || candidate.ColumnMeta.Generations[2].Kind != catalog.GenerationStored || candidate.ColumnMeta.Generations[2].OID == 0 || shape.Replacement.Generation != source.Generation+1 {
+		if len(candidate.Columns) != 2 || candidate.ColumnMeta.Generations[2].Kind != catalog.GenerationStored || candidate.ColumnMeta.Generations[2].OID == 0 || shape.Shape.Replacement.Generation != source.Generation+1 {
 			t.Fatal("recursive prepared candidate lost recipe/rewrite")
 		}
-		for _, row := range shape.Replacement.Versions {
+		for _, row := range shape.Shape.Replacement.Versions {
 			a, ae := row.Values[0].Integer()
 			b, be := row.Values[1].Integer()
 			if ae != nil || be != nil || b != a+1 {

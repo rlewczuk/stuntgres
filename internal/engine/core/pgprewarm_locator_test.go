@@ -138,10 +138,10 @@ func TestPgPrewarmPrivateLocator(t *testing.T) {
  staged := actor.Transactions.Catalog.Storage[ref.Address]
  e.Mu.Unlock()
  actor.Transactions.Mu.Unlock()
- if pendingCount != 1 || privateRows != 0 || privateGeneration != first.generation || !staged.Rewritten || staged.Replacement != first.store || staged.Original != committed.store { t.Fatal("missing exact admitted storage/generation and pending-row authority", pendingCount, privateRows, privateGeneration, staged) }
+ if pendingCount != 1 || privateRows != 0 || privateGeneration != first.generation || !staged.Shape.Rewritten || staged.Shape.Replacement != first.store || staged.Shape.Original != committed.store { t.Fatal("missing exact admitted storage/generation and pending-row authority", pendingCount, privateRows, privateGeneration, staged) }
  enginetest.SessionSQL(t, actor, "COMMIT")
  published := prewarmPrivateIdentity(t, e, actor, ref.Address)
- if published.node == 0 || published.node == committed.node || published.store != first.store || published.store != staged.Replacement { t.Fatal("commit failed fresh locator or exact accepted store retention", published, first) }
+ if published.node == 0 || published.node == committed.node || published.store != first.store || published.store != staged.Shape.Replacement { t.Fatal("commit failed fresh locator or exact accepted store retention", published, first) }
  if published.generation != privateGeneration+1 { t.Fatal("pending INSERT did not advance row-root generation exactly once", published.generation, privateGeneration) }
  actor.Transactions.Mu.Lock()
  journalCleared := actor.Transactions.Catalog == nil

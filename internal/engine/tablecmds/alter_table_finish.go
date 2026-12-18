@@ -358,7 +358,7 @@ func (r *alterTableRun) planPhysical() (AlterTablePhysical, error) {
 	}
 	r.storageOwner = r.old
 	if accumulated, exists := r.changes.Storage[r.ref.Address]; r.physicalRows && exists {
-		r.shape, r.store, r.storageOwner = accumulated, accumulated.Replacement, accumulated.Relation
+		r.shape, r.store, r.storageOwner = accumulated, accumulated.Shape.Replacement, accumulated.Relation
 	}
 	if r.old.RelationKind.Stored() {
 		r.rewriteReason = table.AlterEventRewriteReason(r.transformations, r.storedReplacements, perRowAdd)

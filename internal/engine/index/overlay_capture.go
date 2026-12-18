@@ -47,7 +47,7 @@ func SelectOverlayCapturesLocked(
 		}
 		old, existed := staged.Base.Relation(parent.Address())
 		shape, replaced := c.Storage[parent.Address()]
-		storageChanged := replaced && shape.Replacement != session.PrivateStorage(published, owner, parent.Address())
+		storageChanged := replaced && shape.Shape.Replacement != session.PrivateStorage(published, owner, parent.Address())
 		if !storageChanged && staged.Get(a) == nil && stage.Rebuilds[a] == nil && (!existed || slices.Equal(old.Attributes, parent.Attributes)) {
 			continue
 		}

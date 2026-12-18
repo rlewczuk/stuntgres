@@ -191,7 +191,7 @@ func TestFDWSQLValidatorJournalOwnership(t *testing.T) {
 				// Initial rows belong to statement Stage.Rows; StorageChange
 				// retains the private empty heap to receive them at root Finish.
 				rows := scope.Stage.Rows[relation.Address()]
-				if storage.Relation != relation || storage.Replacement == nil || len(rows) != 1 || len(rows[0].Values) != 1 {
+				if storage.Relation != relation || storage.Shape.Replacement == nil || len(rows) != 1 || len(rows[0].Values) != 1 {
 					t.Fatalf("missing concrete staged storage/row witness: storage=%+v rows=%+v", storage, rows)
 				}
 				if got, err := rows[0].Values[0].Integer(); err != nil || got != 7 {
@@ -224,8 +224,8 @@ func TestFDWSQLValidatorJournalOwnership(t *testing.T) {
 					if got, ok := journal.Storage[relation.Address()]; !ok || !reflect.DeepEqual(got, storage) {
 						t.Errorf("staged storage change: got %+v (recorded=%t), want %+v", got, ok, storage)
 					}
-					if privateStorage != storage.Replacement {
-						t.Errorf("private storage backing: got %p, want %p", privateStorage, storage.Replacement)
+					if privateStorage != storage.Shape.Replacement {
+						t.Errorf("private storage backing: got %p, want %p", privateStorage, storage.Shape.Replacement)
 					}
 					if got := scope.Stage.Rows[relation.Address()]; len(got) != 1 || len(got[0].Values) != 1 || got[0].Row != rows[0].Row || got[0].Version != rows[0].Version || !sqltype.SameDatum(got[0].Values[0], rows[0].Values[0]) {
 						t.Errorf("staged row identity/datum: got %+v, want %+v", got, rows)

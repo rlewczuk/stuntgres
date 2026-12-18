@@ -42,7 +42,7 @@ func temporaryCatalogCandidate(t *testing.T, action parser.OnCommitAction) (*cor
 	e.Mu.Lock()
 	e.CatalogChangeLocked(c, namespace.Address(), namespace)
 	e.CatalogChangeLocked(c, table.Address(), table)
-	c.Storage[table.Address()] = session.StorageChange{Replacement: &storage.Relation{}, Relation: table}
+	c.Storage[table.Address()] = session.StorageChange{Shape: storage.RowShape{Replacement: &storage.Relation{}}, Relation: table}
 	e.Mu.Unlock()
 	return e, op, c, table
 }
@@ -52,14 +52,14 @@ func TestCatalogTemporaryStorageAbsence(t *testing.T) {
 	if err := e.CatalogPreflightLocked(c); err != nil {
 		t.Fatal(err)
 	}
-	if c.Storage[table.Address()].Original != nil || e.Storage.Relations[table.Address()] != nil {
+	if c.Storage[table.Address()].Shape.Original != nil || e.Storage.Relations[table.Address()] != nil {
 		t.Fatal("invented committed predecessor")
 	}
 	mark := c.Clone()
 	replacement := *table
 	replacement.OnCommit = parser.OnCommitDrop
 	e.CatalogChangeLocked(c, table.Address(), &replacement)
-	if mark.Descriptors[table.Address()] != table || mark.Storage[table.Address()].Replacement != c.Storage[table.Address()].Replacement {
+	if mark.Descriptors[table.Address()] != table || mark.Storage[table.Address()].Shape.Replacement != c.Storage[table.Address()].Shape.Replacement {
 		t.Fatal("savepoint descriptor/action/store rewritten")
 	}
 	e.Mu.Lock()
@@ -108,7 +108,7 @@ func TestTemporaryTableCommitCandidate(t *testing.T) {
 				t.Fatal("preserve changed roots")
 			}
 		case parser.OnCommitDelete:
-			if next == c || len(nextWrites[table.Address()]) != 0 || next.Storage[table.Address()].Replacement == c.Storage[table.Address()].Replacement || next.Descriptors[table.Address()] != table {
+			if next == c || len(nextWrites[table.Address()]) != 0 || next.Storage[table.Address()].Shape.Replacement == c.Storage[table.Address()].Shape.Replacement || next.Descriptors[table.Address()] != table {
 				t.Fatal("delete did not prepare isolated empty store")
 			}
 		case parser.OnCommitDrop:

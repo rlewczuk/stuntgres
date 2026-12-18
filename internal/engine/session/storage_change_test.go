@@ -17,9 +17,9 @@ func fillKeys(fills map[int32]sqltype.Value) []int32 {
 
 func TestStorageChangeMergeFillsReplacesSharedMap(t *testing.T) {
 	shared := map[int32]sqltype.Value{1: {}, 2: {}}
-	change := StorageChange{Fills: shared}
+	change := StorageChange{Shape: storage.RowShape{Fills: shared}}
 	change.MergeFills(map[int32]sqltype.Value{3: {}}, &catalog.Relation{Attributes: []int32{1, 3}})
-	if got := fillKeys(change.Fills); !slices.Equal(got, []int32{1, 3}) {
+	if got := fillKeys(change.Shape.Fills); !slices.Equal(got, []int32{1, 3}) {
 		t.Fatalf("merged fills = %v, want [1 3]", got)
 	}
 	if got := fillKeys(shared); !slices.Equal(got, []int32{1, 2}) {
@@ -30,12 +30,12 @@ func TestStorageChangeMergeFillsReplacesSharedMap(t *testing.T) {
 func TestStorageChangeMergeFillsWithoutFillsKeepsNil(t *testing.T) {
 	var change StorageChange
 	change.MergeFills(nil, &catalog.Relation{Attributes: []int32{1}})
-	if change.Fills != nil {
-		t.Fatalf("fills = %v, want nil", change.Fills)
+	if change.Shape.Fills != nil {
+		t.Fatalf("fills = %v, want nil", change.Shape.Fills)
 	}
 	change.MergeFills(map[int32]sqltype.Value{2: {}}, &catalog.Relation{Attributes: []int32{1}})
-	if change.Fills == nil || len(change.Fills) != 0 {
-		t.Fatalf("fills of dropped attribute = %v, want an empty map", change.Fills)
+	if change.Shape.Fills == nil || len(change.Shape.Fills) != 0 {
+		t.Fatalf("fills of dropped attribute = %v, want an empty map", change.Shape.Fills)
 	}
 }
 
@@ -73,24 +73,26 @@ func TestRecordRowShapesRewriteRetiresFills(t *testing.T) {
 			journal := NewJournal()
 			address := relation.Address()
 			journal.Storage[address] = StorageChange{
-				Original: original, Root: root, Ends: ends, Replacement: original,
-				Fills:    map[int32]sqltype.Value{2: rewriteFillValue(t, -1), 3: rewriteFillValue(t, 7)},
+				Shape: storage.RowShape{
+					Original: original, Root: root, ObservedEnds: ends, Replacement: original,
+					Fills: map[int32]sqltype.Value{2: rewriteFillValue(t, -1), 3: rewriteFillValue(t, 7)},
+				},
 				Snapshot: []storage.RowVersion{{Row: 1, Version: 10}}, HasSnapshot: true,
 			}
 			journal.RecordRowShapes(map[ids.ObjectAddress]storage.RowShape{
 				address: {Replacement: replacement, Rewritten: true, Frontier: 42},
 			}, &candidate)
 			got := journal.Storage[address]
-			if got.Fills != nil || got.Snapshot != nil || got.HasSnapshot {
+			if got.Shape.Fills != nil || got.Snapshot != nil || got.HasSnapshot {
 				t.Fatalf("rewrite retained fills or snapshot: %#v", got)
 			}
-			if got.Replacement != replacement || !got.Rewritten || got.Frontier != 42 || got.Relation != relation {
+			if got.Shape.Replacement != replacement || !got.Shape.Rewritten || got.Shape.Frontier != 42 || got.Relation != relation {
 				t.Fatalf("rewrite publication = %#v", got)
 			}
-			if got.Original != original || got.Ends != ends || len(got.Root) != len(root) {
+			if got.Shape.Original != original || got.Shape.ObservedEnds != ends || len(got.Shape.Root) != len(root) {
 				t.Fatalf("first predecessor changed: %#v", got)
 			}
-			if len(root) != 0 && &got.Root[0] != &root[0] {
+			if len(root) != 0 && &got.Shape.Root[0] != &root[0] {
 				t.Fatal("first predecessor root replaced")
 			}
 		})
@@ -111,8 +113,11 @@ func TestRecordRowShapesRewritePreservesEarlierJournal(t *testing.T) {
 	ends := &storage.DeletionRoot{}
 	earlier := NewJournal()
 	earlier.Storage[address] = StorageChange{
-		Original: original, Root: root, Ends: ends, Replacement: original,
-		Fills: shared, Snapshot: snapshot, HasSnapshot: true,
+		Shape: storage.RowShape{
+			Original: original, Root: root, ObservedEnds: ends, Replacement: original,
+			Fills: shared,
+		},
+		Snapshot: snapshot, HasSnapshot: true,
 	}
 	for _, replacement := range []*storage.Relation{original, {Versions: root}} {
 		ordinary := earlier.Clone()
@@ -120,10 +125,10 @@ func TestRecordRowShapesRewritePreservesEarlierJournal(t *testing.T) {
 			address: {Original: original, Replacement: replacement},
 		}, &candidate)
 		got := ordinary.Storage[address]
-		if !got.HasSnapshot || &got.Snapshot[0] != &snapshot[0] || len(got.Fills) != 1 {
+		if !got.HasSnapshot || &got.Snapshot[0] != &snapshot[0] || len(got.Shape.Fills) != 1 {
 			t.Fatal("non-rewrite retired fills or stable snapshot")
 		}
-		if value, err := got.Fills[2].Integer(); err != nil || value != -1 {
+		if value, err := got.Shape.Fills[2].Integer(); err != nil || value != -1 {
 			t.Fatal("non-rewrite changed fill", value, err)
 		}
 	}
@@ -140,13 +145,13 @@ func TestRecordRowShapesRewritePreservesEarlierJournal(t *testing.T) {
 	added := current.Storage[address]
 	added.MergeFills(map[int32]sqltype.Value{3: fresh}, relation)
 	current.Storage[address] = added
-	if !added.Rewritten || added.Frontier != 42 || len(added.Fills) != 1 {
+	if !added.Shape.Rewritten || added.Shape.Frontier != 42 || len(added.Shape.Fills) != 1 {
 		t.Fatalf("later ADD lost fresh fill or rewrite history: %#v", added)
 	}
-	if value, err := added.Fills[3].Integer(); err != nil || value != 7 {
+	if value, err := added.Shape.Fills[3].Integer(); err != nil || value != 7 {
 		t.Fatal("later ADD changed fresh default", value, err)
 	}
-	if afterRewrite.Storage[address].Fills != nil {
+	if afterRewrite.Storage[address].Shape.Fills != nil {
 		t.Fatal("later ADD mutated earlier rewrite journal")
 	}
 	beforeNext := current.Clone()
@@ -155,21 +160,21 @@ func TestRecordRowShapesRewritePreservesEarlierJournal(t *testing.T) {
 		address: {Replacement: next, Rewritten: true, Frontier: 84},
 	}, &candidate)
 	got := current.Storage[address]
-	if got.Fills != nil || got.Frontier != 84 || got.Replacement != next || got.Snapshot != nil || got.HasSnapshot {
+	if got.Shape.Fills != nil || got.Shape.Frontier != 84 || got.Shape.Replacement != next || got.Snapshot != nil || got.HasSnapshot {
 		t.Fatalf("next rewrite did not retire current fills: %#v", got)
 	}
-	if got.Original != original || got.Ends != ends || &got.Root[0] != &root[0] {
+	if got.Shape.Original != original || got.Shape.ObservedEnds != ends || &got.Shape.Root[0] != &root[0] {
 		t.Fatal("rewrite sequence changed first predecessor")
 	}
-	if value, err := beforeNext.Storage[address].Fills[3].Integer(); err != nil || value != 7 {
+	if value, err := beforeNext.Storage[address].Shape.Fills[3].Integer(); err != nil || value != 7 {
 		t.Fatal("next rewrite mutated predecessor fill", value, err)
 	}
 	old := earlier.Storage[address]
 	if !old.HasSnapshot || &old.Snapshot[0] != &snapshot[0] || snapshot[0].Version != 11 ||
-		old.Replacement != original || &old.Root[0] != &root[0] || root[0].Version != 10 {
+		old.Shape.Replacement != original || &old.Shape.Root[0] != &root[0] || root[0].Version != 10 {
 		t.Fatal("rewrite mutated earlier journal or shared snapshot/root")
 	}
-	if value, err := shared[2].Integer(); err != nil || value != -1 || len(shared) != 1 || len(old.Fills) != 1 {
+	if value, err := shared[2].Integer(); err != nil || value != -1 || len(shared) != 1 || len(old.Shape.Fills) != 1 {
 		t.Fatal("rewrite mutated shared fill map", value, err)
 	}
 }

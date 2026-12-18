@@ -47,3 +47,50 @@ func (s RowShape) Matches(current *Relation) bool {
 func (s RowShape) MatchesWithEnds(current *Relation) bool {
 	return s.Matches(current) && s.Original.Ends == s.ObservedEnds
 }
+
+// VisibilityPreflight reports whether current still satisfies the observed
+// predecessor fence of a physical preserving-copy publication. Only a first
+// actual codec copy fences its observed VM root and auxiliary facts; every
+// other change accepts current.
+func (s RowShape) VisibilityPreflight(current *Relation) bool {
+	if !(s.PreservesVisibility &&
+		!s.Rewritten &&
+		s.Original != nil &&
+		s.Replacement != nil &&
+		s.Replacement != s.Original &&
+		s.Replacement.Generation == s.Generation) {
+		return true
+	}
+	return current == s.Original &&
+		current.Visibility == s.ObservedVisibility &&
+		current.Auxiliary == s.ObservedAuxiliary
+}
+
+// MatchesJournal reports whether current is still the observed predecessor
+// under the temporary-session and prepare fences: the same store, generation,
+// deletion ends and row root, plus the preserving-copy visibility fence.
+func (s RowShape) MatchesJournal(current *Relation) bool {
+	return current == s.Original &&
+		current != nil &&
+		current.Generation == s.Generation &&
+		current.Ends == s.ObservedEnds &&
+		!(s.PreservesVisibility &&
+			!s.Rewritten &&
+			s.Replacement != nil &&
+			s.Replacement != s.Original &&
+			s.Replacement.Generation == s.Generation &&
+			(current.Visibility != s.ObservedVisibility || current.Auxiliary != s.ObservedAuxiliary)) &&
+		SameVersionRoot(current.Versions, s.Root)
+}
+
+// MatchesPredecessor reports whether current is still the observed
+// predecessor for catalog preflight: same store, generation, deletion ends and
+// row root. It accepts an absent predecessor, where a new relation has neither
+// original nor store, and omits the physical-publication visibility fence.
+func (s RowShape) MatchesPredecessor(current *Relation) bool {
+	return current == s.Original &&
+		(current == nil ||
+			(current.Generation == s.Generation &&
+				current.Ends == s.ObservedEnds &&
+				SameVersionRoot(current.Versions, s.Root)))
+}

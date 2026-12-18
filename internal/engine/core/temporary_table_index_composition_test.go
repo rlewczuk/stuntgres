@@ -196,7 +196,7 @@ func TestTemporaryTableIndexComposition(t *testing.T) {
 			if stage.Get(idx.Address()) != final {
 				t.Fatal("coherent validation evolved again")
 			}
-			if changes.Originals[idx.Address()] != idx || changes.Storage[survivor.Address()].Original != before || !storage.SameVersionRoot(changes.Storage[survivor.Address()].Root, oldRows) || changes.Storage[survivor.Address()].Ends != before.Ends || changes.Storage[survivor.Address()].Generation != before.Generation {
+			if changes.Originals[idx.Address()] != idx || changes.Storage[survivor.Address()].Shape.Original != before || !storage.SameVersionRoot(changes.Storage[survivor.Address()].Shape.Root, oldRows) || changes.Storage[survivor.Address()].Shape.ObservedEnds != before.Ends || changes.Storage[survivor.Address()].Shape.Generation != before.Generation {
 				t.Fatal("original publication predecessor lost")
 			}
 			root := index.JournalIndexesOrZero(changes).UniqueRoots[idx.Address()]

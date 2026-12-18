@@ -68,7 +68,7 @@ func (s *StatementScope) retainSnapshotTargetRootsLocked(e *Engine) {
 			return
 		}
 		// Private schema projections keep their existing snapshot owner.
-		if changes := s.PendingCatalog(); changes != nil && changes.Storage[address].Rewritten {
+		if changes := s.PendingCatalog(); changes != nil && changes.Storage[address].Shape.Rewritten {
 			return
 		}
 		stored := e.PrivateStorageLocked(s.PendingCatalog(), address)

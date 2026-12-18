@@ -68,14 +68,14 @@ func TestAlterGeneratedExpressionPublication(t *testing.T) {
 				}
 				shape := scope.Catalog.Storage[ref.Address]
 				if drop {
-					if len(candidate.ColumnMeta.Generations) != 0 || shape.Replacement != store {
+					if len(candidate.ColumnMeta.Generations) != 0 || shape.Shape.Replacement != store {
 						t.Fatal("DROP rewrote source storage")
 					}
 				} else {
-					if shape.Replacement == store || candidate.ColumnMeta.Generations[2].OID == old.ColumnMeta.Generations[2].OID {
+					if shape.Shape.Replacement == store || candidate.ColumnMeta.Generations[2].OID == old.ColumnMeta.Generations[2].OID {
 						t.Fatal("SET lacked detached rewrite/definition")
 					}
-					for i, r := range shape.Replacement.Versions {
+					for i, r := range shape.Shape.Replacement.Versions {
 						n, err := r.Values[1].Integer()
 						if err != nil || n != int64(i+3) {
 							t.Fatal(n, err)

@@ -28,7 +28,7 @@ func TestTruncateReplayPrivateGraphVeto(t *testing.T) {
 			truncateReplayRetain(t, e, s, false, "p")
 			enginetest.SessionSQL(t, s, "SAVEPOINT edge_prefix")
 			parent := s.Transactions.Catalog
-			root := parent.Storage[p.Address].Replacement
+			root := parent.Storage[p.Address].Shape.Replacement
 			query := "CREATE TABLE late_child(id INT REFERENCES p)"
 			if kind == "inheritance" {
 				query = "CREATE TABLE late_child() INHERITS(p)"
@@ -40,7 +40,7 @@ func TestTruncateReplayPrivateGraphVeto(t *testing.T) {
 			if err != (catalog.Conflict{}) {
 				t.Fatal("later private incoming edge escaped retained graph", err)
 			}
-			if s.Transactions.Catalog != parent || parent.Storage[p.Address].Replacement != root || e.Storage.Relations[p.Address] != oldP || e.Storage.Relations[q.Address] != oldQ || len(oldP.Versions) != 2 || oldP.TruncateLineage != nil {
+			if s.Transactions.Catalog != parent || parent.Storage[p.Address].Shape.Replacement != root || e.Storage.Relations[p.Address] != oldP || e.Storage.Relations[q.Address] != oldQ || len(oldP.Versions) != 2 || oldP.TruncateLineage != nil {
 				t.Fatal("failed private graph change published or mutated admitted prefix")
 			}
 			enginetest.TransactionEnd(t, s, tx, false)
@@ -256,7 +256,7 @@ func TestTruncateReplayPLExceptionRoots(t *testing.T) {
 	enginetest.SessionSQL(t, s, "INSERT INTO p VALUES(55)")
 	retained := enginetest.SessionSQL(t, s, "SELECT id FROM p")
 	parent := s.Transactions.Catalog
-	parentRoot := parent.Storage[p.Address].Replacement
+	parentRoot := parent.Storage[p.Address].Shape.Replacement
 	fences := len(parent.Fences)
 	writes := s.Transactions.Writes[p.Address]
 	enginetest.SessionSQL(t, s, `DO $$ BEGIN
@@ -269,7 +269,7 @@ func TestTruncateReplayPLExceptionRoots(t *testing.T) {
 			PERFORM 1;
 		END;
 	END $$`)
-	if s.Transactions.Catalog != parent || parent.Storage[p.Address].Replacement != parentRoot || len(parent.Fences) != fences || !storage.SameVersionRoot(s.Transactions.Writes[p.Address], writes) {
+	if s.Transactions.Catalog != parent || parent.Storage[p.Address].Shape.Replacement != parentRoot || len(parent.Fences) != fences || !storage.SameVersionRoot(s.Transactions.Writes[p.Address], writes) {
 		t.Fatal("real procedural rollback lost enclosing graph journal/write/storage roots")
 	}
 	e.Mu.Lock()
@@ -290,7 +290,7 @@ func TestTruncateReplayPLExceptionRoots(t *testing.T) {
 	enginetest.TransactionRows(t, s, "SELECT id FROM p", 77)
 	truncateUnitExecute(t, e, s, truncateUnitAST("p"))
 	enginetest.SessionSQL(t, s, "INSERT INTO p VALUES(88)")
-	if parent.Storage[p.Address].Replacement != parentRoot || len(parent.Fences) != fences || len(writes) != 1 || parent == s.Transactions.Catalog {
+	if parent.Storage[p.Address].Shape.Replacement != parentRoot || len(parent.Fences) != fences || len(writes) != 1 || parent == s.Transactions.Catalog {
 		t.Fatal("successful procedural release/reappend mutated saved parent authority or rows")
 	}
 	if got := enginetest.Tuples(retained); !reflect.DeepEqual(got, [][]driver.Value{{int64(55)}}) {

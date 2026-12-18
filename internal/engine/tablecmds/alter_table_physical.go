@@ -223,14 +223,14 @@ func finishAlterPhysical(
 			return core.Result{}, err
 		}
 		versions, ends = replacement.Versions, replacement.Ends
-		shape.Rewritten, shape.Frontier = true, frontier
+		shape.Shape.Rewritten, shape.Shape.Frontier = true, frontier
 		shape.Snapshot, shape.HasSnapshot = nil, false
 	} else if physicalRows && !slices.Equal(storageOwner.Attributes, next.Attributes) {
 		shape, projectedWrites, projectedDeletes, err = projectColumnShape(scope, storageOwner, next, store, shape, snapshot, snapshotExists)
 		if err != nil {
 			return core.Result{}, err
 		}
-		replacement = shape.Replacement
+		replacement = shape.Shape.Replacement
 		versions, ends = replacement.Versions, replacement.Ends
 	}
 	preservesVisibility := false
@@ -358,7 +358,7 @@ func finishAlterPhysical(
 				OwnProjected:        true,
 				Rewritten:           rewrite,
 				Frontier:            frontier,
-				Fills:               shape.Fills,
+				Fills:               shape.Shape.Fills,
 			},
 		}
 		stage.Alter.RowSources = map[ids.ObjectAddress]*catalog.Relation{ref.Address: storageOwner}

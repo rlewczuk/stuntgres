@@ -217,10 +217,10 @@ func AlterStorageShape(
 	additions int,
 	physicalRows, attachments bool,
 ) (_ session.StorageChange, record, metadataOnly bool) {
-	if shape.Replacement != replacement {
+	if shape.Shape.Replacement != replacement {
 		shape.Truncated = false
 	}
-	shape.Replacement, shape.Relation = replacement, next
+	shape.Shape.Replacement, shape.Relation = replacement, next
 	metadataOnly = !changedValues && additions == 0 && slices.Equal(old.Attributes, next.Attributes)
 	return shape, physicalRows && (!attachments || !metadataOnly), metadataOnly
 }

@@ -181,7 +181,7 @@ func (e *Engine) logicalBufferReadKeyLocked(scope *StatementScope, view catalog.
 	if relation.SQLIndex != nil {
 		owner = relation.SQLIndex.Parent
 	}
-	if journal := scope.PendingCatalog(); journal != nil && journal.Storage[owner].Rewritten {
+	if journal := scope.PendingCatalog(); journal != nil && journal.Storage[owner].Shape.Rewritten {
 		return logicalBufferKey{}, nil
 	}
 	key, eligible := logicalBufferIdentity(view, relation)

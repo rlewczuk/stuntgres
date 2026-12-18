@@ -84,14 +84,14 @@ func TestConstraintRenamePrivateRoots(t *testing.T) {
 	parent := earlier.Descriptors[ref.Address].(*catalog.Relation)
 	idx := parent.Constraints.Unique[0].Index
 	root := index.JournalIndexesOrZero(earlier).UniqueRoots[idx]
-	storage := earlier.Storage[ref.Address].Replacement
+	storage := earlier.Storage[ref.Address].Shape.Replacement
 	if root == nil || storage == nil {
 		t.Fatal("TYPE did not establish genuine private roots")
 	}
 	enginetest.SessionSQL(t, s, "SAVEPOINT saved")
 	enginetest.SessionSQL(t, s, "ALTER TABLE t RENAME CONSTRAINT old TO new")
 	renamed := s.Transactions.Catalog
-	if renamed == earlier || index.JournalIndexesOrZero(renamed).UniqueRoots[idx] != root || renamed.Storage[ref.Address].Replacement != storage || earlier.Descriptors[idx].Name() != "old" {
+	if renamed == earlier || index.JournalIndexesOrZero(renamed).UniqueRoots[idx] != root || renamed.Storage[ref.Address].Shape.Replacement != storage || earlier.Descriptors[idx].Name() != "old" {
 		t.Fatal("rename copied/mutated prior private roots")
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO saved")

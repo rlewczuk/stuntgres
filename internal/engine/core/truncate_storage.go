@@ -100,31 +100,34 @@ func (s *StatementScope) stageTruncate() error {
 				break
 			}
 			shape = session.StorageChange{
-				Original:           original,
-				Root:               original.Versions,
-				Ends:               original.Ends,
-				ObservedVisibility: original.Visibility,
-				ObservedAuxiliary:  original.Auxiliary,
-				Generation:         original.Generation,
+				Shape: storage.RowShape{
+					Original:           original,
+					Root:               original.Versions,
+					ObservedLength:     len(original.Versions),
+					ObservedEnds:       original.Ends,
+					ObservedVisibility: original.Visibility,
+					ObservedAuxiliary:  original.Auxiliary,
+					Generation:         original.Generation,
+				},
 			}
 		}
 		// Do not bridge a preceding ordinary private storage rewrite. The marker
 		// means the entire transition from the first committed predecessor is pure.
-		shape.Truncated = !exists || shape.Truncated || shape.Replacement == shape.Original
+		shape.Truncated = !exists || shape.Truncated || shape.Shape.Replacement == shape.Shape.Original
 		shape.TruncateScanReset = true
 		lineage := store.TruncateLineage
 		if lineage == nil {
 			lineage = &storage.TruncateLineage{}
 		}
-		shape.Replacement = &storage.Relation{Generation: store.Generation + 1, TruncateLineage: lineage}
-		shape.PreservesVisibility = false
+		shape.Shape.Replacement = &storage.Relation{Generation: store.Generation + 1, TruncateLineage: lineage}
+		shape.Shape.PreservesVisibility = false
 		shape.Relation = d
-		shape.Rewritten, shape.Frontier = true, e.Visibility.CommitSeq()
+		shape.Shape.Rewritten, shape.Shape.Frontier = true, e.Visibility.CommitSeq()
 		shape.Snapshot, shape.HasSnapshot = nil, false
-		shape.Fills = nil
+		shape.Shape.Fills = nil
 		changes.Storage[ref.Address] = shape
 		if resetStatistics {
-			e.resetImportedRelationStatisticsLocked(changes, d, storage.ImportedRelationStatistics{Mask: storage.RelationStatisticsAll, Tuples: -1}, shape.Replacement)
+			e.resetImportedRelationStatisticsLocked(changes, d, storage.ImportedRelationStatistics{Mask: storage.RelationStatisticsAll, Tuples: -1}, shape.Shape.Replacement)
 		}
 		e.fenceEmptyIndexStorageLocked(auth.Catalog.State(), changes, ref.Address)
 		if err = e.SerializableWriteLocked(s, ref, []visibility.SerializableWrite{{Rewrite: true}}); err != nil {
@@ -167,7 +170,7 @@ func (s *StatementScope) stageTruncate() error {
 				changes,
 				stage.recordIndexCandidate,
 				address,
-				changes.Storage[address].Replacement,
+				changes.Storage[address].Shape.Replacement,
 			); err != nil {
 				return err
 			}

@@ -195,14 +195,14 @@ func stagePrivateColumnShapeMetadata(
 	}
 	in.Changes.Storage[in.Old.Address()] = shape
 	var transported bool
-	writes, transported, err = TransportIndexLayouts(evaluation, in.Stage, in.Changes, in.Next, store, shape.Replacement, sourceWrites, writes)
+	writes, transported, err = TransportIndexLayouts(evaluation, in.Stage, in.Changes, in.Next, store, shape.Shape.Replacement, sourceWrites, writes)
 	if err != nil {
 		return nil, nil, false, err
 	}
-	if err = index.PrepareAlterIndexRoots(evaluation, in.Changes, in.Stage.Base, in.Next, shape.Replacement, nil, false); err != nil {
+	if err = index.PrepareAlterIndexRoots(evaluation, in.Changes, in.Stage.Base, in.Next, shape.Shape.Replacement, nil, false); err != nil {
 		return nil, nil, false, err
 	}
-	return writes, deletes, shape.Replacement != store || transported, nil
+	return writes, deletes, shape.Shape.Replacement != store || transported, nil
 }
 
 // captureColumnShapeStorageLocked is the lock window of stagePrivateColumnShapeMetadata.
@@ -220,14 +220,17 @@ func captureColumnShapeStorageLocked(in stagePrivateColumnShapeMetadataInput, e 
 			return nil, session.StorageChange{}, fmt.Errorf("stuntgres: relation storage descriptor is missing")
 		}
 		shape = session.StorageChange{
-			Original:           original,
-			Root:               original.Versions,
-			Ends:               original.Ends,
-			ObservedVisibility: original.Visibility,
-			ObservedAuxiliary:  original.Auxiliary,
-			Generation:         original.Generation,
-			Replacement:        store,
-			Relation:           storageOwner,
+			Shape: storage.RowShape{
+				Original:           original,
+				Root:               original.Versions,
+				ObservedLength:     len(original.Versions),
+				ObservedEnds:       original.Ends,
+				ObservedVisibility: original.Visibility,
+				ObservedAuxiliary:  original.Auxiliary,
+				Generation:         original.Generation,
+				Replacement:        store,
+			},
+			Relation: storageOwner,
 		}
 	}
 	return store, shape, nil
@@ -251,7 +254,7 @@ func (scope *StatementScope) projectCatalogOverlayShapes(stage *CatalogStage, ch
 			shape.MergeFills(rowShape.Fills, next)
 		}
 		if !rowShape.OwnProjected {
-			projection, err := session.NewColumnProjection(old, next, shape.Fills)
+			projection, err := session.NewColumnProjection(old, next, shape.Shape.Fills)
 			if err != nil {
 				return err
 			}
@@ -265,8 +268,8 @@ func (scope *StatementScope) projectCatalogOverlayShapes(stage *CatalogStage, ch
 		stage.Owner.Mu.Lock()
 		snapshot, snapshotExists := scope.Owner.Roots[address]
 		stage.Owner.Mu.Unlock()
-		if scope.Owner.Isolation.Stable() && snapshotExists && !shape.Rewritten {
-			projected, err := session.ProjectVersions(scope.Op.Context(), snapshot.Versions, snapshot.Relation, next, shape.Fills)
+		if scope.Owner.Isolation.Stable() && snapshotExists && !shape.Shape.Rewritten {
+			projected, err := session.ProjectVersions(scope.Op.Context(), snapshot.Versions, snapshot.Relation, next, shape.Shape.Fills)
 			if err != nil {
 				return err
 			}

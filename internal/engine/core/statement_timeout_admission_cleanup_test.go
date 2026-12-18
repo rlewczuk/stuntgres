@@ -22,7 +22,7 @@ func TestStatementTimeoutAdmissionFullCleanup(t *testing.T) {
 	private := enginetest.SessionSQL(t, sess, "CREATE TEMP TABLE timeout_admission_private(v INT)").Created
 	sess.Transactions.Mu.Lock()
 	journal := sess.Transactions.Catalog
-	staged := journal != nil && journal.Descriptors[private.Address] != nil && journal.Storage[private.Address].Replacement != nil
+	staged := journal != nil && journal.Descriptors[private.Address] != nil && journal.Storage[private.Address].Shape.Replacement != nil
 	sess.Transactions.Mu.Unlock()
 	if !staged {
 		t.Fatal("TEMP creation did not stage a real private descriptor and store")

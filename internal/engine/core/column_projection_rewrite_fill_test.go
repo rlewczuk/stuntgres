@@ -163,7 +163,7 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 						}
 						publish(scope, stage)
 						assertPrivate()
-						if txOwner.Catalog.Storage[address].Replacement != replacement {
+						if txOwner.Catalog.Storage[address].Shape.Replacement != replacement {
 							t.Fatal("publication lost the exact replacement heap")
 						}
 					}
@@ -185,7 +185,7 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 					}
 					withLatency := clone(d)
 					latency := add(withLatency, "latency", int8)
-					original := txOwner.Catalog.Storage[address].Replacement
+					original := txOwner.Catalog.Storage[address].Shape.Replacement
 					alter(withLatency, original, false, false, map[int32]sqltype.Value{latency: minusOne})
 
 					// Retain independently saved map and snapshot backing, as well as
@@ -199,7 +199,7 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 					txOwner.Catalog = prior
 					mark := core.CaptureSavepoint(txOwner, "before_rewrite")
 					txOwner.Mu.Unlock()
-					savedFills, savedSnapshot := priorShape.Fills, priorShape.Snapshot
+					savedFills, savedSnapshot := priorShape.Shape.Fills, priorShape.Snapshot
 					snapshotCopy := slices.Clone(savedSnapshot)
 					for i := range snapshotCopy {
 						snapshotCopy[i].Values = slices.Clone(snapshotCopy[i].Values)
@@ -207,10 +207,10 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 					assertEarlier := func() {
 						t.Helper()
 						shape := prior.Storage[address]
-						if mark.Catalog != prior || shape.Replacement != original || !shape.HasSnapshot || shape.Rewritten || !reflect.DeepEqual(shape.Snapshot, snapshotCopy) || !reflect.DeepEqual(savedSnapshot, snapshotCopy) {
+						if mark.Catalog != prior || shape.Shape.Replacement != original || !shape.HasSnapshot || shape.Shape.Rewritten || !reflect.DeepEqual(shape.Snapshot, snapshotCopy) || !reflect.DeepEqual(savedSnapshot, snapshotCopy) {
 							t.Fatal("rewrite mutated an earlier journal/savepoint/snapshot")
 						}
-						if len(savedFills) != 1 || savedFills[latency].Type() != int8.Type || !reflect.DeepEqual(savedFills, shape.Fills) {
+						if len(savedFills) != 1 || savedFills[latency].Type() != int8.Type || !reflect.DeepEqual(savedFills, shape.Shape.Fills) {
 							t.Fatal("rewrite mutated predecessor fill map")
 						}
 						if n, err := savedFills[latency].Integer(); err != nil || n != -1 {
@@ -237,7 +237,7 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 					assertRetired := func() {
 						t.Helper()
 						shape := txOwner.Catalog.Storage[address]
-						if shape.Fills != nil || !shape.Rewritten || shape.HasSnapshot || shape.Snapshot != nil || len(txOwner.Writes[address]) != 0 {
+						if shape.Shape.Fills != nil || !shape.Shape.Rewritten || shape.HasSnapshot || shape.Snapshot != nil || len(txOwner.Writes[address]) != 0 {
 							t.Fatal("rewrite retained fills, snapshot or consumed private rows", shape)
 						}
 						assertEarlier()
@@ -259,8 +259,8 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 					alter(withTail, &projected, false, true, map[int32]sqltype.Value{tail: nine})
 					addedJournal := txOwner.Catalog
 					addedShape := addedJournal.Storage[address]
-					freshFills := addedShape.Fills
-					if !addedShape.Rewritten || len(freshFills) != 1 || freshFills[tail].Type() != int4.Type {
+					freshFills := addedShape.Shape.Fills
+					if !addedShape.Shape.Rewritten || len(freshFills) != 1 || freshFills[tail].Type() != int4.Type {
 						t.Fatal("cumulative rewrite suppressed the later ADD fill", addedShape)
 					}
 					if n, err := freshFills[tail].Integer(); err != nil || n != 9 {
@@ -277,7 +277,7 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 					}
 					alter(final, &finalStore, true, true, freshFills)
 					assertRetired()
-					if len(freshFills) != 1 || freshFills[tail].Type() != int4.Type || !reflect.DeepEqual(addedJournal.Storage[address].Fills, freshFills) || addedJournal.Storage[address].Replacement != &projected {
+					if len(freshFills) != 1 || freshFills[tail].Type() != int4.Type || !reflect.DeepEqual(addedJournal.Storage[address].Shape.Fills, freshFills) || addedJournal.Storage[address].Shape.Replacement != &projected {
 						t.Fatal("later rewrite mutated the intervening ADD journal")
 					}
 					if n, err := freshFills[tail].Integer(); err != nil || n != 9 {
@@ -319,7 +319,7 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 						}
 						assertEarlier()
 						restored := txOwner.Catalog.Storage[address]
-						if restored.Relation != withLatency || restored.Replacement != original || !restored.HasSnapshot || !reflect.DeepEqual(restored.Fills, savedFills) || !reflect.DeepEqual(restored.Snapshot, snapshotCopy) || !reflect.DeepEqual(txOwner.Writes[address], snapshotCopy) {
+						if restored.Relation != withLatency || restored.Shape.Replacement != original || !restored.HasSnapshot || !reflect.DeepEqual(restored.Shape.Fills, savedFills) || !reflect.DeepEqual(restored.Snapshot, snapshotCopy) || !reflect.DeepEqual(txOwner.Writes[address], snapshotCopy) {
 							t.Fatal("savepoint failed to restore predecessor catalog and private rows")
 						}
 						assertPrivate()

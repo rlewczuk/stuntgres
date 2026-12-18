@@ -141,7 +141,7 @@ func TestTriggerAfterTruncateFastPath(t *testing.T) {
 				t.Fatal(err)
 			}
 			change, ok := scope.PendingCatalog().Storage[relation.Address()]
-			if !ok || change.Replacement == original || change.Replacement.Generation != original.Generation+1 || e.Storage.Relations[relation.Address()] != original {
+			if !ok || change.Shape.Replacement == original || change.Shape.Replacement.Generation != original.Generation+1 || e.Storage.Relations[relation.Address()] != original {
 				t.Fatal("witness lacks an actual private, unpublished TRUNCATE replacement")
 			}
 			calls := probe.admissions.Load()

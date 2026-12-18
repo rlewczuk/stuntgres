@@ -34,7 +34,7 @@ func TestTransactionalMaterializedRefreshJournal(t *testing.T) {
 				first := s.Transactions.Catalog.Storage[ref.Address]
 				firstU := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, u.Address)
 				firstSecond := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, second.Address)
-				if first.Original != old || first.Replacement == nil || len(first.Replacement.Versions) != 2 || firstU == uroot || firstSecond == sroot || len(firstU.Entries) != 2 || len(firstSecond.Entries) != 2 {
+				if first.Shape.Original != old || first.Shape.Replacement == nil || len(first.Shape.Replacement.Versions) != 2 || firstU == uroot || firstSecond == sroot || len(firstU.Entries) != 2 || len(firstSecond.Entries) != 2 {
 					t.Fatal("missing private replacement/index roots", first)
 				}
 				enginetest.SessionSQL(t, s, "SAVEPOINT kept")
@@ -47,13 +47,13 @@ func TestTransactionalMaterializedRefreshJournal(t *testing.T) {
 				enginetest.SessionSQL(t, s, q)
 				enginetest.SessionSQL(t, s, "REFRESH MATERIALIZED VIEW CONCURRENTLY txj_mv")
 				latest := s.Transactions.Catalog.Storage[ref.Address]
-				if latest.Original != old || latest.Replacement == first.Replacement || len(latest.Replacement.Versions) != 2 || !latest.MaterializedConcurrent || latest.MaterializedContinuous == mixed {
+				if latest.Shape.Original != old || latest.Shape.Replacement == first.Shape.Replacement || len(latest.Shape.Replacement.Versions) != 2 || !latest.MaterializedConcurrent || latest.MaterializedContinuous == mixed {
 					t.Fatal("first predecessor/latest-only lineage", latest)
 				}
 				if e.Catalog.State != base || e.Visibility.CommitSeq() != frontier || e.Storage.Relations[ref.Address] != old || e.Storage.IndexRoots[u.Address] != uroot || e.Storage.IndexRoots[second.Address] != sroot || !storage.SameVersionRoot(root, old.Versions) || old.Ends != ends || old.Generation != generation || old.Maintenance != facts {
 					t.Fatal("private refresh mutated committed roots/facts")
 				}
-				for _, replacement := range []*storage.Relation{first.Replacement, latest.Replacement} {
+				for _, replacement := range []*storage.Relation{first.Shape.Replacement, latest.Shape.Replacement} {
 					for _, row := range replacement.Versions {
 						if row.Born != 0 {
 							t.Fatal("private row stamped", row)
@@ -77,7 +77,7 @@ func TestTransactionalMaterializedRefreshJournal(t *testing.T) {
 				}
 				enginetest.SessionSQL(t, s, "ROLLBACK TO kept")
 				restored := s.Transactions.Catalog.Storage[ref.Address]
-				if restored.Replacement != first.Replacement || restored.Original != old || !restored.MaterializedContinuous || index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, u.Address) != firstU || index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, second.Address) != firstSecond {
+				if restored.Shape.Replacement != first.Shape.Replacement || restored.Shape.Original != old || !restored.MaterializedContinuous || index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, u.Address) != firstU || index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, second.Address) != firstSecond {
 					t.Fatal("savepoint lost exact private roots")
 				}
 				enginetest.SessionSQL(t, s, "ROLLBACK TO kept")
@@ -87,7 +87,7 @@ func TestTransactionalMaterializedRefreshJournal(t *testing.T) {
 				if commit {
 					enginetest.SessionSQL(t, s, "COMMIT")
 					fresh := e.Storage.Relations[ref.Address]
-					if fresh != first.Replacement || e.Visibility.CommitSeq() != peerFrontier+1 || len(e.Storage.Relations[source.Address].Versions) != 2 || len(e.Storage.IndexRoots[u.Address].Entries) != 2 || len(e.Storage.IndexRoots[second.Address].Entries) != 2 {
+					if fresh != first.Shape.Replacement || e.Visibility.CommitSeq() != peerFrontier+1 || len(e.Storage.Relations[source.Address].Versions) != 2 || len(e.Storage.IndexRoots[u.Address].Entries) != 2 || len(e.Storage.IndexRoots[second.Address].Entries) != 2 {
 						t.Fatal("incomplete combined publication")
 					}
 					for _, row := range fresh.Versions {

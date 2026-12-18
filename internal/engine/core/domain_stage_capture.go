@@ -107,22 +107,22 @@ func (scope *StatementScope) reownTypeOverlayRows(stage *CatalogStage, changes *
 		}
 		scope.StageProjectedColumnRoots(address, rebound.Versions, session.ProjectDeletions(deletes, rowShape.Replacement))
 		shape := changes.Storage[address]
-		if len(shape.Fills) != 0 {
-			shape.Fills = maps.Clone(shape.Fills)
+		if len(shape.Shape.Fills) != 0 {
+			shape.Shape.Fills = maps.Clone(shape.Shape.Fills)
 			relation, _ := next.Relation(address)
-			for attribute, value := range shape.Fills {
+			for attribute, value := range shape.Shape.Fills {
 				reowned, present, err := typedef.ReownAddedColumnFill(next, relation, attribute, value)
 				if err != nil {
 					return err
 				}
 				if !present {
-					delete(shape.Fills, attribute)
+					delete(shape.Shape.Fills, attribute)
 					continue
 				}
-				shape.Fills[attribute] = reowned
+				shape.Shape.Fills[attribute] = reowned
 			}
 		}
-		if scope.Owner.Isolation.Stable() && !shape.HasSnapshot && !shape.Rewritten {
+		if scope.Owner.Isolation.Stable() && !shape.HasSnapshot && !shape.Shape.Rewritten {
 			scope.Owner.Mu.Lock()
 			snapshot, exists := scope.Owner.Roots[address]
 			scope.Owner.Mu.Unlock()
