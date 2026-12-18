@@ -14,17 +14,6 @@ import (
 func ColumnStatisticsAction(kind parser.AlterTableActionKind) bool {
 	return kind == parser.SetColumnStatistics || kind == parser.SetColumnOptions || kind == parser.ResetColumnOptions
 }
-func ColumnStatisticsOnly(actions []parser.AlterTableAction) bool {
-	if len(actions) == 0 {
-		return false
-	}
-	for _, a := range actions {
-		if !ColumnStatisticsAction(a.Action) {
-			return false
-		}
-	}
-	return true
-}
 
 // ColumnStatisticsCandidate owns no publication; options are detached before edits.
 func ColumnStatisticsCandidate(old *catalog.Relation, action parser.AlterTableAction) (*catalog.Relation, error) {

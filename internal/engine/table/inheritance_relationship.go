@@ -18,14 +18,6 @@ func RelationshipAction(action parser.AlterTableActionKind) bool {
 	return action == parser.InheritTable || action == parser.NoInheritTable
 }
 
-func HasRelationshipActions(actions []parser.AlterTableAction) bool {
-	return slices.ContainsFunc(actions, func(a parser.AlterTableAction) bool { return RelationshipAction(a.Action) })
-}
-
-func RelationshipOnly(actions []parser.AlterTableAction) bool {
-	return len(actions) != 0 && !slices.ContainsFunc(actions, func(a parser.AlterTableAction) bool { return !RelationshipAction(a.Action) })
-}
-
 func RelationshipChildKind(child *catalog.Relation, action parser.AlterTableActionKind) error {
 	if action == parser.InheritTable && child.OfType != (ids.ObjectAddress{}) {
 		return sqlstate.New("42809", "cannot change inheritance of typed table")

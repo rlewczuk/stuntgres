@@ -55,28 +55,3 @@ func PrepareAccessMethod(
 	}
 	return AccessMethodPreparation{Method: method, Changed: method != original.TableMethod}, nil
 }
-
-// MetadataOnlyActions need no row capture or rewrite. Mixed physical work still
-// follows the existing ALTER pipeline and publishes these properties at its end.
-func MetadataOnlyActions(actions []parser.AlterTableAction) bool {
-	for _, action := range actions {
-		switch action.Action {
-		case parser.SetLogged,
-			parser.SetUnlogged,
-			parser.SetAccessMethod,
-			parser.SetRelationOptions,
-			parser.ResetRelationOptions,
-			parser.ClusterOn,
-			parser.SetWithoutCluster,
-			parser.SetWithoutOIDs,
-			parser.SetColumnStatistics,
-			parser.SetColumnOptions,
-			parser.ResetColumnOptions,
-			parser.SetStorage,
-			parser.SetCompression:
-		default:
-			return false
-		}
-	}
-	return true
-}

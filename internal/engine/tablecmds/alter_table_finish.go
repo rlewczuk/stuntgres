@@ -54,6 +54,7 @@ func (r *alterTableRun) finishCandidate(actions []parser.AlterTableAction) (done
 		Old:             r.old,
 		Next:            r.next,
 		Actions:         actions,
+		Facts:           r.facts,
 		Prepared:        r.definition != nil,
 		Transformations: r.transformations,
 		Replacements:    r.replacements,

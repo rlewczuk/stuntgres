@@ -274,13 +274,14 @@ func (r *restoreRun) admitRestoreCreateTable(op *session.Operation, s *parser.Cr
 // a valid CHECK (with inherited repair authority where needed), or the
 // restorable constraint forms.
 func (r *restoreRun) admitRestoreAlterTable(op *session.Operation, s *parser.AlterTable) error {
+	facts := table.ClassifyAlterActions(s.Actions)
 	if len(s.Actions) == 1 && s.Actions[0].Action == parser.SetAccessMethod && !s.IfExists && !s.Only && len(s.Name.Parts) == 2 {
 		return nil // Only represented method completion; ordinary eligibility and providers apply.
 	}
 	if table.RestoreRuleMode(s) || table.RestoreTriggerMode(s) {
 		return nil // Canonical rule post-data ALTER; normal ownership/staging applies.
 	}
-	if (table.ColumnStorageOnly(s.Actions) || table.ColumnStatisticsOnly(s.Actions)) && len(s.Actions) == 1 && s.Only && !s.IfExists && len(s.Name.Parts) == 2 {
+	if (facts.ColumnStorageOnly || facts.ColumnStatisticsOnly) && len(s.Actions) == 1 && s.Only && !s.IfExists && len(s.Name.Parts) == 2 {
 		return nil
 	}
 	if !s.IfExists && !s.Only && len(s.Name.Parts) == 2 && len(s.Actions) == 1 && s.Actions[0].Action == parser.SetReplicaIdentity {

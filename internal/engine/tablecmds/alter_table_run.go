@@ -21,6 +21,7 @@ type alterTableInputs struct {
 	auth        core.AuthorizationView
 	preparation table.AlterTablePreparation
 	prepared    []table.AlterTypePreparation
+	facts       table.AlterActionFacts
 }
 
 type alterTableCapture struct {
@@ -69,7 +70,7 @@ type alterTableRun struct {
 // facts the unlocked phases work from. It neither takes nor releases Mu.
 func (r *alterTableRun) captureLocked(actions []parser.AlterTableAction) error {
 	var err error
-	r.validityOnly = table.ValidationOnly(actions) || table.ColumnStorageOnly(actions) || table.ColumnStatisticsOnly(actions) || table.ReplicaIdentityOnly(actions)
+	r.validityOnly = r.facts.ValidationOnly || r.facts.ColumnStorageOnly || r.facts.ColumnStatisticsOnly || r.facts.ReplicaIdentityOnly
 	r.changes = r.scope.PendingCatalog()
 	if r.scope.Inheritance.Alter == nil {
 		r.changes = r.changes.Clone()
@@ -92,11 +93,11 @@ func (r *alterTableRun) captureLocked(actions []parser.AlterTableAction) error {
 			}
 		}
 	}
-	r.relationshipOnly = table.RelationshipOnly(actions)
+	r.relationshipOnly = r.facts.RelationshipOnly
 	// Virtual partition nodes share the candidate/provider/publication pipeline,
 	// but have no heap. The inheritance plan visits physical descendants with
 	// their own storage, validators and journal fences.
-	r.physicalRows = r.old.RelationKind.Stored() && !table.MetadataOnlyActions(actions)
+	r.physicalRows = r.old.RelationKind.Stored() && !r.facts.MetadataOnly
 	committed := r.e.Catalog.Current()
 	r.grantCatalog = committed.State()
 	r.grantDescriptors = committed.CaptureDescriptorVersion()

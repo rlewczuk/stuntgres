@@ -67,7 +67,7 @@ func alterInheritanceAndUnlock(
 	state.Stage = stage
 	e.Mu.Unlock()
 	var physicalWork []AlterTablePhysical
-	if !table.RelationshipOnly(actions) {
+	if !table.ClassifyAlterActions(actions).RelationshipOnly {
 		physicalWork = make([]AlterTablePhysical, 0, len(state.Targets))
 	}
 	for index, old := range state.Targets {
@@ -113,7 +113,7 @@ func alterInheritanceAndUnlock(
 				return core.Result{}, err
 			}
 		}
-		if index != 0 && !table.InheritanceEntryOwner(incoming) && len(planned) != 0 && !table.ValidationOnly(planned) {
+		if index != 0 && !table.InheritanceEntryOwner(incoming) && len(planned) != 0 && !table.ClassifyAlterActions(planned).ValidationOnly {
 			e.Mu.Lock()
 			err = currentAuth.Check(access.Requirement{Object: refForOwner, OwnerOnly: true})
 			e.Mu.Unlock()

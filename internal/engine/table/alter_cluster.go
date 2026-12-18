@@ -19,21 +19,6 @@ type ClusterStage interface {
 	ddl.ObservedDependencies
 }
 
-// ClusterActionsOnly bypasses inheritance shape planning for root-only metadata.
-func ClusterActionsOnly(actions []parser.AlterTableAction) bool {
-	if len(actions) == 0 {
-		return false
-	}
-	for _, action := range actions {
-		switch action.Action {
-		case parser.ClusterOn, parser.SetWithoutCluster, parser.SetWithoutOIDs:
-		default:
-			return false
-		}
-	}
-	return true
-}
-
 func ClusterCandidate(stage ClusterStage, original, parent *catalog.Relation, action parser.AlterTableAction) (*catalog.Relation, error) {
 	view := stage.StageRead()
 	var selected ids.ObjectAddress

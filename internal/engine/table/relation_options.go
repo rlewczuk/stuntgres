@@ -47,29 +47,8 @@ var relationOptionDefinitions = [...]relationOptionDefinition{
 	{"user_catalog_table", catalog.RelationOptionBoolean, 0, 0, false},
 }
 
-// HasRelationOptions keeps mixed-list admission distinct from option-only work.
-func HasRelationOptions(actions []parser.AlterTableAction) bool {
-	for _, action := range actions {
-		if RelationOptionsAction(action.Action) {
-			return true
-		}
-	}
-	return false
-}
 func RelationOptionsAction(kind parser.AlterTableActionKind) bool {
 	return kind == parser.SetRelationOptions || kind == parser.ResetRelationOptions
-}
-
-func RelationOptionsOnly(actions []parser.AlterTableAction) bool {
-	if len(actions) == 0 {
-		return false
-	}
-	for _, a := range actions {
-		if !RelationOptionsAction(a.Action) {
-			return false
-		}
-	}
-	return true
 }
 
 func relationOptionText(v parser.Value) string {

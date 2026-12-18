@@ -533,7 +533,7 @@ func (s *StatementScope) captureRelationTargetDefinitionLocked(
 	_, attaching := stmt.(*parser.AlterTableAttachPartition)
 	_, detaching := stmt.(*parser.AlterTableDetachPartition)
 	alter, altering := stmt.(*parser.AlterTable)
-	if source || session.StatementTraits(stmt).PreparableBody || attaching || detaching || altering && table.HasRelationshipActions(alter.Actions) {
+	if source || session.StatementTraits(stmt).PreparableBody || attaching || detaching || altering && table.ClassifyAlterActions(alter.Actions).HasRelationshipActions {
 		lexical := ref
 		if retained {
 			lexical, err = e.AdmissionNameReference(auth, name)

@@ -17,12 +17,6 @@ func TriggerModeAction(action parser.AlterTableActionKind) bool {
 	return action >= parser.EnableTrigger && action <= parser.EnableAlwaysTrigger
 }
 
-func TriggerModesOnly(actions []parser.AlterTableAction) bool {
-	return len(actions) != 0 && !slices.ContainsFunc(actions, func(action parser.AlterTableAction) bool {
-		return !TriggerModeAction(action.Action)
-	})
-}
-
 func triggerActionMode(action parser.AlterTableActionKind) catalog.TriggerMode {
 	switch action {
 	case parser.EnableTrigger:

@@ -116,7 +116,7 @@ func (r *Engine) admitInheritanceAlter(
 					return nil
 				}
 			}
-			if index != 0 && !table.InheritanceEntryOwner(incoming) && len(planned) != 0 && !table.ValidationOnly(planned) {
+			if index != 0 && !table.InheritanceEntryOwner(incoming) && len(planned) != 0 && !table.ClassifyAlterActions(planned).ValidationOnly {
 				e.Mu.Lock()
 				err = currentAuth.Check(access.Requirement{Object: ref, OwnerOnly: true})
 				e.Mu.Unlock()

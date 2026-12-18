@@ -100,20 +100,6 @@ func ValidateConstraintCandidate(old *catalog.Relation, name string) (*catalog.R
 	return &next, v, nil
 }
 
-// ValidationOnly marks the narrow recursive authority exception. Root and direct
-// calls always retain their normal owner checks.
-func ValidationOnly(actions []parser.AlterTableAction) bool {
-	if len(actions) == 0 {
-		return false
-	}
-	for _, a := range actions {
-		if a.Action != parser.ValidateConstraint {
-			return false
-		}
-	}
-	return true
-}
-
 // ValidationChildAction maps NN by logical column name, not parent attnum or
 // constraint name. CHECK retains its name. Provenance is not modified.
 func ValidationChildAction(old *catalog.Relation, a parser.AlterTableAction) (parser.AlterTableAction, error) {

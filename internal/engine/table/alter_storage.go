@@ -17,18 +17,6 @@ func ColumnStorageAction(kind parser.AlterTableActionKind) bool {
 	return kind == parser.SetStorage || kind == parser.SetCompression
 }
 
-func ColumnStorageOnly(actions []parser.AlterTableAction) bool {
-	if len(actions) == 0 {
-		return false
-	}
-	for _, action := range actions {
-		if !ColumnStorageAction(action.Action) {
-			return false
-		}
-	}
-	return true
-}
-
 // ColumnStorageCandidate resolves against the completed shape in the misc pass.
 // The caller holds the engine mutex for the diagnostic reference-path capture.
 func ColumnStorageCandidate(view catalog.Read, env access.Environment, old *catalog.Relation, action parser.AlterTableAction) (*catalog.Relation, int, error) {

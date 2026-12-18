@@ -37,6 +37,7 @@ func AlterTableAndUnlock(
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
 	}
+	facts := table.ClassifyAlterActions(s.Actions)
 	ref, err := e.ResolveRelationReference(auth, s.Name, true)
 	if s.IfExists && table.RenameMissing(err) {
 		return SkipMissingRelationAndUnlock(scope, s.Name.Parts[len(s.Name.Parts)-1].Text, false)
@@ -44,7 +45,7 @@ func AlterTableAndUnlock(
 	if err == nil && ref != scope.LockedRef {
 		err = ids.ErrCatalogReplaced
 	}
-	if err == nil && !(scope.Inheritance.Alter != nil && scope.Inheritance.Alter.Descendant && table.ValidationOnly(s.Actions)) {
+	if err == nil && !(scope.Inheritance.Alter != nil && scope.Inheritance.Alter.Descendant && facts.ValidationOnly) {
 		err = auth.Check(access.Requirement{Object: ref, OwnerOnly: true})
 	}
 	if err != nil {
@@ -154,7 +155,7 @@ func AlterTableAndUnlock(
 	// Relation options keep their ordered validation and final shape guard.
 	if scope.Inheritance.Alter == nil && catalog.HierarchyRelation(old) &&
 		slices.ContainsFunc(s.Actions, func(a parser.AlterTableAction) bool { return a.Action == parser.AddColumn }) &&
-		!table.HasRelationOptions(s.Actions) && !table.PartitionAlterActions(old, s.Actions) {
+		!facts.HasRelationOptions && !table.PartitionAlterActions(old, s.Actions) {
 		return fail(sqlstate.New("0A000", "altering partition hierarchies is unsupported"))
 	}
 	work, destination, prepared := preparation.Actions, preparation.Destination, preparation.Types
@@ -185,6 +186,7 @@ func AlterTableAndUnlock(
 		command := *s
 		command.Actions = work
 		s = &command
+		facts = table.ClassifyAlterActions(s.Actions)
 	}
 	if scope.Inheritance.Alter == nil {
 		noop, err := table.ConstraintModeNoOp(old, s.Actions, s.Only)
@@ -200,7 +202,7 @@ func AlterTableAndUnlock(
 			return core.Result{}, nil
 		}
 	}
-	if table.ValidationOnly(s.Actions) {
+	if facts.ValidationOnly {
 		if scope.Inheritance.Alter != nil && scope.Inheritance.Alter.Descendant {
 			command := *s
 			command.Actions = slices.Clone(s.Actions)
@@ -233,14 +235,14 @@ func AlterTableAndUnlock(
 		}
 	}
 	if scope.Inheritance.Alter == nil &&
-		!table.ClusterActionsOnly(s.Actions) &&
-		!table.ReplicaIdentityOnly(s.Actions) &&
+		!facts.ClusterOnly &&
+		!facts.ReplicaIdentityOnly &&
 		!access.RowSecurityActions(s.Actions) &&
-		!table.TriggerModesOnly(s.Actions) &&
-		!table.RuleModesOnly(s.Actions) &&
-		!table.RelationOptionsOnly(s.Actions) &&
+		!facts.TriggerModesOnly &&
+		!facts.RuleModesOnly &&
+		!facts.RelationOptionsOnly &&
 		(catalog.InheritanceParticipant(auth.Catalog, old) ||
-			table.HasRelationshipActions(s.Actions) ||
+			facts.HasRelationshipActions ||
 			catalog.HierarchyRelation(old) && table.PartitionAlterActions(old, s.Actions)) {
 		return alterInheritanceAndUnlock(scope, auth, s, count, destination, prepared, preparation.AccessMethod, admittedAdds)
 	}
@@ -258,20 +260,20 @@ func AlterTableAndUnlock(
 		}
 		return stageRowSecurityFlagsAndUnlock(scope, auth, old, access.RowSecurityFlags(old, s.Actions), s.Actions)
 	}
-	if table.RelationOptionsOnly(s.Actions) {
+	if facts.RelationOptionsOnly {
 		next, err := table.RelationOptionsOnlyCandidate(old, s.Actions, destination)
 		if err != nil {
 			return fail(err)
 		}
 		return stageRowSecurityFlagsAndUnlock(scope, auth, old, next, s.Actions)
 	}
-	if table.TriggerModesOnly(s.Actions) {
+	if facts.TriggerModesOnly {
 		if err := table.ValidateAlterTablespaceMove(destination); err != nil {
 			return fail(err)
 		}
 		return triggerModesAndUnlock(scope, auth, old, s)
 	}
-	if table.RuleModesOnly(s.Actions) {
+	if facts.RuleModesOnly {
 		if err := table.ValidateAlterTablespaceMove(destination); err != nil {
 			return fail(err)
 		}
@@ -295,6 +297,7 @@ func AlterTableAndUnlock(
 			auth:        auth,
 			preparation: preparation,
 			prepared:    prepared,
+			facts:       facts,
 		},
 		AlterTablePhysical: AlterTablePhysical{
 			ref:         ref,

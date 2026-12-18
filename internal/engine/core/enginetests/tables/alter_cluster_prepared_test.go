@@ -38,7 +38,7 @@ func TestAlterClusterLockPolicy(t *testing.T) {
 	}
 	for _, k := range []parser.AlterTableActionKind{parser.ClusterOn, parser.SetWithoutCluster, parser.SetWithoutOIDs} {
 		a := parser.AlterTableAction{Action: k}
-		if !table.MetadataOnlyActions([]parser.AlterTableAction{a}) || table.InheritanceRecursiveAction(&catalog.Relation{}, a, false) {
+		if !table.ClassifyAlterActions([]parser.AlterTableAction{a}).MetadataOnly || table.InheritanceRecursiveAction(&catalog.Relation{}, a, false) {
 			t.Fatal("physical or recursive clustering action", k)
 		}
 	}

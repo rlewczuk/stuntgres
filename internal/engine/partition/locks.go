@@ -133,6 +133,7 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 			message = "partitioned indexes are unsupported"
 		}
 	case *parser.AlterTable:
+		facts := table.ClassifyAlterActions(s.Actions)
 		for _, action := range s.Actions {
 			if action.Action == parser.InheritTable {
 				return table.RelationshipChildKind(d, action.Action)
@@ -145,13 +146,13 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 				return nil
 			}
 		}
-		if table.RelationshipOnly(s.Actions) {
+		if facts.RelationshipOnly {
 			return nil // Detach rejects actual partitions at its misc action.
 		}
-		if table.ColumnStorageOnly(s.Actions) {
+		if facts.ColumnStorageOnly {
 			return nil
 		}
-		if access.RowSecurityActions(s.Actions) || table.TablespaceOnlyActions(s.Actions) || table.RelationOptionsOnly(s.Actions) {
+		if access.RowSecurityActions(s.Actions) || table.TablespaceOnlyActions(s.Actions) || facts.RelationOptionsOnly {
 			return nil
 		}
 		if ExclusionAddActions(s) {
@@ -174,7 +175,7 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 		if table.PartitionAlterActions(d, s.Actions) {
 			return table.PartitionDropColumnDiagnostics(d, s)
 		}
-		if table.HasRelationOptions(s.Actions) {
+		if facts.HasRelationOptions {
 			// Prepare private candidates, then retain the executor's unsupported
 			// shape guard before any journal transfer. This is not propagation.
 			return nil

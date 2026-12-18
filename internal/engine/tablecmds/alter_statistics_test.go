@@ -151,7 +151,7 @@ func TestAlterStatisticsConfiguration(t *testing.T) {
 		if table.AlterActionPhase(kind) != 10 || table.InheritanceRecursiveAction(old, a, false) != (kind == parser.SetColumnStatistics) || table.InheritanceRecursiveAction(old, a, true) {
 			t.Fatal("phase/recursion", kind)
 		}
-		if !table.MetadataOnlyActions([]parser.AlterTableAction{a}) || table.MetadataOnlyActions([]parser.AlterTableAction{a, {Action: parser.AddColumn}}) {
+		if !table.ClassifyAlterActions([]parser.AlterTableAction{a}).MetadataOnly || table.ClassifyAlterActions([]parser.AlterTableAction{a, {Action: parser.AddColumn}}).MetadataOnly {
 			t.Fatal("statistics metadata-only classification swallowed physical work", kind)
 		}
 	}

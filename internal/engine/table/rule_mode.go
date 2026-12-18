@@ -15,18 +15,6 @@ func RuleModeAction(action parser.AlterTableActionKind) bool {
 	return action == parser.EnableRule || action == parser.DisableRule || action == parser.EnableReplicaRule || action == parser.EnableAlwaysRule
 }
 
-func RuleModesOnly(actions []parser.AlterTableAction) bool {
-	if len(actions) == 0 {
-		return false
-	}
-	for _, action := range actions {
-		if !RuleModeAction(action.Action) {
-			return false
-		}
-	}
-	return true
-}
-
 // RuleModeCandidate takes no locks and never changes borrowed descriptor/payload
 // backing. The enclosing ALTER owns authorization, revision and publication.
 func RuleModeCandidate(old *catalog.Relation, action parser.AlterTableAction) (*catalog.Relation, error) {

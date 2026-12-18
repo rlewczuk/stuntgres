@@ -207,7 +207,7 @@ func FinishInheritanceAlterCandidate(plan *InheritanceAlterPlan, view catalog.Re
 	if state != nil && !state.Descendant && next == old && ConstraintModesOnly(state.Actions) {
 		return next, nil
 	}
-	if state != nil && ValidationOnly(state.Actions) {
+	if state != nil && ClassifyAlterActions(state.Actions).ValidationOnly {
 		return next, nil
 	}
 	if state != nil && state.Partition {

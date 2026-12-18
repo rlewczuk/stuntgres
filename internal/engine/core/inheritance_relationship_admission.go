@@ -25,7 +25,7 @@ type InheritanceRelationshipAdmission struct {
 
 func (s *StatementScope) captureInheritanceRelationshipsLocked(auth AuthorizationView, raw *parser.AlterTable, child ids.ObjectRef) error {
 	e := s.Engine()
-	if !table.HasRelationshipActions(raw.Actions) || child.Domain() == nil {
+	if !table.ClassifyAlterActions(raw.Actions).HasRelationshipActions || child.Domain() == nil {
 		return nil
 	}
 	auth.Definition = nil // Observe actual names, not an ALTER recipe's reader.
