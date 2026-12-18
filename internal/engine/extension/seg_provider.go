@@ -10,7 +10,79 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type SegProvider struct{ control catalog.ExtensionControl }
+type SegProvider struct {
+	defaultOwnerImportPolicy
+	control catalog.ExtensionControl
+}
+
+func (*SegProvider) stockOwnerImport(state *ownerImportState) bool {
+	return state.implementation == StockSeg && state.record.Name == "seg" && state.record.Version == StockSeg.control.Version
+}
+
+func (p *SegProvider) validDeclarationCount(state *ownerImportState, count int) bool {
+	return p.stockOwnerImport(state) && validSegMemberCount(count)
+}
+
+func (p *SegProvider) prepareRecord(state *ownerImportState) bool {
+	if !p.stockOwnerImport(state) {
+		return true
+	}
+	state.legacy = state.ext != nil && state.record.Declarations == 0
+	if state.ext != nil {
+		state.installation = state.ext.Installation
+		if !state.installation.Valid() || state.installation.Cohort != state.ext.Address() {
+			return false
+		}
+	}
+	return true
+}
+
+func (p *SegProvider) validLegacyMember(state *ownerImportState, declaration int) bool {
+	return !state.legacy || declaration < segGiSTProcedureStart
+}
+
+func (p *SegProvider) validateMemberOrigin(state *ownerImportState, origin *catalog.InstalledOrigin) bool {
+	if !p.stockOwnerImport(state) {
+		return true
+	}
+	if state.installation == nil {
+		state.installation = origin.Installation
+	} else if state.installation != origin.Installation {
+		return false
+	}
+	return true
+}
+
+func (p *SegProvider) validateMemberTail(state *ownerImportState) bool {
+	if !p.stockOwnerImport(state) {
+		return true
+	}
+	installation := state.installation
+	if _, ok := segGiSTClassDeclaration(installation); !ok ||
+		state.record.Declarations != 0 && state.record.Declarations != len(installation.Members) ||
+		state.record.Declarations == 0 && (state.ext == nil || len(installation.Members) != SegMemberCount) {
+		return false
+	}
+	return true
+}
+
+func (p *SegProvider) validateLegacyCohort(state *ownerImportState) bool {
+	if !state.legacy {
+		return true
+	}
+	// Validate the omitted installer declarations in this candidate,
+	// including at final import after all SQL has run.
+	if err := validateLegacySegGiST(state.view, state.ext); err != nil {
+		return false
+	}
+	for _, a := range state.ext.Installation.Members[segGiSTProcedureStart:] {
+		if state.seen[a] {
+			return false
+		}
+		state.seen[a] = true
+	}
+	return true
+}
 
 func (*SegProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
 	if in.slot == 0 && in.t.SQLType.IsSeg() {

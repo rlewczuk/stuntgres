@@ -3,6 +3,8 @@ package extension
 import (
 	"fmt"
 
+	"stuntgres/internal/engine/access"
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 )
@@ -255,4 +257,40 @@ func intarrayGINClassBindings(v catalog.Read, class *catalog.OperatorClass, pred
 		}
 	}
 	return out, nil
+}
+
+func validateLegacyIntarrayGIN(view catalog.Read, ext *catalog.Extension) error {
+	if err := validateInstallationHeader(view, ext, StockIntarray); err != nil {
+		return err
+	}
+	i := ext.Installation
+	if !ValidIntarrayMemberCount(len(i.Members)) {
+		return InvalidProviderDescriptor()
+	}
+	class, ok := view.OperatorClass(i.Members[IntarrayGINClassSlot].ObjectID)
+	if !ok || !intarrayInstalledRole(class, i, IntarrayGINClassSlot) {
+		return InvalidProviderDescriptor()
+	}
+	if _, err := intarrayGINClassBindings(view, class, ext); err != nil {
+		return err
+	}
+	for slot := IntarrayGINQueryExtractSlot; slot < len(i.Members); slot++ {
+		live, released := view.Get(i.Members[slot]), i.Declarations[slot]
+		if released == nil || !intarrayInstalledRole(live, i, slot) || catalog.ExtensionMembership(live) != ext.Address() ||
+			live.Namespace() != ext.TargetNamespace || live.Name() != released.Name() {
+			return InvalidProviderDescriptor()
+		}
+		owner, acl, _ := access.DescriptorACL(live)
+		releasedOwner, releasedACL, _ := access.DescriptorACL(released)
+		if owner != releasedOwner || !authorization.EqualACL(acl, releasedACL) {
+			return InvalidProviderDescriptor()
+		}
+		if p, ok := live.(*catalog.Procedure); ok {
+			r, ok := released.(*catalog.Procedure)
+			if !ok || p.Comment != r.Comment || p.Cost != r.Cost || p.Rows != r.Rows || p.Transforms != r.Transforms {
+				return InvalidProviderDescriptor()
+			}
+		}
+	}
+	return nil
 }

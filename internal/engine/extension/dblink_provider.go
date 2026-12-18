@@ -13,7 +13,9 @@ import (
 
 // DblinkProvider installs local constructors, primary-key metadata and remote
 // connection, query and notification declarations. Physical transport is a host capability.
-type DblinkProvider struct{ control catalog.ExtensionControl }
+type DblinkProvider struct {
+	control catalog.ExtensionControl
+}
 
 func (p *DblinkProvider) ownsFixedOutputs(d *catalog.Procedure) bool {
 	return p.supportsNotifyRoutine(d)

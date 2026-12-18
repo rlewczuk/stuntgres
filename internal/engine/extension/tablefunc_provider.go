@@ -8,7 +8,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type TablefuncProvider struct{ control catalog.ExtensionControl }
+type TablefuncProvider struct {
+	control catalog.ExtensionControl
+}
 
 func (*TablefuncProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
 	if err := validateTablefuncTypeOrigin(in.v, in.t); err != nil {

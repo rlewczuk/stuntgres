@@ -10,7 +10,62 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type intarrayProvider struct{ control catalog.ExtensionControl }
+type intarrayProvider struct {
+	defaultOwnerImportPolicy
+	control catalog.ExtensionControl
+}
+
+func (*intarrayProvider) stockOwnerImport(state *ownerImportState) bool {
+	return state.implementation == StockIntarray && state.record.Name == "intarray" && state.record.Version == StockIntarray.control.Version
+}
+
+func (p *intarrayProvider) validDeclarationCount(state *ownerImportState, count int) bool {
+	return p.stockOwnerImport(state) && ValidIntarrayMemberCount(count)
+}
+
+func (p *intarrayProvider) validPresentExtension(state *ownerImportState) bool {
+	return !p.stockOwnerImport(state) || state.ext.Installation.Valid()
+}
+
+func (p *intarrayProvider) prepareRecord(state *ownerImportState) bool {
+	if !p.stockOwnerImport(state) {
+		return true
+	}
+	state.legacy = state.record.Declarations == 0
+	if state.ext != nil && !state.legacy && state.record.Declarations != len(state.ext.Installation.Members) {
+		return false
+	}
+	return true
+}
+
+func (p *intarrayProvider) validLegacyMember(state *ownerImportState, declaration int) bool {
+	return !state.legacy || declaration < intarrayGiSTProcedureStart
+}
+
+func (p *intarrayProvider) validateMemberOrigin(state *ownerImportState, origin *catalog.InstalledOrigin) bool {
+	return !p.stockOwnerImport(state) || state.legacy || state.record.Declarations == len(origin.Installation.Members)
+}
+
+func (p *intarrayProvider) validateLegacyCohort(state *ownerImportState) bool {
+	if !state.legacy || state.ext == nil {
+		return true
+	}
+	// A genuine uncounted predecessor cannot name any new GiST or GIN role.
+	// Only the exact complete live installer suffix may be implicit.
+	if err := validateLegacyIntarrayGiST(state.view, state.ext); err != nil {
+		return false
+	}
+	if err := validateLegacyIntarrayGIN(state.view, state.ext); err != nil {
+		return false
+	}
+	for _, a := range state.ext.Installation.Members[intarrayGiSTProcedureStart:] {
+		if state.seen[a] {
+			return false
+		}
+		state.seen[a] = true
+	}
+	return true
+}
 
 func (*intarrayProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
 	if in.slot == 0 && in.t.SQLType.IsQueryInt() || in.slot == 3 && in.t.SQLType.IsIntbigGkey() {

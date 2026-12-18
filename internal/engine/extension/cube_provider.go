@@ -12,7 +12,47 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type cubeProvider struct{ control catalog.ExtensionControl }
+type cubeProvider struct {
+	defaultOwnerImportPolicy
+	control catalog.ExtensionControl
+}
+
+func (*cubeProvider) countedRelease(name, version string) (catalog.ExtensionImplementation, int, bool) {
+	if name == "cube" && version == StockCube.control.Version {
+		return StockCube, CubeMemberCount, true
+	}
+	return nil, 0, false
+}
+
+func (*cubeProvider) prepareRecord(state *ownerImportState) bool {
+	if state.implementation == StockCube && state.record.Name == "cube" && state.record.Version == StockCube.control.Version &&
+		state.ext != nil && state.record.Declarations == 0 {
+		state.legacy = true
+	}
+	return true
+}
+
+func (*cubeProvider) validLegacyMember(state *ownerImportState, declaration int) bool {
+	return !state.legacy || declaration < cubeGiSTProcedureStart
+}
+
+func (*cubeProvider) validateLegacyCohort(state *ownerImportState) bool {
+	if !state.legacy {
+		return true
+	}
+	// Only the installer can supply the entire appended suffix for a
+	// predecessor. The normal scan still requires every old survivor.
+	if err := validateLegacyCubeGiST(state.view, state.ext); err != nil {
+		return false
+	}
+	for _, a := range state.ext.Installation.Members[cubeGiSTProcedureStart:CubeMemberCount] {
+		if state.seen[a] {
+			return false
+		}
+		state.seen[a] = true
+	}
+	return true
+}
 
 func (*cubeProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
 	if in.slot == 0 && in.t.SQLType.IsCube() {

@@ -10,7 +10,112 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type ltreeProvider struct{ control catalog.ExtensionControl }
+type ltreeProvider struct {
+	defaultOwnerImportPolicy
+	control catalog.ExtensionControl
+}
+
+func (*ltreeProvider) countedRelease(name, version string) (catalog.ExtensionImplementation, int, bool) {
+	if name == "ltree" && version == StockLtree.control.Version {
+		return StockLtree, LtreeMemberCount, true
+	}
+	return nil, 0, false
+}
+
+func (*ltreeProvider) stockOwnerImport(state *ownerImportState) bool {
+	return state.implementation == StockLtree && state.record.Name == "ltree" && state.record.Version == StockLtree.control.Version
+}
+
+func (p *ltreeProvider) prepareRecord(state *ownerImportState) bool {
+	if !p.stockOwnerImport(state) {
+		return true
+	}
+	state.legacy = state.record.Declarations == 0
+	if state.ext != nil {
+		if err := validateInstallationHeader(state.view, state.ext, StockLtree); err != nil {
+			return false
+		}
+		state.installation = state.ext.Installation
+	}
+	return true
+}
+
+func (p *ltreeProvider) validReplayOrdinaryMember(state *ownerImportState, d catalog.Descriptor) bool {
+	return !state.legacy || catalog.DescriptorOrigin(d) == nil
+}
+
+func (p *ltreeProvider) validLegacyMember(state *ownerImportState, declaration int) bool {
+	return !state.legacy || declaration < LtreeGiSTStorageTypeSlot
+}
+
+func (p *ltreeProvider) validateMemberOrigin(state *ownerImportState, origin *catalog.InstalledOrigin) bool {
+	if !p.stockOwnerImport(state) {
+		return true
+	}
+	if state.installation == nil {
+		state.installation = origin.Installation
+	}
+	return origin.Installation == state.installation
+}
+
+func (p *ltreeProvider) validateInstalledMember(state *ownerImportState, d catalog.Descriptor, origin *catalog.InstalledOrigin) bool {
+	if !p.stockOwnerImport(state) ||
+		(origin.Declaration != LtreeGiSTClassSlot && origin.Declaration != LtreeArrayGiSTClassSlot) {
+		return true
+	}
+	class, ok := d.(*catalog.OperatorClass)
+	if !ok {
+		return false
+	}
+	family, _ := state.view.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
+	return ValidateLtreeGiSTClassBindings(state.view, class, family) == nil
+}
+
+func (p *ltreeProvider) validateLegacyCohort(state *ownerImportState) bool {
+	if !p.stockOwnerImport(state) {
+		return true
+	}
+	installation := state.installation
+	if !installation.Valid() || installation.Version != state.record.Version ||
+		len(installation.Members) != LtreeMemberCount {
+		return false
+	}
+	if state.ext == nil {
+		if _, present := state.view.Extension(installation.Cohort); present {
+			return false
+		}
+	}
+	if state.legacy && state.ext != nil {
+		// The current installer supplies the entire appended suffix;
+		// the record must describe all surviving predecessor members.
+		if err := validateLegacyLtreeGiST(state.view, state.ext); err != nil {
+			return false
+		}
+		for _, a := range installation.Members[LtreeGiSTStorageTypeSlot:] {
+			if state.seen[a] {
+				return false
+			}
+			state.seen[a] = true
+		}
+	} else if state.legacy {
+		// A retired uncounted predecessor has no installer to supply an
+		// implicit suffix and must not retain any appended GiST member.
+		for _, a := range installation.Members[LtreeGiSTStorageTypeSlot:] {
+			if state.view.Get(a) != nil {
+				return false
+			}
+		}
+	}
+	for slot, a := range installation.Members {
+		if d := state.view.Get(a); d != nil {
+			origin := catalog.DescriptorOrigin(d)
+			if !state.seen[a] || !origin.Valid(a) || origin.Installation != installation || origin.Declaration != slot {
+				return false
+			}
+		}
+	}
+	return true
+}
 
 func (*ltreeProvider) checkTypeOrigin(in typeOriginInput) (typeOriginCheck, error) {
 	if in.slot == LtreeGiSTStorageTypeSlot || in.slot == LtreeGiSTStorageArraySlot {
