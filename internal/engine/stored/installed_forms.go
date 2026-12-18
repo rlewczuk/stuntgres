@@ -9,7 +9,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/engine/regobj"
 )
 
 // installedForm contains only immutable diagnostics and call shape shared by both renderers.
@@ -705,6 +704,77 @@ func installedFormOf(node expr.Expr) *installedForm {
 	return &spec.installedForm
 }
 
+// installedRenderSQL is the shared installed-wrapper render path. It owns the
+// special BtreeGiST/postgres_fdw dispatch, generic installedNodeProcedure
+// resolution, namespace lookup, qualified naming, custom-call routing and
+// generic installedCallArgs assembly; the policy supplies every difference.
+func installedRenderSQL(
+	ctx context.Context,
+	node expr.Expr,
+	policy installedRenderPolicy,
+	deparser *Deparser,
+	scalar *ScalarRenderer,
+	view catalog.Read,
+	form *installedForm,
+	child func(expr.Expr) (string, error),
+) (string, error) {
+	switch n := node.(type) {
+	case plan.InstalledBtreeGiSTExpr:
+		ref, err := policy.validateBtreeGiST(scalar, view, form, n)
+		if err != nil {
+			return "", err
+		}
+		procedure, err := currentBtreeGiSTProcedure(n, view)
+		if err != nil {
+			return "", err
+		}
+		namespace, ok := view.Namespace(procedure.Namespace())
+		if !ok {
+			return "", errors.New(policy.namespaceError(form))
+		}
+		policy.record(scalar, ref)
+		return installedRenderArgsSQL(ctx, policy.btreeGiSTName(deparser, view, namespace, procedure), n.Children(), policy, deparser, scalar, view, true)
+	case plan.PostgresFDWConnectionExpr:
+		ref, err := policy.validateFDW(scalar, view, form, n)
+		if err != nil {
+			return "", err
+		}
+		procedure, err := currentPostgresFDWConnectionProcedure(n, view)
+		if err != nil {
+			return "", err
+		}
+		namespace, ok := view.Namespace(procedure.Namespace())
+		if !ok {
+			return "", errors.New(policy.namespaceError(form))
+		}
+		policy.record(scalar, ref)
+		return installedRenderArgsSQL(ctx, policy.qualifiedName(namespace, procedure), policy.fdwArgs(n), policy, deparser, scalar, view, false)
+	}
+	wrapper, ok := node.(plan.InstalledWrapper)
+	if !ok {
+		return "", errors.New("stuntgres: missing installed wrapper rendering")
+	}
+	ref, err := policy.validateWrapper(scalar, view, form, wrapper)
+	if err != nil {
+		return "", err
+	}
+	procedure, err := installedNodeProcedure(wrapper, view)
+	if err != nil {
+		return "", err
+	}
+	namespace, ok := view.Namespace(procedure.Namespace())
+	if !ok {
+		return "", errors.New(policy.namespaceError(form))
+	}
+	policy.record(scalar, ref)
+	name := policy.qualifiedName(namespace, procedure)
+	if form.customCall {
+		return installedCustomCallSQL(node, procedure, name, policy.quote, child)
+	}
+	var args installedCallArgs
+	return installedRenderArgsSQL(ctx, name, args.children(wrapper), policy, deparser, scalar, view, false)
+}
+
 // installedSQL renders an installed wrapper for display. BtreeGiST and postgres_fdw keep their own
 // rendering; every other wrapper is validated by installedNodeProcedure and rendered by name.
 func (r *Deparser) installedSQL(
@@ -714,74 +784,11 @@ func (r *Deparser) installedSQL(
 	child func(expr.Expr) (string, error),
 	identifier func(string) string,
 ) (string, error) {
-	function := func(name string, args []expr.Expr, implicit bool) (string, error) {
-		// Both name components already passed through the caller's Identifier.
-		// With quote-all enabled even empty or quote-containing names start
-		// with a quote; the general renderer's whole-name fallback is unreachable.
-		parts := make([]string, len(args))
-		for i, arg := range args {
-			argRenderer := *r
-			argRenderer.ShowImplicit = implicit
-			text, err := argRenderer.SQL(ctx, arg, DeparseParent{})
-			if err != nil {
-				return "", err
-			}
-			parts[i] = text
-		}
-		return name + "(" + strings.Join(parts, ", ") + ")", nil
+	policy := installedRenderPolicy{
+		kind:  installedRenderDeparse,
+		quote: identifier,
 	}
-	switch n := node.(type) {
-	case plan.InstalledBtreeGiSTExpr:
-		procedure, err := currentBtreeGiSTProcedure(n, r.Catalog)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
-		if !ok {
-			return "", errors.New(form.deparseNamespace)
-		}
-		name := identifier(procedure.Name())
-		if !regobj.NamedObjectVisible(r.Catalog, r.Path, procedure) {
-			name = identifier(namespace.Name()) + "." + name
-		}
-		return function(name, n.Children(), true)
-	case plan.PostgresFDWConnectionExpr:
-		if !ReferenceEpochValid(r.Catalog, nil, n.Ref) {
-			return "", errors.New(form.invalidReference)
-		}
-		procedure, err := currentPostgresFDWConnectionProcedure(n, r.Catalog)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
-		if !ok {
-			return "", errors.New(form.deparseNamespace)
-		}
-		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
-		args := n.Args
-		if n.Defaulted {
-			args = nil
-		}
-		return function(name, args, true)
-	}
-	wrapper, ok := node.(plan.InstalledWrapper)
-	if !ok {
-		return "", errors.New("stuntgres: missing installed wrapper rendering")
-	}
-	procedure, err := installedNodeProcedure(wrapper, r.Catalog)
-	if err != nil {
-		return "", err
-	}
-	namespace, ok := r.Catalog.Namespace(procedure.Namespace())
-	if !ok {
-		return "", errors.New(form.deparseNamespace)
-	}
-	name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
-	if form.customCall {
-		return installedCustomCallSQL(node, procedure, name, identifier, child)
-	}
-	var args installedCallArgs
-	return function(name, args.children(wrapper), true)
+	return installedRenderSQL(ctx, node, policy, r, nil, r.Catalog, form, child)
 }
 
 // installedSQL renders an installed wrapper as replayable SQL and records
@@ -793,69 +800,11 @@ func (r *ScalarRenderer) installedSQL(
 	form *installedForm,
 	child func(expr.Expr) (string, error),
 ) (string, error) {
-	switch n := node.(type) {
-	case plan.InstalledBtreeGiSTExpr:
-		if !ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) {
-			return "", errors.New(form.invalidReference)
-		}
-		procedure, err := currentBtreeGiSTProcedure(n, view)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := view.Namespace(procedure.Namespace())
-		if !ok {
-			return "", errors.New(form.storedNamespace)
-		}
-		r.record(n.Ref)
-		name := catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(procedure.Name())
-		text := make([]string, len(n.Children()))
-		for i, arg := range n.Children() {
-			if text[i], err = r.distanceOperandSQL(ctx, view, arg); err != nil {
-				return "", err
-			}
-		}
-		return name + "(" + strings.Join(text, ", ") + ")", nil
-	case plan.PostgresFDWConnectionExpr:
-		if !ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) {
-			return "", errors.New(form.invalidReference)
-		}
-		procedure, err := currentPostgresFDWConnectionProcedure(n, view)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := view.Namespace(procedure.Namespace())
-		if !ok {
-			return "", errors.New(form.storedNamespace)
-		}
-		r.record(n.Ref)
-		name := catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(procedure.Name())
-		return r.functionSQL(ctx, view, name, n.Args)
+	policy := installedRenderPolicy{
+		kind:  installedRenderScalar,
+		quote: catalog.QuoteIdentifier,
 	}
-	wrapper, ok := node.(plan.InstalledWrapper)
-	if !ok {
-		return "", errors.New("stuntgres: missing installed wrapper rendering")
-	}
-	captured := wrapper.Captured()
-	if form.invalidReference != "" && (!ReferenceEpochValid(view, r.retainedConsumer(), captured.Ref) ||
-		form.rejectsSubID && captured.Ref.Address.SubID != 0 ||
-		!r.sameRoutineDescriptor(view, captured.Ref.Address, captured.Procedure)) {
-		return "", errors.New(form.invalidReference)
-	}
-	procedure, err := installedNodeProcedure(wrapper, view)
-	if err != nil {
-		return "", err
-	}
-	namespace, ok := view.Namespace(procedure.Namespace())
-	if !ok {
-		return "", errors.New(form.storedNamespace)
-	}
-	r.record(captured.Ref)
-	name := catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(procedure.Name())
-	if form.customCall {
-		return installedCustomCallSQL(node, procedure, name, catalog.QuoteIdentifier, child)
-	}
-	var args installedCallArgs
-	return r.functionSQL(ctx, view, name, args.children(wrapper))
+	return installedRenderSQL(ctx, node, policy, nil, r, view, form, child)
 }
 
 // installedCallArgs keeps singleton and fixed-array children on the caller's
