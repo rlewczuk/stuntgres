@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"runtime"
-	"strings"
 	"stuntgres"
 	"stuntgres/reference/fixture"
 	"testing"
@@ -90,6 +88,7 @@ func TestReferenceMaterializedAlterCancellation(t *testing.T) {
 				oid = fixture.LockOID(t, p.Ctx, "alter_mv")
 			}
 			go func() {
+				defer fixture.TrackNativeWorker(t)()
 				_, err := worker.ExecContext(ctx, "ALTER MATERIALIZED VIEW alter_mv RENAME COLUMN i TO key")
 				done <- err
 			}()
@@ -100,41 +99,14 @@ func TestReferenceMaterializedAlterCancellation(t *testing.T) {
 					t.Fatal(signaled, err)
 				}
 			} else {
-				profiles := make([]runtime.StackRecord, 128)
-				observed := false
-				for !observed {
-					select {
-					case err := <-done:
-						joined = true
-						t.Fatal("ALTER completed before actual wait", err)
-					case <-p.Ctx.Done():
-						t.Fatal(p.Ctx.Err())
-					default:
-					}
-					n, ok := runtime.GoroutineProfile(profiles)
-					if !ok {
-						profiles = make([]runtime.StackRecord, n)
-						continue
-					}
-					for _, profile := range profiles[:n] {
-						frames := runtime.CallersFrames(profile.Stack())
-						wait, worker := false, false
-						for {
-							frame, more := frames.Next()
-							wait = wait || strings.HasSuffix(frame.Function, ".(*relationRequest).wait")
-							worker = worker || strings.Contains(frame.Function, "TestReferenceMaterializedAlterCancellation")
-							if !more {
-								break
-							}
-						}
-						if wait && worker {
-							observed = true
-							break
-						}
-					}
-					if !observed {
-						runtime.Gosched()
-					}
+				outcome, completed, err := fixture.AwaitNativeWorker(t, p.Ctx, done,
+					".(*relationRequest).wait(", "TestReferenceMaterializedAlterCancellation")
+				if completed {
+					joined = true
+					t.Fatal("ALTER completed before actual wait", outcome)
+				}
+				if err != nil {
+					t.Fatal(err)
 				}
 				cancel()
 			}

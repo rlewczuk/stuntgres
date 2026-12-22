@@ -56,7 +56,7 @@ func TestReferenceMaterializedRefreshConcurrentSourceMaterialized(t *testing.T) 
 				gateOID = fixture.LockOID(t, p.Ctx, "source_gate")
 				innerOID = fixture.LockOID(t, p.Ctx, "source_inner")
 			}
-			go refreshQueuedFirst(ctx, worker, "REFRESH MATERIALIZED VIEW CONCURRENTLY source_outer", done)
+			go refreshQueuedFirst(t, ctx, worker, "REFRESH MATERIALIZED VIEW CONCURRENTLY source_outer", done)
 			if b.PG {
 				fixture.LockWaitBehind(t, ctx, pid, blocker, gateOID, "AccessShareLock")
 				var granted bool

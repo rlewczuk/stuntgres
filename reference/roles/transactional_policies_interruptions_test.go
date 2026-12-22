@@ -54,7 +54,7 @@ func transactionalPolicyInterruptions(t *testing.T) {
 						<-done
 					}
 				}()
-				go policyLockExecute(ctx, s.c, h, q, done)
+				go policyLockExecute(t, ctx, s.c, h, q, done)
 				if recovery != "timeout_dispose" {
 					if s.b.PG {
 						fixture.LockWait(t, s.p.Ctx, pid)

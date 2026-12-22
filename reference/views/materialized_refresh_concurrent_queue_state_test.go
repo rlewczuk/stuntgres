@@ -56,14 +56,14 @@ func concurrentQueuedNoData(t *testing.T) {
 					}
 				}
 			}()
-			go refreshQueuedFirst(ctx, first, "REFRESH MATERIALIZED VIEW concurrent_mv WITH NO DATA", a)
+			go refreshQueuedFirst(t, ctx, first, "REFRESH MATERIALIZED VIEW concurrent_mv WITH NO DATA", a)
 			if b.PG {
 				fixture.LockWaitBehind(t, ctx, firstPID, holderPID, oid, "AccessExclusiveLock")
 			} else {
 				concurrentNativeWait(t, ctx, "refreshQueuedFirst", "acquireMaterializedRefresh", a, &joinedFirst)
 			}
 			startedSecond = true
-			go refreshQueuedSecond(ctx, prepared, z)
+			go refreshQueuedSecond(t, ctx, prepared, z)
 			if b.PG {
 				fixture.LockWaitBehind(t, ctx, secondPID, firstPID, oid, "ExclusiveLock")
 			} else {
@@ -149,14 +149,14 @@ func concurrentQueuedPlain(t *testing.T) {
 					}
 				}
 			}()
-			go refreshQueuedFirst(ctx, first, concurrentRefreshSQL, a)
+			go refreshQueuedFirst(t, ctx, first, concurrentRefreshSQL, a)
 			if b.PG {
 				fixture.LockWaitBehind(t, ctx, firstPID, holderPID, base, "AccessShareLock")
 			} else {
 				concurrentNativeWait(t, ctx, "refreshQueuedFirst", "acquireBoundViewRelationModes", a, &joinedFirst)
 			}
 			startedSecond = true
-			go refreshQueuedSecond(ctx, stmt, z)
+			go refreshQueuedSecond(t, ctx, stmt, z)
 			if b.PG {
 				fixture.LockWaitBehind(t, ctx, secondPID, firstPID, target, "AccessExclusiveLock")
 			} else {

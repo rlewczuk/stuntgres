@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"runtime"
-	"strings"
 	"stuntgres"
 	"stuntgres/reference/fixture"
 	"testing"
@@ -80,7 +78,11 @@ func TestReferenceMaterializedRefreshCancellation(t *testing.T) {
 				blocker = fixture.LockPID(t, p.Ctx, holder)
 				oid = fixture.LockOID(t, p.Ctx, "refresh_mv")
 			}
-			go func() { _, err := worker.ExecContext(ctx, "REFRESH MATERIALIZED VIEW refresh_mv"); done <- err }()
+			go func() {
+				defer fixture.TrackNativeWorker(t)()
+				_, err := worker.ExecContext(ctx, "REFRESH MATERIALIZED VIEW refresh_mv")
+				done <- err
+			}()
 			joined := false
 			defer func() {
 				cancel()
@@ -103,42 +105,14 @@ func TestReferenceMaterializedRefreshCancellation(t *testing.T) {
 				// Like fixture.BinaryConversionActiveCancel, observe the actual worker
 				// frame, not elapsed time or a started signal. The AS holder keeps this
 				// target AX request blocked; native LOCK on an MV stays unsupported.
-				profiles := make([]runtime.StackRecord, 128)
-				observed := false
-				for !observed {
-					select {
-					case err := <-done:
-						joined = true
-						t.Fatal("refresh finished before queue observation", err)
-					case <-p.Ctx.Done():
-						t.Fatal(p.Ctx.Err())
-					default:
-					}
-					n, ok := runtime.GoroutineProfile(profiles)
-					if !ok {
-						profiles = make([]runtime.StackRecord, n)
-						continue
-					}
-					for _, profile := range profiles[:n] {
-						frames := runtime.CallersFrames(profile.Stack())
-						wait, refresh, worker := false, false, false
-						for {
-							frame, more := frames.Next()
-							wait = wait || strings.HasSuffix(frame.Function, ".(*relationRequest).wait")
-							refresh = refresh || strings.HasSuffix(frame.Function, ".acquireMaterializedRefresh")
-							worker = worker || strings.Contains(frame.Function, "TestReferenceMaterializedRefreshCancellation")
-							if !more {
-								break
-							}
-						}
-						if wait && refresh && worker {
-							observed = true
-							break
-						}
-					}
-					if !observed {
-						runtime.Gosched()
-					}
+				outcome, completed, err := fixture.AwaitNativeWorker(t, p.Ctx, done,
+					".(*relationRequest).wait(", ".acquireMaterializedRefresh(", "TestReferenceMaterializedRefreshCancellation")
+				if completed {
+					joined = true
+					t.Fatal("refresh finished before queue observation", outcome)
+				}
+				if err != nil {
+					t.Fatal(err)
 				}
 				cancel()
 			}

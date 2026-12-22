@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"runtime"
-	"strings"
 	"stuntgres/reference/fixture"
 	"testing"
 	"time"
@@ -14,38 +12,14 @@ import (
 // Observe an actual worker plus a real lock-manager wait, not merely startup.
 func concurrentNativeWait(t *testing.T, ctx context.Context, marker, acquisition string, done <-chan refreshQueuedOutcome, joined *bool) {
 	t.Helper()
-	profiles := make([]runtime.StackRecord, 128)
-	for {
-		select {
-		case o := <-done:
-			*joined = true
-			t.Fatal("worker completed before lock observation", o.err)
-		case <-ctx.Done():
-			t.Fatal("lock observation deadline", ctx.Err())
-		default:
-		}
-		n, ok := runtime.GoroutineProfile(profiles)
-		if !ok {
-			profiles = make([]runtime.StackRecord, n)
-			continue
-		}
-		for _, profile := range profiles[:n] {
-			frames := runtime.CallersFrames(profile.Stack())
-			wait, owner, worker := false, false, false
-			for {
-				frame, more := frames.Next()
-				wait = wait || strings.HasSuffix(frame.Function, ".(*relationRequest).wait")
-				owner = owner || strings.HasSuffix(frame.Function, "."+acquisition)
-				worker = worker || strings.HasSuffix(frame.Function, "."+marker)
-				if !more {
-					break
-				}
-			}
-			if wait && owner && worker {
-				return
-			}
-		}
-		runtime.Gosched()
+	o, completed, err := fixture.AwaitNativeWorker(t, ctx, done,
+		".(*relationRequest).wait(", "."+acquisition+"(", "."+marker+"(")
+	if completed {
+		*joined = true
+		t.Fatal("worker completed before lock observation", o.err)
+	}
+	if err != nil {
+		t.Fatal("lock observation deadline", err)
 	}
 }
 
@@ -125,7 +99,7 @@ func concurrentQueue(t *testing.T, second, plain bool) {
 			if plain {
 				q = "REFRESH MATERIALIZED VIEW concurrent_mv"
 			}
-			go refreshQueuedFirst(ctx, first, q, firstDone)
+			go refreshQueuedFirst(t, ctx, first, q, firstDone)
 			if b.PG {
 				fixture.LockWaitBehind(t, ctx, firstPID, holderPID, baseOID, "AccessShareLock")
 			} else {
@@ -139,7 +113,7 @@ func concurrentQueue(t *testing.T, second, plain bool) {
 			}
 			if second {
 				startedSecond = true
-				go refreshQueuedSecond(ctx, prepared, secondDone)
+				go refreshQueuedSecond(t, ctx, prepared, secondDone)
 				if b.PG {
 					fixture.LockWaitBehind(t, ctx, secondPID, firstPID, targetOID, "ExclusiveLock")
 				} else {
@@ -226,7 +200,7 @@ func TestReferenceMaterializedRefreshConcurrentCancellation(t *testing.T) {
 					}()
 					if targetWait {
 						startedFirst = true
-						go refreshQueuedFirst(ctx, first, concurrentRefreshSQL, firstDone)
+						go refreshQueuedFirst(t, ctx, first, concurrentRefreshSQL, firstDone)
 						if b.PG {
 							fixture.LockWaitBehind(t, ctx, firstPID, holderPID, baseOID, "AccessShareLock")
 						} else {
@@ -239,7 +213,7 @@ func TestReferenceMaterializedRefreshConcurrentCancellation(t *testing.T) {
 					}
 					defer stmt.Close()
 					startedVictim = true
-					go refreshQueuedSecond(victimCtx, stmt, victimDone)
+					go refreshQueuedSecond(t, victimCtx, stmt, victimDone)
 					if b.PG {
 						if targetWait {
 							fixture.LockWaitBehind(t, ctx, workerPID, firstPID, targetOID, "ExclusiveLock")

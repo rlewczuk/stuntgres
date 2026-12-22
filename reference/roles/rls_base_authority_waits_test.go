@@ -53,7 +53,7 @@ func TestReferenceRLSBaseAuthorityWaits(t *testing.T) {
 						<-done
 					}
 				}()
-				go policyLockExecute(ctx, s.C, stmt, q, done)
+				go policyLockExecute(s.T, ctx, s.C, stmt, q, done)
 				if s.Backend.PG {
 					fixture.LockWait(s.T, s.P.Ctx, pid)
 				} else {

@@ -3,9 +3,7 @@ package reference_test
 import (
 	"context"
 	"database/sql"
-	"runtime"
 	"strconv"
-	"strings"
 	"stuntgres/reference/fixture"
 	"testing"
 	"time"
@@ -17,50 +15,28 @@ type refreshQueuedOutcome struct {
 }
 
 // Distinct worker frames identify each real pending request in native profiles.
-func refreshQueuedFirst(ctx context.Context, conn *sql.Conn, query string, done chan<- refreshQueuedOutcome) {
+func refreshQueuedFirst(t *testing.T, ctx context.Context, conn *sql.Conn, query string, done chan<- refreshQueuedOutcome) {
+	defer fixture.TrackNativeWorker(t)()
 	result, err := conn.ExecContext(ctx, query)
 	done <- refreshQueuedOutcome{result, err}
 }
 
-func refreshQueuedSecond(ctx context.Context, stmt *sql.Stmt, done chan<- refreshQueuedOutcome) {
+func refreshQueuedSecond(t *testing.T, ctx context.Context, stmt *sql.Stmt, done chan<- refreshQueuedOutcome) {
+	defer fixture.TrackNativeWorker(t)()
 	result, err := stmt.ExecContext(ctx)
 	done <- refreshQueuedOutcome{result, err}
 }
 
 func refreshQueuedNativeWait(t *testing.T, ctx context.Context, marker string, done <-chan refreshQueuedOutcome, joined *bool) {
 	t.Helper()
-	profiles := make([]runtime.StackRecord, 128)
-	for {
-		select {
-		case outcome := <-done:
-			*joined = true
-			t.Fatal("refresh completed before target queue observation", marker, outcome.err)
-		case <-ctx.Done():
-			t.Fatal("refresh queue observation deadline", marker, ctx.Err())
-		default:
-		}
-		n, ok := runtime.GoroutineProfile(profiles)
-		if !ok {
-			profiles = make([]runtime.StackRecord, n)
-			continue
-		}
-		for _, profile := range profiles[:n] {
-			frames := runtime.CallersFrames(profile.Stack())
-			wait, target, worker := false, false, false
-			for {
-				frame, more := frames.Next()
-				wait = wait || strings.HasSuffix(frame.Function, ".(*relationRequest).wait")
-				target = target || strings.HasSuffix(frame.Function, ".acquireMaterializedRefresh")
-				worker = worker || strings.HasSuffix(frame.Function, "."+marker)
-				if !more {
-					break
-				}
-			}
-			if wait && target && worker {
-				return
-			}
-		}
-		runtime.Gosched()
+	outcome, completed, err := fixture.AwaitNativeWorker(t, ctx, done,
+		".(*relationRequest).wait(", ".acquireMaterializedRefresh(", "."+marker+"(")
+	if completed {
+		*joined = true
+		t.Fatal("refresh completed before target queue observation", marker, outcome.err)
+	}
+	if err != nil {
+		t.Fatal("refresh queue observation deadline", marker, err)
 	}
 }
 
@@ -150,7 +126,7 @@ func TestReferenceMaterializedRefreshQueuedReplacement(t *testing.T) {
 						}
 					}()
 					startedFirst = true
-					go refreshQueuedFirst(ctx, first, "REFRESH MATERIALIZED VIEW refresh_mv "+tc.first, firstDone)
+					go refreshQueuedFirst(t, ctx, first, "REFRESH MATERIALIZED VIEW refresh_mv "+tc.first, firstDone)
 					if b.PG {
 						fixture.LockWaitBehind(t, ctx, firstPID, holderPID, relation, "AccessExclusiveLock")
 					} else {
@@ -159,7 +135,7 @@ func TestReferenceMaterializedRefreshQueuedReplacement(t *testing.T) {
 					// Start only after the first request is genuinely queued. Its AX is
 					// a soft blocker for the second in PG; native manager ordering is FIFO.
 					startedSecond = true
-					go refreshQueuedSecond(ctx, prepared, secondDone)
+					go refreshQueuedSecond(t, ctx, prepared, secondDone)
 					if b.PG {
 						fixture.LockWaitBehind(t, ctx, secondPID, firstPID, relation, "AccessExclusiveLock")
 					} else {

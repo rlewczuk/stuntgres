@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"reflect"
-	"runtime"
-	"strings"
 	"stuntgres/reference/fixture"
 	"testing"
 	"time"
@@ -18,7 +16,8 @@ type concurrentBatchSourceOutcome struct {
 }
 
 // Drain the real public multi-result cursor, including its terminal error.
-func concurrentBatchSourceWorker(ctx context.Context, conn *sql.Conn, q string, done chan<- concurrentBatchSourceOutcome) {
+func concurrentBatchSourceWorker(t *testing.T, ctx context.Context, conn *sql.Conn, q string, done chan<- concurrentBatchSourceOutcome) {
+	defer fixture.TrackNativeWorker(t)()
 	out := concurrentBatchSourceOutcome{}
 	rows, err := conn.QueryContext(ctx, q)
 	if err != nil {
@@ -70,38 +69,14 @@ func concurrentBatchSourceWorker(ctx context.Context, conn *sql.Conn, q string, 
 
 func concurrentBatchSourceWait(t *testing.T, ctx context.Context, done <-chan concurrentBatchSourceOutcome, joined *bool) {
 	t.Helper()
-	profiles := make([]runtime.StackRecord, 128)
-	for {
-		select {
-		case out := <-done:
-			*joined = true
-			t.Fatal("retained source completed before wait", out.err)
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
-		default:
-		}
-		n, ok := runtime.GoroutineProfile(profiles)
-		if !ok {
-			profiles = make([]runtime.StackRecord, n)
-			continue
-		}
-		for _, profile := range profiles[:n] {
-			frames := runtime.CallersFrames(profile.Stack())
-			wait, source, worker := false, false, false
-			for {
-				frame, more := frames.Next()
-				wait = wait || strings.HasSuffix(frame.Function, ".(*relationRequest).wait")
-				source = source || strings.HasSuffix(frame.Function, ".acquireBoundViewRelationModes")
-				worker = worker || strings.HasSuffix(frame.Function, ".concurrentBatchSourceWorker")
-				if !more {
-					break
-				}
-			}
-			if wait && source && worker {
-				return
-			}
-		}
-		runtime.Gosched()
+	out, completed, err := fixture.AwaitNativeWorker(t, ctx, done,
+		".(*relationRequest).wait(", ".acquireBoundViewRelationModes(", ".concurrentBatchSourceWorker(")
+	if completed {
+		*joined = true
+		t.Fatal("retained source completed before wait", out.err)
+	}
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 func TestReferenceMaterializedRefreshConcurrentRetainedSourceMaterialized(t *testing.T) {
@@ -161,7 +136,7 @@ func TestReferenceMaterializedRefreshConcurrentRetainedSourceMaterialized(t *tes
 				if lateError {
 					q += "; SELECT missing FROM retained_source_outer"
 				}
-				go concurrentBatchSourceWorker(ctx, f.A, q, done)
+				go concurrentBatchSourceWorker(t, ctx, f.A, q, done)
 				if b.PG {
 					fixture.LockWaitBehind(t, ctx, pid, blocker, gateOID, "AccessShareLock")
 					var granted bool

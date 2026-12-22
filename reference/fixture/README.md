@@ -395,6 +395,10 @@ production dependency is involved.
   Release or cancellation happens only after that observation; callers join
   the original `LockOperation` and fail premature completion. This test-only
   observer creates no production telemetry or timing-based admission authority.
+  A test that waits for its own native worker starts that goroutine with
+  `defer TrackNativeWorker(t)()` and calls `AwaitNativeWorker` with the frames
+  to observe; matches are scoped to the top-level test, and the caller handles
+  early completion and the deadline error.
   `PartitionDetachPending` additionally requires committed `inhdetachpending`,
   a real virtual-completion wait, and no PostgreSQL parent AX request.
   `VirtualCompletionPending` observes an exact PostgreSQL virtualxid/blocker

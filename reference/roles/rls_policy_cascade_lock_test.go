@@ -83,7 +83,7 @@ func TestReferenceRLSPolicyCascadeOwnerLock(t *testing.T) {
 								<-done
 							}
 						}()
-						go policyLockExecute(ctx, s.C, stmt, q, done)
+						go policyLockExecute(s.T, ctx, s.C, stmt, q, done)
 						if s.Backend.PG {
 							fixture.LockWaitBehind(s.T, ctx, workerPID, holderPID, ownerOID, "AccessExclusiveLock")
 						} else {

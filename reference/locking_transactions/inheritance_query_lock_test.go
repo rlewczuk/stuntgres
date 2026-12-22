@@ -6,7 +6,6 @@ import (
 	"errors"
 	"stuntgres/reference/fixture"
 	"testing"
-	"time"
 )
 
 func inheritanceQueryLocks(t *testing.T, body func(*testing.T, *fixture.Pair, fixture.Backend, *sql.Conn, *sql.Conn, bool)) {
@@ -68,39 +67,12 @@ func inheritanceQueryWait(t *testing.T, p *fixture.Pair, b fixture.Backend, hold
 		}
 		t.Fatalf("inheritance scanner completed before row-lock park: returnedRows=%t values=%v", out.Rows != nil, values)
 	}
-	stacks := make([]byte, 64<<10)
-	symbols := [][]byte{[]byte("(*relationRequest).wait"), []byte("LockOperation")}
-	var poll *time.Timer
-	defer func() {
-		if poll != nil {
-			poll.Stop()
-		}
-	}()
-	for {
-		select {
-		case out := <-early:
-			failEarly(out)
-		case <-ctx.Done():
-			t.Fatalf("native inheritance lock request did not park: %v\n%s", ctx.Err(), stacks)
-		default:
-		}
-		var observed bool
-		observed, stacks = fixture.NativeOperationStackForTest(t, stacks, symbols...)
-		if observed {
-			return
-		}
-		if poll == nil {
-			poll = time.NewTimer(time.Millisecond)
-		} else {
-			poll.Reset(time.Millisecond)
-		}
-		select {
-		case out := <-early:
-			failEarly(out)
-		case <-ctx.Done():
-			t.Fatalf("native inheritance lock request did not park: %v\n%s", ctx.Err(), stacks)
-		case <-poll.C:
-		}
+	out, returned, err := fixture.AwaitNativeWorker(t, ctx, early, "(*relationRequest).wait", "LockOperation")
+	if returned {
+		failEarly(out)
+	}
+	if err != nil {
+		t.Fatalf("native inheritance lock request did not park: %v", err)
 	}
 }
 

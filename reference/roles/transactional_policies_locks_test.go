@@ -173,7 +173,7 @@ func TestReferenceTransactionalPoliciesLocks(t *testing.T) {
 						<-done
 					}
 				}()
-				go policyLockExecute(ctx, s.c, h, q, done)
+				go policyLockExecute(t, ctx, s.c, h, q, done)
 				if operation == "cancel" {
 					if s.b.PG {
 						fixture.LockWait(t, s.p.Ctx, pid)
@@ -280,7 +280,7 @@ func TestReferenceTransactionalPoliciesLocks(t *testing.T) {
 					<-done
 				}
 			}()
-			go policyLockExecute(ctx, s.c, h, q, done)
+			go policyLockExecute(t, ctx, s.c, h, q, done)
 			if s.b.PG {
 				fixture.LockWait(t, s.p.Ctx, pid)
 			} else {

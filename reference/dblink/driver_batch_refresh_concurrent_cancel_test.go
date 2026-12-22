@@ -5,8 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"runtime"
-	"strings"
 	"stuntgres/reference/fixture"
 	"testing"
 	"time"
@@ -17,44 +15,21 @@ type concurrentBatchOutcome struct {
 	err    error
 }
 
-func concurrentBatchWorker(ctx context.Context, conn *sql.Conn, q string, done chan<- concurrentBatchOutcome) {
+func concurrentBatchWorker(t *testing.T, ctx context.Context, conn *sql.Conn, q string, done chan<- concurrentBatchOutcome) {
+	defer fixture.TrackNativeWorker(t)()
 	result, err := conn.ExecContext(ctx, q)
 	done <- concurrentBatchOutcome{result, err}
 }
 func concurrentBatchNativeSourceWait(t *testing.T, ctx context.Context, done <-chan concurrentBatchOutcome, joined *bool) {
 	t.Helper()
-	profiles := make([]runtime.StackRecord, 128)
-	for {
-		select {
-		case outcome := <-done:
-			*joined = true
-			t.Fatal("retained worker finished before source wait", outcome.err)
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
-		default:
-		}
-		n, ok := runtime.GoroutineProfile(profiles)
-		if !ok {
-			profiles = make([]runtime.StackRecord, n)
-			continue
-		}
-		for _, profile := range profiles[:n] {
-			frames := runtime.CallersFrames(profile.Stack())
-			wait, source, worker := false, false, false
-			for {
-				frame, more := frames.Next()
-				wait = wait || strings.HasSuffix(frame.Function, ".(*relationRequest).wait")
-				source = source || strings.HasSuffix(frame.Function, ".acquireBoundViewRelationModes")
-				worker = worker || strings.HasSuffix(frame.Function, ".concurrentBatchWorker")
-				if !more {
-					break
-				}
-			}
-			if wait && source && worker {
-				return
-			}
-		}
-		runtime.Gosched()
+	outcome, completed, err := fixture.AwaitNativeWorker(t, ctx, done,
+		".(*relationRequest).wait(", ".acquireBoundViewRelationModes(", ".concurrentBatchWorker(")
+	if completed {
+		*joined = true
+		t.Fatal("retained worker finished before source wait", outcome.err)
+	}
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -101,7 +76,7 @@ func TestReferenceMaterializedRefreshConcurrentRetainedCancellation(t *testing.T
 			}
 		}()
 		q := concurrentBatchChange + concurrentBatchRefresh + "; REFRESH MATERIALIZED VIEW CONCURRENTLY batch_concurrent_blocked; INSERT INTO batch_concurrent_base VALUES(99,'skipped')"
-		go concurrentBatchWorker(ctx, f.A, q, done)
+		go concurrentBatchWorker(t, ctx, f.A, q, done)
 		if b.PG {
 			fixture.LockWaitBehind(t, ctx, pid, blocker, oid, "AccessShareLock")
 		} else {

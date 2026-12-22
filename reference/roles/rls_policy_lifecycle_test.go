@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -142,7 +141,7 @@ func TestReferenceRLSPolicyLifecycle(t *testing.T) {
 						<-done
 					}
 				}()
-				go policyLockExecute(ctx, s.C, stmt, q, done)
+				go policyLockExecute(s.T, ctx, s.C, stmt, q, done)
 				if s.Backend.PG {
 					fixture.LockWait(s.T, s.P.Ctx, pid)
 				} else {
@@ -185,7 +184,8 @@ func TestReferenceRLSPolicyLifecycle(t *testing.T) {
 	}
 }
 
-func policyLockExecute(ctx context.Context, c *sql.Conn, stmt *sql.Stmt, q string, done chan<- error) {
+func policyLockExecute(t *testing.T, ctx context.Context, c *sql.Conn, stmt *sql.Stmt, q string, done chan<- error) {
+	defer fixture.TrackNativeWorker(t)()
 	var err error
 	if stmt != nil {
 		_, err = stmt.ExecContext(ctx)
@@ -197,35 +197,13 @@ func policyLockExecute(ctx context.Context, c *sql.Conn, stmt *sql.Stmt, q strin
 
 func policyWaitNative(t *testing.T, ctx context.Context, done chan error) {
 	t.Helper()
-	profiles := make([]runtime.StackRecord, 128)
-	for ctx.Err() == nil {
-		select {
-		case err := <-done:
-			done <- err
-			t.Fatalf("policy operation completed before relation wait: %v", err)
-		default:
-		}
-		n, ok := runtime.GoroutineProfile(profiles)
-		if !ok {
-			profiles = make([]runtime.StackRecord, n)
-			continue
-		}
-		for _, profile := range profiles[:n] {
-			frames := runtime.CallersFrames(profile.Stack())
-			wait, worker := false, false
-			for {
-				frame, more := frames.Next()
-				wait = wait || strings.Contains(frame.Function, "(*relationRequest).wait")
-				worker = worker || strings.HasSuffix(frame.Function, ".policyLockExecute")
-				if !more {
-					break
-				}
-			}
-			if wait && worker {
-				return
-			}
-		}
-		runtime.Gosched()
+	early, completed, err := fixture.AwaitNativeWorker(t, ctx, done,
+		".(*relationRequest).wait(", ".policyLockExecute(")
+	if completed {
+		done <- early
+		t.Fatalf("policy operation completed before relation wait: %v", early)
 	}
-	t.Fatal(ctx.Err())
+	if err != nil {
+		t.Fatal(err)
+	}
 }
