@@ -35,6 +35,10 @@ func TestLookupClaimsRegisteredNames(t *testing.T) {
 			t.Fatalf("quoted uppercase XML mapping %q was claimed", name)
 		}
 	}
+	// jsonb_delete owns its labels: only its VARIADIC declaration has names.
+	if definition, ok := Lookup("jsonb_delete"); !ok || definition.Bind == nil || definition.NamedCall == nil || !definition.ExactSpelling || !definition.SharedGates || !definition.OwnsLabels {
+		t.Fatalf("Lookup(jsonb_delete) = %+v, %v", definition.Names, ok)
+	}
 	// Families that sat in the engine's final name switch keep its exact
 	// spelling and its shared label/ResolutionOnly gates.
 	for _, name := range []string{"abs", "width_bucket", "log10", "atan2d", "trim_scale"} {
@@ -206,7 +210,7 @@ func TestLookupClaimsRegisteredNames(t *testing.T) {
 		"RANDOM", "Random_Normal", "SETSEED", "randoms", "setseeds", "PG_SLEEP", "Pg_Sleep_For", "pg_sleep_untill", "sleep",
 		"current_date", "current_timestamp", "localtimestamp", "clock", "timeofdays", "now_utc", "int_array", "int_array_enumerate", "int_agg_state", "int_agg_final_array", "query_int", "bqarr_in",
 		"LIKE_ESCAPE", "REGEXP_MATCH", "regexp", "similar_to_escape", "similar_escape",
-		"LEFT", "Trim", "String_To_Table",
+		"LEFT", "Trim", "String_To_Table", "JSONB_DELETE",
 		"SUBSTRING", "Substr", "Encode", "sha1", "get_bits", "convert_to_text", "pg_size_bytes",
 		"digests", "gen_random_bytea", "levenshtein_x", "metaphones", "soundex_code", "unaccent_init", "unaccent_lexize", "daitch",
 		"aclitemin", "aclitemout", "aclcontains", "aclinsert", "acl", "pg_get_acl_x", "pg_get_acls", "pg_has_roles", "row_security"} {

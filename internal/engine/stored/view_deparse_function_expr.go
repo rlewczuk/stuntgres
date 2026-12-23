@@ -39,6 +39,7 @@ var catalogQualifiedBuiltinNames = map[string]struct{}{
 	"json_extract_path_text":              {},
 	"jsonb_extract_path":                  {},
 	"jsonb_extract_path_text":             {},
+	"jsonb_delete":                        {},
 }
 
 func isCatalogQualifiedBuiltin(name string) bool {
@@ -130,6 +131,7 @@ var catalogQualifiedVariadicBuiltinNames = map[string]struct{}{
 	"json_extract_path_text":     {},
 	"jsonb_extract_path":         {},
 	"jsonb_extract_path_text":    {},
+	"jsonb_delete":               {},
 }
 
 func isCatalogQualifiedVariadicBuiltin(name string) bool {

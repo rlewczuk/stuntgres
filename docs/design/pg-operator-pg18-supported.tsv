@@ -678,6 +678,7 @@ oid	oprname	oprnamespace	oprowner	oprkind	oprcanmerge	oprcanhash	oprleft	oprrigh
 3368	~	11	10	l	f	f	0	774	774	0	0	4120	0	0
 3369	&	11	10	b	f	f	774	774	774	0	0	4121	0	0
 3370	|	11	10	b	f	f	774	774	774	0	0	4122	0	0
+3398	-	11	10	b	f	f	3802	1009	3802	0	0	3343	0	0
 3477	->>	11	10	b	f	f	3802	25	25	0	0	3214	0	0
 3481	->>	11	10	b	f	f	3802	23	25	0	0	3216	0	0
 3516	=	11	10	b	t	t	3500	3500	16	3516	3517	3508	101	105

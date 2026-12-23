@@ -51,8 +51,8 @@ func BindBinary(name string, result Usage, args ...Usage) (BinaryPlan, error) {
 		ids, id = [4]ID{JSONB, 1009}, JSONB
 	case "-":
 		right := Text
-		if len(args) == 2 && args[1].Type != nil && args[1].Type.ID() == Int4 {
-			right = Int4
+		if len(args) == 2 && args[1].Type != nil && (args[1].Type.ID() == Int4 || args[1].Type.ID() == TextArray) {
+			right = args[1].Type.ID()
 		}
 		ids, id = [4]ID{JSONB, right}, JSONB
 	case "json_typeof", "jsonb_typeof":
@@ -175,8 +175,8 @@ func BindBinary(name string, result Usage, args ...Usage) (BinaryPlan, error) {
 			return p, fmt.Errorf("foreign JSONB extraction path")
 		}
 	}
-	if name == "#-" && (!args[1].Type.IsArray() || args[1].Type.Element().ID() != Text) {
-		return p, fmt.Errorf("invalid JSONB deletion path descriptor")
+	if (name == "#-" || name == "-" && ids[1] == TextArray) && (!args[1].Type.IsArray() || args[1].Type.Element().ID() != Text) {
+		return p, fmt.Errorf("invalid JSONB deletion array descriptor")
 	}
 	if name == "@?" || name == "@@" {
 		// Hidden consumer formals retain the same descriptor authority as the
@@ -190,6 +190,9 @@ func BindBinary(name string, result Usage, args ...Usage) (BinaryPlan, error) {
 }
 func (p BinaryPlan) Name() string       { return p.name }
 func (p BinaryPlan) ResultUsage() Usage { return p.result }
+
+// ArgumentUsage is the formal of operand i.
+func (p BinaryPlan) ArgumentUsage(i int) Usage { return p.args[i] }
 
 // Immutable reports intrinsic volatility, independently of argument properties.
 func (p BinaryPlan) Immutable() bool {

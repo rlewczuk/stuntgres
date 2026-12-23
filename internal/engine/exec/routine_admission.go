@@ -635,6 +635,10 @@ func StrictRoutineArguments(node expr.Expr, visit func(expr.Expr)) {
 		visit(expression.Args[0])
 		return
 	}
+	if expression, ok := node.(functions.JSONBDelete); ok && expression.Expanded() {
+		visit(expression.Args[0])
+		return
+	}
 	if expression, ok := node.(plan.RangeConstructorExpr); ok && !expression.Variadic &&
 		expression.Procedure != nil && expression.Procedure.RangeConstructor != nil &&
 		expression.Procedure.RangeConstructor.Form == catalog.MultirangeConstructorMany {

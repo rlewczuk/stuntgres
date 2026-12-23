@@ -23,7 +23,7 @@ func TestJSONBConcatDeleteDescriptorAuthority(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		rhs  ID
-	}{{"||", JSONB}, {"-", Text}, {"-", Int4}} {
+	}{{"||", JSONB}, {"-", Text}, {"-", Int4}, {"-", TextArray}} {
 		p := jsonbConcatDeleteUnitPlan(t, types, tc.name, tc.rhs)
 		if !p.Immutable() || p.Name() != tc.name || p.ResultUsage() != types[JSONB].Usage() {
 			t.Fatal(p)
@@ -211,6 +211,78 @@ func TestJSONBConcatDeletePhaseCancellation(t *testing.T) {
 		out, err := jsonbOutput(ctx, &tc.source.jsonbPayload().root)
 		if err != nil || out != tc.source.text {
 			t.Fatal("cancellation mutated input", err)
+		}
+	}
+}
+
+func TestJSONBDeleteKeysTypedContracts(t *testing.T) {
+	types := testTypes()
+	ctx := context.Background()
+	p := jsonbConcatDeleteUnitPlan(t, types, "-", TextArray)
+	for _, tc := range []struct{ left, keys, want, code, message string }{
+		{`{"a":1,"b":2,"c":3}`, `{a,c,NULL}`, `{"b": 2}`, "", ""},
+		{`{"a":1,"bb":{"a":2},"é":3}`, `{é,a,a}`, `{"bb": {"a": 2}}`, "", ""},
+		{`{"a":1,"b":2}`, `[2:3]={a,b}`, `{}`, "", ""},
+		{`["a",1,"b","a",["a"],{"a":2},null,"NULL"]`, `{a,NULL}`, `[1, "b", ["a"], {"a": 2}, null, "NULL"]`, "", ""},
+		{`["a","b"]`, `{b,a}`, `[]`, "", ""},
+		{`{}`, `{a}`, `{}`, "", ""},
+		{`[]`, `{a}`, `[]`, "", ""},
+		{`{"a":1}`, `{}`, `{"a": 1}`, "", ""},
+		{`"a"`, `{a}`, "", "22023", "cannot delete from scalar"},
+		{`1`, `{}`, "", "22023", "cannot delete from scalar"},
+		{`null`, `{NULL}`, "", "22023", "cannot delete from scalar"},
+		{`{"a":1}`, `{{a},{b}}`, "", "2202E", "wrong number of array subscripts"},
+		{`1`, `{{a}}`, "", "2202E", "wrong number of array subscripts"},
+	} {
+		t.Run(tc.left+tc.keys, func(t *testing.T) {
+			left, keys := jsonbSetUnitInput(t, types[JSONB], tc.left), jsonbSetUnitInput(t, types[TextArray], tc.keys)
+			got, err := p.Evaluate(ctx, left, keys)
+			if tc.code != "" {
+				var d *sqlstate.Error
+				want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: tc.code, Message: tc.message}
+				if !errors.As(err, &d) || *d != want || got != (Value{}) {
+					t.Fatal(got, err, want)
+				}
+				return
+			}
+			if err != nil || got.text != tc.want || got.typ != types[JSONB] || got.jsonbPayload() == nil {
+				t.Fatal(got, err, tc.want)
+			}
+			if text, err := jsonbOutput(ctx, &left.jsonbPayload().root); err != nil || text != left.text {
+				t.Fatal("input mutated", text, err)
+			}
+		})
+	}
+	for _, tc := range []struct{ left, keys string }{
+		{`{"a":1}`, `{b,NULL}`}, {`[1,"a",["b"]]`, `{b}`}, {`{"a":1}`, `{}`}, {`[]`, `{a}`},
+	} {
+		source := jsonbSetUnitInput(t, types[JSONB], tc.left)
+		got, err := p.Evaluate(ctx, source, jsonbSetUnitInput(t, types[TextArray], tc.keys))
+		if err != nil || got != source {
+			t.Fatal("no-op republished", tc, got, err)
+		}
+	}
+}
+
+func TestJSONBDeleteKeysCancellation(t *testing.T) {
+	types := testTypes()
+	ctx := context.Background()
+	p := jsonbConcatDeleteUnitPlan(t, types, "-", TextArray)
+	wide := jsonbSetUnitInput(t, types[JSONB], `["drop",`+strings.Repeat(`"keep",`, 8*jsonbWorkChunk)+`"keep"]`)
+	manyKeys := jsonbSetUnitInput(t, types[TextArray], `{`+strings.Repeat(`x,`, 8*jsonbWorkChunk)+`drop}`)
+	complete := &groupingCancelContext{Context: ctx, at: 1 << 30}
+	if _, err := p.Evaluate(complete, wide, manyKeys); err != nil {
+		t.Fatal(err)
+	}
+	// Reading the keys, both passes over the document and the output each check.
+	if complete.calls < 24 {
+		t.Fatal("unchecked deletion", complete.calls)
+	}
+	for at := 1; at <= complete.calls; at++ {
+		cancel := &groupingCancelContext{Context: ctx, at: at}
+		got, err := p.Evaluate(cancel, wide, manyKeys)
+		if !errors.Is(err, context.Canceled) || got != (Value{}) {
+			t.Fatal("cancellation published value", at, got, err)
 		}
 	}
 }

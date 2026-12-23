@@ -317,8 +317,8 @@ func pgProcInventoryFacts(t *testing.T) [][]any {
 	// Builtin range constructors add 12 non-strict IMMUTABLE/parallel-safe internal
 	// declarations (int4range, int8range, numrange, tsrange, tstzrange, daterange,
 	// 2-arg and 3-arg forms).
-	if len(facts) != 2443 {
-		t.Fatalf("released represented overloads: got %d, want 2443", len(facts))
+	if len(facts) != 2444 {
+		t.Fatalf("released represented overloads: got %d, want 2444", len(facts))
 	}
 	return facts
 }

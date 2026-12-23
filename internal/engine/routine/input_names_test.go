@@ -65,6 +65,7 @@ func TestRoutineInputNameDeclarations(t *testing.T) {
 		3215: {"from_json", "element_index"},
 		3216: {"from_json", "element_index"},
 		3217: {"from_json", "path_elems"},
+		3343: {"from_json", "path_elems"},
 		3219: {"from_json", "value"},
 		3261: {"target", "strip_in_arrays"},
 		3262: {"target", "strip_in_arrays"},

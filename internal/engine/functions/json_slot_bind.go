@@ -562,18 +562,23 @@ func namedJSONCall(b callTypeContext, raw parser.FunctionExpr, args []Argument, 
 	return nil, nil, false
 }
 
+// jsonExtractLabels admits the labels of a call of the path or key functions:
+// only their variadic declaration has input names.
 func jsonExtractLabels(raw parser.FunctionExpr) bool {
 	for i, label := range raw.ArgNames {
-		if label.Text == "" {
-			continue
-		}
-		expected := "from_json"
-		if i > 0 {
-			expected = "path_elems"
-		}
-		if !raw.Variadic || label.Text != expected {
+		if !variadicPathLabel(i, label.Text, raw.Variadic) {
 			return false
 		}
 	}
 	return true
+}
+
+// variadicPathLabel reports whether the argument in slot may carry label: none,
+// or under VARIADIC the released input name of that formal.
+func variadicPathLabel(slot int, label string, variadic bool) bool {
+	expected := "from_json"
+	if slot > 0 {
+		expected = "path_elems"
+	}
+	return label == "" || variadic && label == expected
 }

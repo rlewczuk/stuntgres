@@ -52,6 +52,7 @@ var builtinRoutineInputNames = map[ids.OID]*catalog.RoutineInputNames{
 	3262: catalog.NewRoutineInputNames("target", "strip_in_arrays"),                                 // jsonb_strip_nulls
 	3270: catalog.NewRoutineInputNames("key", "value"),                                              // jsonb_object_agg
 	3305: catalog.NewRoutineInputNames("jsonb_in", "path", "replacement", "create_if_missing"),      // jsonb_set
+	3343: catalog.NewRoutineInputNames("from_json", "path_elems"),                                   // jsonb_delete
 	3396: catalog.NewRoutineInputNames("string", "pattern"),                                         // regexp_match
 	3397: catalog.NewRoutineInputNames("string", "pattern", "flags"),                                // regexp_match
 	3461: catalog.NewRoutineInputNames("year", "month", "mday", "hour", "min", "sec"),               // make_timestamp

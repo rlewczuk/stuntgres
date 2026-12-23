@@ -176,6 +176,7 @@ var irBuiltinFacts3 = []irBuiltinFact{
 	{3308, "xidneq", "xidneq", "INTERNAL", "INVOKER"},
 	{3309, "xidneqint4", "xidneq", "INTERNAL", "INVOKER"},
 	{3334, "pg_size_bytes", "pg_size_bytes", "INTERNAL", "INVOKER"},
+	{3343, "jsonb_delete", "jsonb_delete_array", "INTERNAL", "INVOKER"},
 	{3344, "cash_mul_int8", "cash_mul_int8", "INTERNAL", "INVOKER"},
 	{3345, "cash_div_int8", "cash_div_int8", "INTERNAL", "INVOKER"},
 	{3376, "pg_safe_snapshot_blocking_pids", "pg_safe_snapshot_blocking_pids", "INTERNAL", "INVOKER"},

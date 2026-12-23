@@ -108,7 +108,10 @@ func SQLCallableShape(view catalog.Read, reader catalog.DefinitionReader, d *cat
 		// PostgreSQL ignores the marker on this nonvariadic scalar once selected.
 		fixedHashtext := variadic == 0 && d.Builtin != nil &&
 			d.Builtin.Identity.ID == 400 && d.Builtin.Providers&functions.IndexSupportRoutineProvider != 0
-		if variadic == 0 && !fixedInquiry && !fixedHashtext || n != len(declared) {
+		// The same holds for jsonb_delete(jsonb,text) and (jsonb,integer).
+		fixedDelete := variadic == 0 && d.Builtin != nil &&
+			(d.Builtin.Identity.ID == 3302 || d.Builtin.Identity.ID == 3303)
+		if variadic == 0 && !fixedInquiry && !fixedHashtext && !fixedDelete || n != len(declared) {
 			return candidate, false
 		}
 		candidate.Inputs = declared

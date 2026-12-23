@@ -1757,6 +1757,7 @@ var builtinRoutineDisplay = map[ids.OID]builtinDisplayFacts{
 	3301: {Language: catalog.InternalRoutineLanguage, Source: "jsonb_concat"},
 	3302: {Language: catalog.InternalRoutineLanguage, Source: "jsonb_delete"},
 	3303: {Language: catalog.InternalRoutineLanguage, Source: "jsonb_delete_idx"},
+	3343: {Language: catalog.InternalRoutineLanguage, Source: "jsonb_delete_array"},
 	3304: {Language: catalog.InternalRoutineLanguage, Source: "jsonb_delete_path"},
 	3305: {Language: catalog.InternalRoutineLanguage, Source: "jsonb_set"},
 	3306: {Language: catalog.InternalRoutineLanguage, Source: "jsonb_pretty"},

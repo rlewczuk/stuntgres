@@ -702,6 +702,7 @@ var SupportedOperatorMetadata = [...]operatorMetadata{
 	{3368, 774, "l", false, false, 0, 0, 4120, 0, 0},
 	{3369, 774, "b", false, false, 0, 0, 4121, 0, 0},
 	{3370, 774, "b", false, false, 0, 0, 4122, 0, 0},
+	{3398, 3802, "b", false, false, 0, 0, 3343, 0, 0},
 	{3477, 25, "b", false, false, 0, 0, 3214, 0, 0},
 	{3481, 25, "b", false, false, 0, 0, 3216, 0, 0},
 	{3516, 16, "b", true, true, 3516, 3517, 3508, 101, 105},

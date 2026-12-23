@@ -71,14 +71,7 @@ func (e JSONExtract) Validate() error {
 		return fmt.Errorf("invalid JSON extraction node")
 	}
 	for i, label := range e.Labels {
-		if label == "" {
-			continue
-		}
-		expected := "from_json"
-		if i > 0 {
-			expected = "path_elems"
-		}
-		if !e.Variadic || label != expected {
+		if !variadicPathLabel(i, label, e.Variadic) {
 			return fmt.Errorf("invalid JSON extraction label")
 		}
 	}

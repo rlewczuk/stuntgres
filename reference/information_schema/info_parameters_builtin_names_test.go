@@ -29,6 +29,7 @@ var ipBuiltinNames = []ipBuiltinName{
 	{3261, "json_strip_nulls", []string{"target", "strip_in_arrays"}},
 	{3270, "jsonb_object_agg", []string{"key", "value"}},
 	{3305, "jsonb_set", []string{"jsonb_in", "path", "replacement", "create_if_missing"}},
+	{3343, "jsonb_delete", []string{"from_json", "path_elems"}},
 	{3382, "pg_identify_object_as_address", []string{"classid", "objid", "objsubid", "type", "object_names", "object_args"}},
 	{3396, "regexp_match", []string{"string", "pattern"}},
 	{3397, "regexp_match", []string{"string", "pattern", "flags"}},

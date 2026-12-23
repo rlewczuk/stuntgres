@@ -106,6 +106,9 @@ func (p BinaryPlan) jsonbDelete(ctx context.Context, document, key Value) (Value
 	if document.jsonbPayload() == nil {
 		return Value{}, fmt.Errorf("missing JSONB deletion payload")
 	}
+	if key.typ.ID() == TextArray {
+		return p.jsonbDeleteKeys(ctx, document, key)
+	}
 	root := document.jsonbPayload().root
 	if root.kind > jsonbObject {
 		return Value{}, fmt.Errorf("invalid JSONB deletion root")
@@ -209,6 +212,93 @@ func (p BinaryPlan) jsonbDelete(ctx context.Context, document, key Value) (Value
 		root.items = items
 	}
 	return jsonbTopLevelResult(ctx, p.result.Type, root)
+}
+
+// jsonbDeleteKeys follows PostgreSQL's jsonb_delete_array: the dimension check
+// precedes the scalar check, and NULL keys name nothing.
+func (p BinaryPlan) jsonbDeleteKeys(ctx context.Context, document, keys Value) (Value, error) {
+	array := keys.arrayPayload()
+	if array == nil {
+		return Value{}, fmt.Errorf("missing JSONB deletion keys")
+	}
+	if len(array.dimensions) > 1 {
+		return Value{}, sqlstate.New("2202E", "wrong number of array subscripts")
+	}
+	root := document.jsonbPayload().root
+	if root.kind > jsonbObject {
+		return Value{}, fmt.Errorf("invalid JSONB deletion root")
+	}
+	if root.kind != jsonbObject && root.kind != jsonbArray {
+		return Value{}, sqlstate.New("22023", "cannot delete from scalar")
+	}
+	named := make(map[string]struct{}, len(array.elements))
+	for i, key := range array.elements {
+		if i%jsonbWorkChunk == 0 {
+			if err := ctx.Err(); err != nil {
+				return Value{}, err
+			}
+		}
+		if !key.null {
+			named[key.text] = struct{}{}
+		}
+	}
+	var changed bool
+	var err error
+	if root.kind == jsonbObject {
+		root.fields, changed, err = jsonbWithout(ctx, root.fields, func(field jsonbEntry) bool {
+			_, ok := named[field.key]
+			return ok
+		})
+	} else {
+		root.items, changed, err = jsonbWithout(ctx, root.items, func(item jsonbNode) bool {
+			if item.kind != jsonbString {
+				return false
+			}
+			_, ok := named[item.text]
+			return ok
+		})
+	}
+	if err != nil {
+		return Value{}, err
+	}
+	if !changed {
+		if err := ctx.Err(); err != nil {
+			return Value{}, err
+		}
+		return document, nil
+	}
+	return jsonbTopLevelResult(ctx, p.result.Type, root)
+}
+
+// jsonbWithout returns source itself when nothing is removed, and otherwise an
+// exactly sized copy, so a result retains no discarded tail.
+func jsonbWithout[T any](ctx context.Context, source []T, removes func(T) bool) ([]T, bool, error) {
+	removed := 0
+	for i, member := range source {
+		if i%jsonbWorkChunk == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, false, err
+			}
+		}
+		if removes(member) {
+			removed++
+		}
+	}
+	if removed == 0 {
+		return source, false, nil
+	}
+	kept := make([]T, 0, len(source)-removed)
+	for i, member := range source {
+		if i%jsonbWorkChunk == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, false, err
+			}
+		}
+		if !removes(member) {
+			kept = append(kept, member)
+		}
+	}
+	return kept, true, nil
 }
 
 func jsonbDeleteStringMatch(ctx context.Context, item jsonbNode, key string) (bool, error) {

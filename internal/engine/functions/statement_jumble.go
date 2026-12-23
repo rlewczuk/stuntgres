@@ -390,6 +390,7 @@ func (IntaggEnumeration) JumbleFields(s expr.StatementFields) {
 func (IsnValidation) JumbleFields(s expr.StatementFields)  { s.JumbleText("functions.IsnValidation") }
 func (JSONCreate) JumbleFields(s expr.StatementFields)     { s.JumbleText("functions.JSONCreate") }
 func (JSONExtract) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.JSONExtract") }
+func (JSONBDelete) JumbleFields(s expr.StatementFields)    { s.JumbleText("functions.JSONBDelete") }
 func (JSONKeys) JumbleFields(s expr.StatementFields)       { s.JumbleText("functions.JSONKeys") }
 func (JSONEach) JumbleFields(s expr.StatementFields)       { s.JumbleText("functions.JSONEach") }
 func (JSONElements) JumbleFields(s expr.StatementFields)   { s.JumbleText("functions.JSONElements") }

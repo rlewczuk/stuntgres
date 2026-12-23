@@ -64,6 +64,7 @@ func resultsBuiltinFormalFacts() []resultsFormalFact {
 		{3951, "json_extract_path", "114 1009", "{114,1009}", "{i,v}", 25, "f"},
 		{3953, "json_extract_path_text", "114 1009", "{114,1009}", "{i,v}", 25, "f"},
 		{3217, "jsonb_extract_path", "3802 1009", "{3802,1009}", "{i,v}", 25, "f"},
+		{3343, "jsonb_delete", "3802 1009", "{3802,1009}", "{i,v}", 25, "f"},
 		{3940, "jsonb_extract_path_text", "3802 1009", "{3802,1009}", "{i,v}", 25, "f"},
 		{3971, "ordered_set_transition_multi", "2281 2276", "{2281,2276}", "{i,v}", 2276, "f"},
 		{3987, "rank_final", "2281 2276", "{2281,2276}", "{i,v}", 2276, "f"},
@@ -80,7 +81,7 @@ func resultsBuiltinFormalFacts() []resultsFormalFact {
 func TestReferenceRoutineResultsFormalBuiltins(t *testing.T) {
 	resultsScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 		facts := resultsBuiltinFormalFacts()
-		if len(facts) != 53 {
+		if len(facts) != 54 {
 			t.Fatal("incomplete released affected roster", len(facts))
 		}
 		sort.Slice(facts, func(i, j int) bool { return facts[i].oid < facts[j].oid })

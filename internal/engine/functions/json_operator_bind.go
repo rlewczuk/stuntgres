@@ -271,30 +271,32 @@ func SelectJSONBConcat(b Binder, raw parser.OperatorExpr, operands [2]Argument, 
 	if !visible || !known {
 		return nil, false, nil
 	}
-	node, err := jsonbOperatorNode(b, raw, operands, sqltype.JSONB)
+	node, err := jsonbOperatorNode(b, raw, operands, b.Type(sqltype.JSONB).Usage())
 	return node, true, err
 }
 
 // SelectJSONBDelete selects deletion with a known JSONB left operand, or an
-// unknown left operand and a known right operand implicitly coercible to
-// TEXT. Unknown-left/integer stays numeric; both unknown operands retain
-// arithmetic ambiguity.
+// unknown left operand and a known right operand that selects a formal here.
+// Unknown-left/integer stays numeric; both unknown operands retain arithmetic
+// ambiguity.
 func SelectJSONBDelete(b Binder, raw parser.OperatorExpr, left, right Argument) (expr.Expr, bool, error) {
 	lt, rt := left.Usage.Type, right.Usage.Type
 	knownLeft := lt != nil && lt.BaseType().ID() == sqltype.JSONB
-	rhs := sqltype.Text
-	if !knownLeft {
-		if lt != nil || rt == nil {
-			return nil, false, nil
-		}
-		if _, err := sqltype.PlanCoercion(right.Usage, b.Type(sqltype.Text).Usage(), sqltype.Implicit); err != nil {
-			return nil, false, nil
-		}
-	} else if rt != nil {
-		if rt.BaseType().ID() == sqltype.Int2 || rt.BaseType().ID() == sqltype.Int4 {
-			rhs = sqltype.Int4
-		}
-		if _, err := sqltype.PlanCoercion(right.Usage, b.Type(rhs).Usage(), sqltype.Implicit); err != nil {
+	if !knownLeft && (lt != nil || rt == nil) {
+		return nil, false, nil
+	}
+	rhs, err := jsonbDeleteKeyUsage(b, right)
+	if err != nil {
+		return nil, true, err
+	}
+	if !knownLeft && rhs.Type.ID() == sqltype.Int4 {
+		return nil, false, nil
+	}
+	if rt != nil {
+		if _, err := sqltype.PlanCoercion(right.Usage, rhs, sqltype.Implicit); err != nil {
+			if !knownLeft {
+				return nil, false, nil
+			}
 			return nil, true, OperatorError(sqlstate.New("42883", "operator does not exist"), lt, rt, raw)
 		}
 	}
@@ -302,14 +304,35 @@ func SelectJSONBDelete(b Binder, raw parser.OperatorExpr, left, right Argument) 
 	return node, true, err
 }
 
-func jsonbOperatorNode(b Binder, raw parser.OperatorExpr, operands [2]Argument, rhs sqltype.ID) (expr.Expr, error) {
+// jsonbDeleteKeyUsage is the formal a single key operand selects, for the
+// operator and jsonb_delete alike: integer for a smallint or integer index,
+// text[] for an array that implicitly coerces to it, and text otherwise,
+// including an unknown operand. The caller checks the coercion.
+func jsonbDeleteKeyUsage(b Binder, key Argument) (sqltype.Usage, error) {
+	t := key.Usage.Type
+	if t != nil && (t.BaseType().ID() == sqltype.Int2 || t.BaseType().ID() == sqltype.Int4) {
+		return b.Type(sqltype.Int4).Usage(), nil
+	}
+	if t != nil && t.BaseType().IsArray() {
+		array, err := textArrayUsage(b, "stuntgres: missing text array association")
+		if err != nil {
+			return sqltype.Usage{}, err
+		}
+		if _, err := sqltype.PlanCoercion(key.Usage, array, sqltype.Implicit); err == nil {
+			return array, nil
+		}
+	}
+	return b.Type(sqltype.Text).Usage(), nil
+}
+
+func jsonbOperatorNode(b Binder, raw parser.OperatorExpr, operands [2]Argument, rhs sqltype.Usage) (expr.Expr, error) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	targets := [2]sqltype.Usage{b.Type(sqltype.JSONB).Usage(), b.Type(rhs).Usage()}
+	targets := [2]sqltype.Usage{b.Type(sqltype.JSONB).Usage(), rhs}
 	args, properties, err := coerceJSONOperands(b, operands, targets, name, expr.Properties{})
 	if err != nil {
 		return nil, err
 	}
-	return jsonOperatorNode(b, raw, name, targets[0], args, properties, sqltype.JSONB, rhs)
+	return jsonOperatorNode(b, raw, name, targets[0], args, properties, sqltype.JSONB, rhs.Type.ID())
 }
 
 // BindJSONBContainment binds jsonb @>/<@. Operands have already been

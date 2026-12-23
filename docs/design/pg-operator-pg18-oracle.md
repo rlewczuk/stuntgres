@@ -404,9 +404,9 @@ call to another provider does not create a second row.
 | String/binary concat and prefix | 6 | `internal/engine/string_expression.go:bindStringConcat/bindStringPrefix`; `functions/string_expression.go:SelectStringConcat`. TEXT/TEXT, TEXT/anynonarray, anynonarray/TEXT, BYTEA/BYTEA, VARBIT/VARBIT concat; TEXT/TEXT ^@. Array/JSONB priority remains distinct. |
 | Array membership and concat | 6 | `internal/engine/array_operator.go:finishArrayMembership/selectArrayConcat`. Three anyarray membership records; anycompatiblearray concat, append and prepend. No per-element synthetic identities. JSON[] element failure does not remove generic anyarray admission. |
 | ACL item inclusion | 1 | `internal/engine/array_operator.go:finishArrayMembership` selects fixed ACLITEM[]1034/ACLITEM1033 before generic array membership; `internal/engine/functions/acl_items.go:aclContains` matches authority, grantee/grantor and rights/options inclusion. Released968 is concrete, not a synthetic anyarray record. |
-| JSON/JSONB | 21 | `json_operator_bind.go` in internal/engine/functions (formerly five engine files). Twelve extraction records (JSON/JSONB, TEXT/INT4 keys or TEXT[] path, document/TEXT result); JSONB existence three, containment two, concat one, deletion TEXT/INT4 two, path-delete one. SMALLINT keys coerce to INT4. **Released3398 JSONB-TEXT[] deletion excluded**: current SelectJSONBDelete selects TEXT or INT4 only. |
+| JSON/JSONB | 21 | `json_operator_bind.go` in internal/engine/functions (formerly five engine files). Twelve extraction records (JSON/JSONB, TEXT/INT4 keys or TEXT[] path, document/TEXT result); JSONB existence three, containment two, concat one, deletion TEXT/INT4 two, path-delete one. SMALLINT keys coerce to INT4. Released3398 JSONB-TEXT[] deletion was excluded at this checkpoint; see its admission below. |
 | Range/multirange noncomparison | 42 | `internal/engine/range_operator.go:bindRangeShared` and `internal/sqltype/range_operator.go:RangeOperatorResult/BindRangeOperator`. Released same-family set operations; declared range/multirange cross-shape relationships, adjacency and ordering; generic element contains/contained-by. Intersect the physical helper with released records: never manufacture every shape the helper could admit. |
-| Excluded identities | 254 | Remaining release signatures have no exact executable routed provider. Geometry, unsupported XID symbols, full-text, root/absolute-value, network containment, pattern-order symbols, record scalar comparison, JSONPath operators and JSONB-TEXT[] deletion remain aliases only. |
+| Excluded identities | 254 | Remaining release signatures have no exact executable routed provider. Geometry, unsupported XID symbols, full-text, root/absolute-value, network containment, pattern-order symbols, record scalar comparison, JSONPath operators and JSONB-TEXT[] deletion (at this checkpoint) remain aliases only. |
 
 Total 288+128+27+26+6+6+1+21+42 = **545**. Retain all **799** aliases.
 
@@ -741,6 +741,13 @@ for3552 without maintaining another provider inventory. The shared partition
 exclusion Metadata scenario exercises persistent ordinary INET-overlap metadata
 and conflicts. New definitions require fresh selected native and pinned proof;
 no verification is claimed by this implementation note.
+
+## JSONB TEXT[] deletion admission
+
+Released3398 `-(jsonb,text[])` is admitted with routine3343
+`jsonb_delete(jsonb,VARIADIC text[])`. `functions.SelectJSONBDelete` selects it
+for an array operand that implicitly coerces to TEXT[]; an unknown operand
+still selects TEXT. Historical partitions above describe their own snapshots.
 
 ## User-operator startup and grammar validation distinction
 

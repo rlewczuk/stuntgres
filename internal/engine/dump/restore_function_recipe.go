@@ -33,6 +33,7 @@ func RestoreFunctionRecipe(r parser.FunctionExpr) bool {
 		"jsonb_insert",
 		"json_strip_nulls",
 		"jsonb_strip_nulls",
+		"jsonb_delete",
 		"jsonb_path_query_array",
 		"jsonb_path_exists",
 		"jsonb_path_match",
