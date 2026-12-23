@@ -519,7 +519,7 @@ func bindKeys(h Host, auth ddl.Authority, d *catalog.Relation, raw *parser.Parti
 			}
 			return nil, err
 		}
-		key.Usage = index.KeyCollation(usage, bound)
+		key.Usage = bound.Usage(usage)
 		key.Class, key.Collation, key.ExplicitClass = bound.Class, bound.Collation, bound.ExplicitClass
 		if raw.Strategy == parser.PartitionHash {
 			key.Hash, err = sqltype.BindPartitionHash(key.Usage, key.Class)

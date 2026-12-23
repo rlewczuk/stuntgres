@@ -46,39 +46,45 @@ func (r *Renderer) relationProperties(tree *Tree, relation *catalog.Relation, al
 	}
 }
 
+// scanIndex names the B-tree index that a source is read through: the one that
+// ran, or the planned one if the source was not entered.
+func (r *Renderer) scanIndex(tree *Tree) string {
+	if r.Observation != nil && !r.SuppressActual {
+		if name, ok := r.Observation.BtreeRangeIndex(tree.node); ok || r.Observation.Actual(tree.node).Loops != 0 {
+			return name
+		}
+	}
+	return tree.lookupIndex
+}
+
 // All formats apply observed access to the same frozen tree.
 func (r *Renderer) effective(tree *Tree) *Tree {
+	if tree.scanTarget != "" {
+		if name := r.scanIndex(tree); name != "" {
+			presentation := *tree
+			presentation.label = "Index Scan using " + catalog.Identifier(name) + " on " + tree.scanTarget
+			presentation.nodeType = "Index Scan"
+			if r.options.Structured() {
+				presentation.properties = maps.Clone(tree.properties)
+				r.property(&presentation, "Index Name", name)
+			}
+			return &presentation
+		}
+	} else if tree.scanDetails != 0 && r.scanIndex(tree.children[0]) != "" {
+		// A top-level Filter's estimated access method describes its child.
+		// Under an index scan keep the residual, not the bypassed decision.
+		presentation := *tree
+		presentation.details = tree.details[:len(tree.details)-tree.scanDetails]
+		if r.options.Structured() {
+			presentation.properties = maps.Clone(tree.properties)
+			delete(presentation.properties, "Access Method")
+			delete(presentation.properties, "Index")
+			delete(presentation.properties, "CPU Cost")
+		}
+		return &presentation
+	}
 	if r.Observation == nil || tree.node == nil && tree.Actual == nil {
 		return tree
-	}
-	if !r.SuppressActual {
-		if tree.scanTarget != "" {
-			if name, ok := r.Observation.BtreeRangeIndex(tree.node); ok {
-				presentation := *tree
-				presentation.label = "Index Scan using " + catalog.Identifier(name) + " on " + tree.scanTarget
-				presentation.nodeType = "Index Scan"
-				if r.options.Structured() {
-					presentation.properties = maps.Clone(tree.properties)
-					r.property(&presentation, "Index Name", name)
-				}
-				return &presentation
-			}
-		} else if tree.scanDetails != 0 {
-			// A top-level Filter's estimated access method describes its child.
-			// Once that source reached a range scan, keep the residual, not the
-			// bypassed access decision.
-			if _, ok := r.Observation.BtreeRangeIndex(tree.children[0].node); ok {
-				presentation := *tree
-				presentation.details = tree.details[:len(tree.details)-tree.scanDetails]
-				if r.options.Structured() {
-					presentation.properties = maps.Clone(tree.properties)
-					delete(presentation.properties, "Access Method")
-					delete(presentation.properties, "Index")
-					delete(presentation.properties, "CPU Cost")
-				}
-				return &presentation
-			}
-		}
 	}
 	foreign, ok := r.Observation.Foreign(tree.node)
 	if !ok {

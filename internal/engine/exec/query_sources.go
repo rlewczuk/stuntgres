@@ -82,6 +82,9 @@ func SelectQuerySource(
 			source.Heap.Visible = append(source.Heap.Visible, raw)
 		}
 		if live {
+			if raw >= len(source.Heap.Committed) {
+				source.Heap.OwnOrdinals = append(source.Heap.OwnOrdinals, selected)
+			}
 			selected++
 		}
 		return nil

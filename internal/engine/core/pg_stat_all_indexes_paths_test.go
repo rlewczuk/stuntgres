@@ -190,7 +190,11 @@ func TestPGStatAllIndexesActualPaths(t *testing.T) {
 			}
 			statsFunctionRetire(t, s)
 			indexStatsWant(t, e, key, want[0], want[1], want[2])
-			indexStatsWant(t, e, statistics.Key{Object: enginetest.RoleTableRef(t, e, "stat_index_btree")}, 0, 0, 0)
+			btree := []int64{0, 0, 0}
+			if kind == "residual_fallback" || kind == "private" {
+				btree = []int64{1, 2, 2} // The B-tree admits a residual and own rows.
+			}
+			indexStatsWant(t, e, statistics.Key{Object: enginetest.RoleTableRef(t, e, "stat_index_btree")}, btree[0], btree[1], btree[2])
 		})
 	}
 }

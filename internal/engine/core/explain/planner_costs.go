@@ -137,3 +137,34 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, trigram exec.TrigramQuer
 	decision, _ = exec.ChooseTrigramScan(decision, trigram, exec.RoutineAccess{View: r.scope.auth.View, Env: r.scope.auth.full}, methods, trigrams)
 	return decision, nil
 }
+
+// btreeLookupIndex names the index that execution chooses for an equality in
+// filter, which sits directly on a source, or is empty. Unlike explainScan it
+// holds in any transaction, at any depth and with row marks.
+func (r *Renderer) btreeLookupIndex(filter *plan.FilterNode) string {
+	leaf, ok := filter.Child.(*plan.SourceNode)
+	// A negative occurrence is the target of an UPDATE or DELETE, which reads all rows.
+	if !ok || leaf.Occurrence < 0 || leaf.Sample != nil || r.host.AdmittedPlannerMethods().NoIndexScan {
+		return ""
+	}
+	view, address, engineStore := r.scope.auth.Catalog, leaf.Ref.Address, r.host.EngineStorageLocked()
+	relation, ok := view.Relation(address)
+	store := engineStore.Relations[address]
+	if !ok || store == nil || len(store.RepairedVersions()) != 0 || store.Headers != nil && store.Headers.Stamp != 0 {
+		return ""
+	}
+	capture := exec.BtreeLookupCapture{
+		Relation: relation,
+		Indexes:  index.BtreeLookupIndexes(view, r.host.PublishedCatalogLocked(), relation, index.TableIndexRoots(view, engineStore.IndexRoots, address)),
+	}
+	if metadata := engineStore.RelationMetadata[address]; metadata != nil {
+		capture.Statistics = metadata.Statistics
+	}
+	planner := exec.SourcePlanner{Costs: r.host.Operation().PlannerCosts, Rows: PlannerSourceRows(store), ScanFraction: 1}
+	table := capture.Table(view, planner, r.host.AdmittedPlannerMethods())
+	lookup, ok := table.Choose(filter.Predicate, leaf.Ref, 1, r.scope.frame)
+	if !ok {
+		return ""
+	}
+	return lookup.Index.Name()
+}

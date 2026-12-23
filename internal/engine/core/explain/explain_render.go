@@ -26,7 +26,8 @@ type Tree struct {
 	debug           map[string]any // Requested detached fields; never contains graph pointers.
 	commandDebug    map[string]any // Actual bound command fields, never synthetic node IDs.
 	details         []string
-	scanDetails     int // Trailing details for the static scan choice.
+	scanDetails     int    // Trailing details for the static scan choice.
+	lookupIndex     string // The B-tree index planned for this source.
 	children        []*Tree
 	estimate        plan.ExplainEstimate
 	restriction     expr.Expr
@@ -316,6 +317,9 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 	}
 	accessMethod := r.nodeAccessMethodLabel(root)
 	r.nodeAccessMethodDetails(tree, accessMethod)
+	if filter, ok := root.(*plan.FilterNode); ok && len(tree.children) == 1 && (accessMethod == "" || accessMethod == "Full Scan") {
+		tree.children[0].lookupIndex = r.btreeLookupIndex(filter)
+	}
 	if r.options.Debug && !slices.Contains(synthetic, root) {
 		if err := r.captureDebug(tree, root); err != nil {
 			return nil, err

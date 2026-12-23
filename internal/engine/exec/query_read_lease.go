@@ -93,6 +93,11 @@ func (s *Source) finishBtreeReadLeases() {
 			index.ReadLease.Close()
 		}
 	}
+	for _, index := range s.Heap.BtreeLookup.Indexes {
+		if index.ReadLease != nil {
+			index.ReadLease.Close()
+		}
+	}
 	for _, index := range s.TrigramIndexes {
 		if index.ReadLease != nil {
 			index.ReadLease.Close()

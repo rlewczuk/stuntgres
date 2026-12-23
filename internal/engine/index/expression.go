@@ -13,7 +13,7 @@ func KeyUsage(parent *catalog.Relation, key catalog.IndexKey) (sqltype.Usage, er
 	if err != nil {
 		return sqltype.Usage{}, err
 	}
-	return KeyCollation(usage, key), nil
+	return key.Usage(usage), nil
 }
 
 func KeyBaseUsage(parent *catalog.Relation, key catalog.IndexKey) (sqltype.Usage, error) {

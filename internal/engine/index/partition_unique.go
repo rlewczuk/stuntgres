@@ -42,7 +42,7 @@ func PartitionUniqueCoverage(view catalog.Read, table *catalog.Relation, index *
 			if key.Attribute != partitionKey.Attribute || key.Derived != nil {
 				continue
 			}
-			usage := KeyCollation(table.Columns[table.IndexForAttribute(key.Attribute)].Usage, key)
+			usage := key.Usage(table.Columns[table.IndexForAttribute(key.Attribute)].Usage)
 			if index.HasExclusion() {
 				if usage.Collation != partitionKey.Usage.Collation {
 					continue
@@ -229,7 +229,7 @@ func PartitionIndexEquivalent(ctx context.Context, view catalog.Read, table *cat
 		if err != nil {
 			return false, err
 		}
-		if KeyCollation(au, key).Collation != KeyCollation(bu, other).Collation {
+		if key.Usage(au).Collation != other.Usage(bu).Collation {
 			return false, nil
 		}
 		ac, bc := key.Class, other.Class

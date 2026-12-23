@@ -105,7 +105,7 @@ func BindIndexOrdering(view catalog.Read, parent *catalog.Relation, definition *
 		if key.Collation != 0 && parent.Columns[slot].Usage.Type.Usage().Collation.ID == 0 {
 			return o, sqlstate.New("42804", "collations are not supported by type "+parent.Columns[slot].Usage.Type.DiagnosticName())
 		}
-		usage := KeyCollation(parent.Columns[slot].Usage, key)
+		usage := key.Usage(parent.Columns[slot].Usage)
 		class := key.Class
 		if class.Name == "" {
 			var exists bool

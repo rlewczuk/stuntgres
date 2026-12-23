@@ -10,16 +10,6 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func KeyCollation(u sqltype.Usage, key catalog.IndexKey) sqltype.Usage {
-	if key.Collation != 0 {
-		u.Collation = sqltype.CollationRef{ID: key.Collation, Derivation: sqltype.Default}
-		if key.CollationRef.Valid() && key.CollationRef.ID == key.Collation {
-			u.Collation = key.CollationRef
-		}
-	}
-	return u
-}
-
 func ReconstructIndexKey(view catalog.Read, key catalog.IndexKey, oldUsage, newUsage sqltype.Usage, methodOID ids.OID) (catalog.IndexKey, error) {
 	if newUsage.Type.BaseType().IsBuiltinTextStorageCompanion() {
 		return key, unsupportedIndexOperatorClass()

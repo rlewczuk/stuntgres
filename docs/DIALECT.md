@@ -279,11 +279,17 @@ before residual recheck. Reached logical B-tree range probes count searches
 (including misses), entries in the selected span or examined in a trailing-key
 walk (including nonmatching trailing keys and entries for invisible versions),
 and live heap candidates fetched before the residual filter.
+A B-tree equality lookup counts the same way: one search, also in an explicit
+transaction, without a match and in an empty table; the entries equal to the
+probe values; and the committed rows it fetches. The transaction's own rows are
+in no published index and count only for the table. A NULL probe value starts no
+search. Each search is one access in `pg_statio_all_indexes`.
 Logical bulk bloom counts searches/lossy candidates,
 but per-index fetches stay zero (bitmap-style ownership, not physical bitmap
 execution). Retained output replay, mere capture/Prepare, full scans, unsupported
-AND hash predicates, explicit/private/historical fallback, and index presence
-alone do not create native index events. Native scans do not implement physical
+AND hash predicates, a full scan for want of an applicable index or because an
+older snapshot does not match the published index, and index presence alone do
+not create native index events. Native scans do not implement physical
 bitmap or index-only execution; projection coverage never implies avoided heap
 fetches. PostgreSQL may choose a different real path; settings are preferences,
 not proof.

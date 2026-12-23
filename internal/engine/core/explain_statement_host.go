@@ -29,6 +29,10 @@ func (h *statementHost) PartitionCatalog(current catalog.Read) catalog.Read {
 
 func (h *statementHost) EngineStorageLocked() *storage.Store { return &h.scope().Engine().Storage }
 
+func (h *statementHost) PublishedCatalogLocked() *catalog.State {
+	return h.scope().Engine().Catalog.State
+}
+
 func (h *statementHost) PrivateStorageLocked(address ids.ObjectAddress) *storage.Relation {
 	s := h.scope()
 	return s.Engine().PrivateStorageLocked(s.PendingCatalog(), address)

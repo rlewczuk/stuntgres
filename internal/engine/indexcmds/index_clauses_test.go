@@ -254,7 +254,7 @@ func TestIndexClausesEvolution(t *testing.T) {
 	idx.SQLIndex.Keys[1] = catalog.IndexKey{Attribute: 30, Class: textPattern, ExplicitClass: true, Collation: 951}
 	idx.SQLIndex.Include = []int32{20}
 	idx.Columns = []catalog.Column{parent.Columns[0], parent.Columns[2], parent.Columns[1]}
-	idx.Columns[1].Usage = index.KeyCollation(parent.Columns[2].Usage, idx.SQLIndex.Keys[1])
+	idx.Columns[1].Usage = idx.SQLIndex.Keys[1].Usage(parent.Columns[2].Usage)
 	if err := index.ValidateIndexDefinition(catalog.NewRead(nil, catalogSnapshot), idx); err != nil {
 		t.Fatal(err)
 	}
@@ -326,7 +326,7 @@ func TestIndexClausesSameTypeEvolution(t *testing.T) {
 			idx.SQLIndex.Keys[1].Class = textClass
 			idx.SQLIndex.Keys[1].ExplicitClass = true
 			idx.SQLIndex.Keys[1].Collation = parent.Columns[1].Usage.Collation.ID
-			idx.Columns[1].Usage = index.KeyCollation(parent.Columns[1].Usage, idx.SQLIndex.Keys[1])
+			idx.Columns[1].Usage = idx.SQLIndex.Keys[1].Usage(parent.Columns[1].Usage)
 			if err := index.ValidateIndexDefinition(catalog.NewRead(nil, catalogSnapshot), idx); err != nil {
 				t.Fatal(err)
 			}

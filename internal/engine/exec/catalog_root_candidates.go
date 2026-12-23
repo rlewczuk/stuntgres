@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -51,8 +50,9 @@ func catalogRootCandidates(ctx context.Context, state *State, n *plan.FilterNode
 		source.Kind == SourceSingleton {
 		return nil, nil
 	}
-	conjuncts, ok := catalogKeyConjuncts(nil, n.Predicate)
-	if !ok || len(conjuncts) == 0 {
+	// An operand that owns a query must be evaluated for every row.
+	conjuncts, queries := plan.Conjuncts(nil, n.Predicate)
+	if queries {
 		return nil, nil
 	}
 	evaluation := state.Evaluation(ctx)
@@ -108,22 +108,6 @@ func catalogRootFatalError(err error) bool {
 	}
 	var sqlErr *sqlstate.Error
 	return errors.As(err, &sqlErr) && sqlErr.Code == "23505"
-}
-
-// catalogKeyConjuncts appends the operands of an AND chain to out; false means
-// an operand owns a query, whose evaluation the chain must keep.
-func catalogKeyConjuncts(out []expr.Expr, e expr.Expr) ([]expr.Expr, bool) {
-	logical, ok := e.(plan.LogicalExpr)
-	if !ok || logical.Op != parser.LogicalAnd {
-		return append(out, e), true
-	}
-	if logical.QueryRight || logical.Right == nil {
-		return nil, false
-	}
-	if out, ok = catalogKeyConjuncts(out, logical.Left); !ok {
-		return nil, false
-	}
-	return catalogKeyConjuncts(out, logical.Right)
 }
 
 // catalogKeyEquality matches column = constant over source's own rows, where

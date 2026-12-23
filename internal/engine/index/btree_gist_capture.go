@@ -48,7 +48,7 @@ func BtreeGiSTRootCapture(view catalog.Read, parent, idx *catalog.Relation, root
 		if slot < 0 || slot >= len(parent.Columns) {
 			continue
 		}
-		usage := KeyCollation(parent.Columns[slot].Usage, key)
+		usage := key.Usage(parent.Columns[slot].Usage)
 		if usage.Collation != (sqltype.CollationRef{}) && !usage.Collation.Valid() {
 			continue
 		}

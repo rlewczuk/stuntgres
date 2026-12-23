@@ -207,6 +207,7 @@ An own replacement takes the place of its predecessor in `Heap.Visible`, with a 
 | repaired heaps (`pg_surgery`: a header stamp or additional rows) | stays |
 | the index is not ready, not valid or not live | stays |
 | the filter contains a volatile function | INDEX-SCAN-BTREE |
+| the key is a domain, enum, array, range or composite, `xid8` (the xid path reads it), a network type or any other type that `btreeLookupTypes` (`plan/btree_lookup.go`) does not list; or the two sides have different types that are not both integers, such as `date` and `timestamp` | INDEX-SCAN-BTREE |
 | snapshot older than the last commit to the table | HEAP-LAZY-VISIBILITY |
 | partitioned and inherited tables, row security | INDEX-SCAN-SOURCES |
 
@@ -214,7 +215,7 @@ An own replacement takes the place of its predecessor in `Heap.Visible`, with a 
 
 - **Serializable:** `SerializableReadLocked` registers coverage of the whole relation when the data view is captured, before a path is chosen. This stays, as [PG18-ARCH-SERIALIZABILITY](PG18-ARCH-SERIALIZABILITY.md) § 4 requires. False positives remain as they are.
 - **Row security:** policies are evaluated before user conjuncts. An index condition from the user's filter decides which rows reach the policy, so its operator must be leakproof. Conditions from the policy itself need no such test.
-- **Errors:** conjuncts on rows that the index skips are not evaluated and raise nothing, as in PostgreSQL. On proposed rows the filter is evaluated in its present order.
+- **Errors:** conjuncts on rows that the index skips are not evaluated and raise nothing, as in PostgreSQL. On proposed rows the filter is evaluated in its present order. When a probe value raises an error, the full scan evaluates it again, so a function that raises a notice before the error raises that notice twice.
 
 ## 7. Structures
 
@@ -261,7 +262,7 @@ Rejected for the rows: a base slice with a map of replaced rows on top. It needs
 
 PostgreSQL still reads a B-tree through a bitmap scan when only `enable_indexscan` is off. stuntgres has one B-tree path, and `enable_indexscan` alone switches it, so that tests can compare results with and without the index.
 
-**EXPLAIN** prints `Index Scan using <index> on <table>` for a B-tree path, with and without ANALYZE, in explicit transactions, with row locks, and for UPDATE and DELETE. `core/explain/explain_structured.go` prints this today only for an xid scan that ran. The matched conjuncts are not separated into `Index Cond`; the filter shows all of them. `actual rows` counts proposed rows. GIN paths must show the index name; their node text stays free.
+**EXPLAIN** prints `Index Scan using <index> on <table>` for a B-tree path, with and without ANALYZE, in explicit transactions, with row locks, and for UPDATE and DELETE. `core/explain/explain_structured.go` prints this today only for an xid scan that ran. The matched conjuncts are not separated into `Index Cond`; the filter shows all of them. `actual rows` counts proposed rows. The estimated rows and the cost on the line are those of the full scan, not of the chosen span. GIN paths must show the index name; their node text stays free.
 
 **Statistics** follow the rule of [DIALECT](../DIALECT.md) § Index monitoring: count what was reached.
 

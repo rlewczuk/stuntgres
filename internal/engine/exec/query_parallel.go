@@ -49,6 +49,9 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 	AdmitScan(root, source)
 	workers := QueryParallelWorkers(ceiling, source.Count())
 	methods := sourcePlannerMethods(source)
+	if queryUsesBtreeLookup(root, source, methods) {
+		return finalizeAdmittedQuery(ctx, root, source, parameters, 0)
+	}
 	if aggregate, eligible := ParallelAggregatePlan(root, source); !methods.NoHashAgg &&
 		eligible &&
 		workers >= 2 &&

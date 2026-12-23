@@ -47,18 +47,18 @@ func TestReferencePGStatAllIndexesAccessOwnership(t *testing.T) {
 		fixture.StatisticsExec(t, p, b, c, "INSERT INTO stat_indexonly VALUES(2),(2),(3)", 3)
 		fixture.StatisticsExec(t, p, b, c, "CREATE INDEX stat_indexonly_btree ON stat_indexonly(n)", 0)
 		if !b.PG {
-			// This integer equality uses a heap scan, not a B-tree range probe.
+			// stuntgres has no index-only scan: the lookup fetches both rows.
 			treeWriter, retireTree := fixture.StatisticsReportingConn(t, p, b)
 			indexStatPrefer(t, p, b, treeWriter)
-			if method := indexStatPlan(t, p, treeWriter, "SELECT n FROM stat_indexonly WHERE n=2"); !strings.Contains(method, "Access Method: Full Scan") {
-				t.Fatal("B-tree presence invented native access", method)
+			if method := indexStatPlan(t, p, treeWriter, "SELECT n FROM stat_indexonly WHERE n=2"); !strings.Contains(method, "Index Scan using stat_indexonly_btree on ") {
+				t.Fatal("B-tree lookup not planned", method)
 			}
 			fixture.RunStep(t, p.Ctx, treeWriter, b.Recorder, fixture.Select("SELECT n FROM stat_indexonly WHERE n=2", []string{"n"}, []string{"INT4"}, [][]any{{int64(2)}, {int64(2)}}))
 			fixture.StatisticsExec(t, p, b, treeWriter, "INSERT INTO stat_ownership_marker VALUES(1)", 1)
 			retireTree()
 			fixture.StatisticsAwaitTableCount(t, p, b, "stat_ownership_marker", "n_tup_ins", 2)
-			indexStatWant(t, indexStatGet(t, p, c, "stat_indexonly_btree"), 0, 0, 0)
-			indexStatWant(t, userIndexShared(t, p, b, c, "stat_indexonly_btree"), 0, 0, 0)
+			indexStatWant(t, indexStatGet(t, p, c, "stat_indexonly_btree"), 1, 2, 2)
+			indexStatWant(t, userIndexShared(t, p, b, c, "stat_indexonly_btree"), 1, 2, 2)
 			return
 		}
 		fixture.StatisticsExec(t, p, b, c, "VACUUM stat_indexonly", 0)

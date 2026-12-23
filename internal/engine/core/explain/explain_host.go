@@ -40,6 +40,7 @@ type Host interface {
 	// read, partition topology and pending detach snapshot.
 	PartitionCatalog(current catalog.Read) catalog.Read
 	EngineStorageLocked() *storage.Store
+	PublishedCatalogLocked() *catalog.State
 	InitializeCapturedIndexMethodLocked(catalog.Read, *catalog.AccessMethod) (catalog.IndexMethod, error)
 	PrivateStorageLocked(address ids.ObjectAddress) *storage.Relation
 	// ImplicitStatement reports an implicit transaction without a statement

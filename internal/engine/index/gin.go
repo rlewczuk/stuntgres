@@ -31,7 +31,7 @@ func BindGinIndex(view catalog.Read, parent *catalog.Relation, d *catalog.IndexD
 		if err != nil {
 			return nil, err
 		}
-		bindings[i], err = sqltype.BindGinTokens(KeyCollation(usage, key), class)
+		bindings[i], err = sqltype.BindGinTokens(key.Usage(usage), class)
 		if err != nil {
 			return nil, err
 		}

@@ -144,14 +144,14 @@ func bindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey
 		if err := validateUnorderedKeyDirection(raw, fact.Name()); err != nil {
 			return key, err
 		}
-		_, err := sqltype.BindGinTokens(KeyCollation(u, key), c)
+		_, err := sqltype.BindGinTokens(key.Usage(u), c)
 		return key, err
 	}
 	if method == catalog.GistMethod || method == catalog.SpgistMethod {
 		// GiST EXCLUDE binds each operator after its class, but before
 		// this key's ordering options or any subsequent key.
 		if exclusion.into != nil {
-			op, err := bindExclusionKey(h, auth, h.AccessView(auth).Catalog, KeyCollation(u, key), c, exclusion.name)
+			op, err := bindExclusionKey(h, auth, h.AccessView(auth).Catalog, key.Usage(u), c, exclusion.name)
 			if err != nil {
 				return key, err
 			}
@@ -166,17 +166,17 @@ func bindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey
 		if err := validateUnorderedKeyDirection(raw, fact.Name()); err != nil {
 			return key, err
 		}
-		_, err := sqltype.BindBrinComparison(KeyCollation(u, key), c)
+		_, err := sqltype.BindBrinComparison(key.Usage(u), c)
 		return key, err
 	}
 	if method == catalog.HashMethod || method == catalog.BloomMethod {
 		if err := validateUnorderedKeyDirection(raw, fact.Name()); err != nil {
 			return key, err
 		}
-		_, err := sqltype.BindIndexHash(KeyCollation(u, key), c)
+		_, err := sqltype.BindIndexHash(key.Usage(u), c)
 		return key, err
 	}
-	_, err := sqltype.BindIndexOrdering(KeyCollation(u, key), c)
+	_, err := sqltype.BindIndexOrdering(key.Usage(u), c)
 	return key, err
 }
 
@@ -314,7 +314,7 @@ func bindAttributes(
 				key.Derived = derived
 			}
 			d.Keys[i] = key
-			columns[i].Usage = KeyCollation(derived.Execution.ResultUsage(), key)
+			columns[i].Usage = key.Usage(derived.Execution.ResultUsage())
 		} else {
 			if catalog.IsSystemColumn(raw.Column.Text) {
 				system = true
@@ -358,7 +358,7 @@ func bindAttributes(
 				}
 				key.Attribute = parent.Attributes[slot]
 				d.Keys[i] = key
-				columns[i].Usage = KeyCollation(columns[i].Usage, key)
+				columns[i].Usage = key.Usage(columns[i].Usage)
 			}
 		}
 		baseLabel := label

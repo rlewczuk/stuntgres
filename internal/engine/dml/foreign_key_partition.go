@@ -5,7 +5,6 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/storage"
@@ -166,7 +165,7 @@ func partitionCascadeTargets(h FinishHost, view catalog.Read, job *ForeignKeyJob
 			continue
 		}
 		backing := job.Index.SQLIndex.Keys[i]
-		parent := index.KeyCollation(job.Parent.Columns[comparison.Parent].Usage, backing)
+		parent := backing.Usage(job.Parent.Columns[comparison.Parent].Usage)
 		if parent.Collation != key.Usage.Collation || backing.Class.FamilyOID() != key.Class.FamilyOID() {
 			break
 		}

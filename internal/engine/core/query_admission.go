@@ -630,8 +630,7 @@ func (e *Engine) queryIndexCaptureLocked(scope *StatementScope) index.HashCaptur
 
 // captureQueryIndexesLocked captures roots from one published engine state
 // under the same mutex window as visibility-prefix capture.
-func (e *Engine) captureQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf, source *exec.Source, mark plan.RowMark, single bool) error {
-	in := e.queryIndexCaptureLocked(scope)
+func (e *Engine) captureQueryIndexesLocked(in index.HashCapture, scope *StatementScope, leaf exec.Leaf, source *exec.Source, mark plan.RowMark, single bool) error {
 	if err := index.CaptureHashIndexesLocked(in, leaf, source, mark); err != nil {
 		return err
 	}
@@ -654,8 +653,17 @@ func (e *Engine) captureQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf
 }
 
 func (e *Engine) captureTableQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf, source *exec.Source, mark plan.RowMark, catalogView *visibility.View, locks *exec.LockContext, single bool) error {
-	if err := e.captureQueryIndexesLocked(scope, leaf, source, mark, single); err != nil {
+	in := e.queryIndexCaptureLocked(scope)
+	if source.View == nil || source.Inheritance.Segments != nil {
+		in.Roots = nil // No capture applies.
+	} else {
+		in.Roots = index.TableIndexRoots(source.View.Catalog(), in.Roots, leaf.Ref.Address)
+	}
+	if err := e.captureQueryIndexesLocked(in, scope, leaf, source, mark, single); err != nil {
 		return err
+	}
+	if !scope.PlannerMethods.NoIndexScan {
+		index.CaptureBtreeLookupLocked(in, leaf, source, e.Storage.RelationMetadata[leaf.Ref.Address])
 	}
 	if source.Inheritance.Segments == nil {
 		source.Heap.PartialMask = e.capturePartialMaskLocked(scope, leaf, catalogView, mark)
@@ -663,7 +671,7 @@ func (e *Engine) captureTableQueryIndexesLocked(scope *StatementScope, leaf exec
 	if single && source.Heap.PartialMask == nil && !locks.RowMarked() && scope.PendingCatalog() == nil && scope.catalogKeep != nil {
 		query := exec.TrigramQueryFor(scope.catalogKeep.Root, scope.PlannerMethods)
 		if query.Source != nil && query.Source.Ref == leaf.Ref {
-			index.CaptureTrigramIndexesLocked(e.queryIndexCaptureLocked(scope), leaf, source, mark)
+			index.CaptureTrigramIndexesLocked(in, leaf, source, mark)
 		}
 	}
 	return nil

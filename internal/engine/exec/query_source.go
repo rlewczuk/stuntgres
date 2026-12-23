@@ -87,6 +87,9 @@ type HeapRows struct {
 	HashIndexes      []CapturedHashIndex
 	BloomIndexes     []CapturedBloomIndex
 	BtreeXIDIndexes  []CapturedBtreeXIDIndex
+	BtreeLookup      BtreeLookupCapture
+	// OwnOrdinals are the ordinals in Visible of the rows of Own, ascending.
+	OwnOrdinals []int
 }
 
 // InheritanceRows holds the rows of a SourceInheritance source: the physical
@@ -316,6 +319,7 @@ func (s *Source) Close() {
 	s.Heap.HashIndexes = nil
 	s.Heap.BloomIndexes = nil
 	s.Heap.BtreeXIDIndexes = nil
+	s.Heap.BtreeLookup = BtreeLookupCapture{}
 	s.BtreeGiSTIndexes = nil
 	s.btreeGiSTFilter = nil
 	s.IntarrayGiSTIndexes = nil

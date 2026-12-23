@@ -61,7 +61,7 @@ func TestUniqueIndexProviderHashAgreement(t *testing.T) {
 			if err != nil || cmp != 0 {
 				t.Fatal(cmp, err)
 			}
-			group, err := sqltype.BindGrouping(index.KeyCollation(typ.Usage(), definition.Keys[0]))
+			group, err := sqltype.BindGrouping(definition.Keys[0].Usage(typ.Usage()))
 			if err != nil {
 				t.Fatal(err)
 			}

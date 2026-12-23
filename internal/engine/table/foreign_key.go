@@ -164,7 +164,7 @@ func BindForeignKeyComparison(view catalog.Read, child, parent, idx *catalog.Rel
 				return nil, keyErr
 			}
 			if node == nil && a == f.Referenced[i] {
-				pu = index.KeyCollation(pu, key)
+				pu = key.Usage(pu)
 				bound.Comparison, err = routine.BindTemporalIndexForeignKey(view, pu, cu, key.Class, isPeriod)
 				matchedAt = at
 				break

@@ -271,7 +271,12 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 	}
 	rangeProbe, rangePending := btreeXIDRangeProbe(state, n, &child, &evaluation)
 	rangePending = rangePending && !branches.selection.Applied
-	if !rangePending {
+	var lookup plan.BtreeLookup
+	lookupPending := false
+	if !rangePending && !branches.selection.Applied {
+		lookup, lookupPending = btreeLookupPlan(state, n, &child, &evaluation)
+	}
+	if !rangePending && !lookupPending {
 		child.beginRead()
 	}
 	var candidates *candidateSelection
@@ -326,8 +331,8 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			keyed = candidates != nil
 		}
 	}
-	if candidates != nil && rangePending {
-		rangePending = false
+	if candidates != nil && (rangePending || lookupPending) {
+		rangePending, lookupPending = false, false
 		child.beginRead()
 	}
 	qualification := NewQualification(n.Predicate)
@@ -340,10 +345,10 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			return false, err
 		}
 		if changed {
-			if selection := out.HashCandidates; rangePending || selection != nil && selection.BtreeRangeName != "" {
+			if selection := out.HashCandidates; rangePending || lookupPending || selection != nil && selection.BtreeRangeName != "" {
 				// Replaced rows cannot reuse the old proof or its ordinals.
 				// Defer the ordinary read until the next actual pull.
-				rangeProbe = plan.BtreeXIDComparison{}
+				rangeProbe, lookupPending = plan.BtreeXIDComparison{}, false
 				rangePending = true
 				out.HashCandidates = nil
 			}
@@ -377,6 +382,25 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 		for {
 			if err := ctx.Err(); err != nil {
 				return false, err
+			}
+			if lookupPending {
+				lookupPending = false
+				var started time.Time
+				if len(child.observations) != 0 && child.observations[0].timing {
+					started = time.Now()
+				}
+				evaluation.setContext(ctx)
+				selected, err := btreeLookupCandidates(ctx, child.Source, lookup, &evaluation)
+				if err != nil {
+					return false, err
+				}
+				out.HashCandidates = selected
+				if selected != nil {
+					child.observeBtreeRangeProbe(selected.BtreeRangeName, started)
+				}
+				if selected == nil || len(selected.Occurrences) != 0 {
+					child.beginRead()
+				}
 			}
 			if rangePending {
 				rangePending = false
@@ -659,7 +683,7 @@ func openRelationSource(ctx context.Context, state *State, n *plan.SourceNode, d
 	if err != nil {
 		return Stage{}, err
 	}
-	if !deferSourceRead || child.Source == nil || len(child.Source.Heap.BtreeXIDIndexes) == 0 {
+	if !deferSourceRead || child.Source == nil || len(child.Source.Heap.BtreeXIDIndexes) == 0 && len(child.Source.Heap.BtreeLookup.Indexes) == 0 {
 		child.beginRead()
 	}
 	return child, nil

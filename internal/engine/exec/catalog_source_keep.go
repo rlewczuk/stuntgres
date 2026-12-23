@@ -171,8 +171,8 @@ func CatalogSourceKeyValues(
 	if len(joins) != 0 && (!lockFree || QueryHasIdentityReads(root)) {
 		return nil, nil
 	}
-	conjuncts, ok := catalogKeyConjuncts(nil, filter.Predicate)
-	if !ok || len(conjuncts) == 0 {
+	conjuncts, queries := plan.Conjuncts(nil, filter.Predicate)
+	if queries {
 		return nil, nil
 	}
 	evaluation := Context{EvalFrame: EvalFrame{Scope: 1, Frame: 1}, EvalStatement: EvalStatement{Parameters: parameters, Input: input, Output: output}}

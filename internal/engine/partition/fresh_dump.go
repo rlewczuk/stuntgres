@@ -67,7 +67,7 @@ func freshReplayGroups(view catalog.Read, table *catalog.Relation) ([]FreshRepla
 			if err != nil {
 				return nil, err
 			}
-			usage = index.KeyCollation(usage, key)
+			usage = key.Usage(usage)
 			class, ok := view.UniqueDefaultIndexClass(403, usage.Type)
 			if !ok {
 				continue

@@ -18,6 +18,17 @@ type IndexKey struct {
 	ClassOptions     IndexClassOptions
 }
 
+// Usage is the key's usage over its column's: an explicit key collation wins.
+func (k IndexKey) Usage(column sqltype.Usage) sqltype.Usage {
+	if k.Collation != 0 {
+		column.Collation = sqltype.CollationRef{ID: k.Collation, Derivation: sqltype.Default}
+		if k.CollationRef.Valid() && k.CollationRef.ID == k.Collation {
+			column.Collation = k.CollationRef
+		}
+	}
+	return column
+}
+
 // IndexClassOptions is a comparable capture of the supplied option. The
 // zero value is absent; Text preserves spelling independently of Value.
 type IndexClassOptions struct {

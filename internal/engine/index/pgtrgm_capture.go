@@ -57,7 +57,7 @@ func TrigramIndexCapture(read catalog.Read, parent, idx *catalog.Relation, root 
 		if slot < 0 || slot >= len(parent.Columns) {
 			continue
 		}
-		usage := KeyCollation(parent.Columns[slot].Usage, key)
+		usage := key.Usage(parent.Columns[slot].Usage)
 		if usage.Type == nil || usage.Type.ID() != sqltype.Text || !usage.Collation.Valid() || usage.Collation.Unicode() {
 			continue
 		}

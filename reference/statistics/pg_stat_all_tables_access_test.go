@@ -249,14 +249,16 @@ func tableStatIndexOnly(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql
 	}
 	if !b.PG {
 		method := indexStatPlan(t, p, w, "SELECT n FROM sat_only WHERE n=2")
-		tableStatSeqPlan(t, b, method)
+		if !strings.Contains(method, "Index Scan using sat_only_tree on ") {
+			t.Fatal("B-tree lookup not planned", method)
+		}
 		fixture.RunStep(t, p.Ctx, w, b.Recorder, fixture.Select("SELECT n FROM sat_only WHERE n=2", []string{"n"}, []string{"INT4"}, [][]any{{int64(2)}}))
 		retire()
-		r := f.await(t, p, b, "sat_only", "truthful unsupported B-tree fallback", func(r tableStatRow) bool { return r.Seq == baseline.Seq+1 })
-		if r.Read != baseline.Read+3 {
-			t.Fatal("fallback reads", r)
+		r := f.await(t, p, b, "sat_only", "B-tree lookup", func(r tableStatRow) bool { return r.Index.Valid && r.Index.Int64 == 1 })
+		if r.Seq != baseline.Seq || r.Read != baseline.Read {
+			t.Fatal("lookup counted sequential work", r, baseline)
 		}
-		tableStatIndexWant(t, r, 0, 0)
+		tableStatIndexWant(t, r, 1, 1)
 		return
 	}
 	rows, err := w.QueryContext(p.Ctx, "EXPLAIN (ANALYZE,COSTS OFF,TIMING OFF,SUMMARY OFF) SELECT n FROM sat_only WHERE n=2")

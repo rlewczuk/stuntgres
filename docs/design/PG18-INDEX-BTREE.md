@@ -94,10 +94,13 @@ immediately precedes irreversible installation. Replacement prepares reminted
 roots before that final observation. No later context check may retract a
 successful installation or its committed result.
 
-Current-only index roots are deliberately not query membership authorities.
-Existing scan/filter/sort and selected MVCC views retain correctness with or
-without indexes, including RR snapshots and own writes. No planner choice or
-unordered-result guarantee is added.
+An index root holds the entries of the current committed rows. SELECT uses the
+root of an ordinary B-tree index to find rows by equality on a prefix of its keys
+([PG18-ARCH-INDEX-ACCESS](PG18-ARCH-INDEX-ACCESS.md)). The root only proposes
+rows: the MVCC view decides which are visible, the transaction's own rows are
+always proposed, and the whole filter is evaluated again. A snapshot that does
+not match the root, such as an older RR snapshot, reads the whole table. The
+result and its order are those of the full scan; no other order is guaranteed.
 
 ## Lifecycle and native controls
 

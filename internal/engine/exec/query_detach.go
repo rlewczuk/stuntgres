@@ -42,6 +42,7 @@ func detachQuerySource(source *Source) {
 	source.PGSequences = nil
 	source.BtreeGiSTIndexes, source.btreeGiSTFilter = nil, nil
 	source.Heap.BtreeXIDIndexes = nil
+	source.Heap.BtreeLookup = BtreeLookupCapture{}
 	source.Authority = nil
 	source.Manifest.Recipe, source.Manifest.Checks = nil, nil
 	source.trigramScan = nil // Finalized rows retain no executable probe or sort graph.
