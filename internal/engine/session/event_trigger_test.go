@@ -156,7 +156,7 @@ func TestEventTriggerClassification(t *testing.T) {
 	check(&parser.CreateQueryTable{Form: parser.CreateMaterializedView}, "CREATE MATERIALIZED VIEW", true)
 	check(&parser.AlterView{Materialized: true}, "ALTER MATERIALIZED VIEW", true)
 	check(&parser.DropView{Materialized: true}, "DROP MATERIALIZED VIEW", true)
-	check(&parser.CreateFunction{Procedure: true}, "", false)
+	check(&parser.CreateFunction{Procedure: true}, "CREATE PROCEDURE", true)
 	check(&parser.CreateIndex{Concurrent: parser.Position{Character: 1}}, "", false)
 	check(&parser.RefreshMaterializedView{Concurrent: parser.Position{Character: 1}}, "REFRESH MATERIALIZED VIEW", true)
 	check(&parser.CreateLanguage{}, "", false)

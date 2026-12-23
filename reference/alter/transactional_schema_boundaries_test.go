@@ -35,6 +35,7 @@ func TestReferenceTransactionalSchemaUtilityBoundaries(t *testing.T) {
 		{name: "Composite", query: "CREATE TYPE tx_bound_new AS(a INT)", tag: "CREATE TYPE", probe: "SELECT count(*) FROM pg_type WHERE typnamespace='public'::regnamespace AND typname='tx_bound_new'"},
 		{name: "Domain", query: "CREATE DOMAIN tx_bound_new AS INT", tag: "CREATE DOMAIN", probe: "SELECT count(*) FROM pg_type WHERE typnamespace='public'::regnamespace AND typname='tx_bound_new'"},
 		{name: "Routine", query: "CREATE FUNCTION tx_bound_new() RETURNS INT LANGUAGE SQL RETURN 11", tag: "CREATE FUNCTION", probe: "SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='tx_bound_new'"},
+		{name: "Procedure", query: "CREATE PROCEDURE tx_bound_new() LANGUAGE SQL AS 'SELECT 11'", tag: "CREATE PROCEDURE", probe: "SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='tx_bound_new'"},
 		{name: "Role", query: "CREATE ROLE tx_bound_role NOLOGIN", tag: "CREATE ROLE", probe: "SELECT count(*) FROM pg_roles WHERE rolname='tx_bound_role'"},
 		{name: "Conversion", query: "CREATE CONVERSION tx_bound_new FOR 'UTF8' TO 'LATIN1' FROM pg_catalog.utf8_to_iso8859_1", tag: "CREATE CONVERSION", probe: "SELECT count(*) FROM pg_conversion WHERE connamespace='public'::regnamespace AND conname='tx_bound_new'"},
 		{name: "Grant", query: "GRANT SELECT ON tx_bound TO PUBLIC", tag: "GRANT", probe: "SELECT count(*) FROM pg_class WHERE oid='tx_bound'::regclass AND relacl IS NOT NULL"},

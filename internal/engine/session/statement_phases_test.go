@@ -103,7 +103,7 @@ func TestStatementPhases(t *testing.T) {
 	if tag, counted, insert, ok := StatementTraits(call).Completion(TxIdle); tag != "CALL" || counted || insert || !ok {
 		t.Fatal(tag, counted, insert, ok)
 	}
-	if _, ddl := StatementTraits(call).EventCommand(); ddl || StatementTraits(&parser.CreateFunction{Procedure: true}).TransactionalSchemaUtility {
+	if _, ddl := StatementTraits(call).EventCommand(); ddl {
 		t.Fatal("CALL expanded DDL admission")
 	}
 	for _, stmt := range []parser.Statement{&parser.CreateLanguage{}, &parser.AlterLanguage{}, &parser.DropLanguage{}} {

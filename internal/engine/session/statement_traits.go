@@ -455,11 +455,11 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 	case *parser.DropCast:
 		t = schemaOperation("DROP CAST")
 	case *parser.CreateFunction:
-		t = schemaOperation("CREATE FUNCTION")
+		tag := "CREATE FUNCTION"
 		if s.Procedure {
-			t = Traits{tag: "CREATE PROCEDURE", modifyingTag: "CREATE PROCEDURE", eventTag: "CREATE PROCEDURE", ExplicitUtility: true,
-				Describe: DescribeOperation, EmptyDescription: true}
+			tag = "CREATE PROCEDURE"
 		}
+		t = schemaOperation(tag)
 	case *parser.CreateLanguage:
 		t = explicitUtility("CREATE LANGUAGE")
 		t.TransactionalSchemaUtility, t.Describe = true, DescribeOperation

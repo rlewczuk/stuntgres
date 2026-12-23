@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -277,7 +278,7 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 		if err != nil {
 			return err
 		}
-		ddl.RecordCommand(h.Stage(), "CREATE FUNCTION", d.Address())
+		ddl.RecordCommand(h.Stage(), session.StatementTraits(s).ModifyingTag(), d.Address())
 		if previous != nil && !s.Procedure {
 			return h.RefreshStoredRoutineConsumers(replacementSource, previous, d)
 		}
@@ -383,9 +384,7 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 	if err != nil {
 		return err
 	}
-	if !s.Procedure {
-		ddl.RecordCommand(h.Stage(), "CREATE FUNCTION", d.Address())
-	}
+	ddl.RecordCommand(h.Stage(), session.StatementTraits(s).ModifyingTag(), d.Address())
 	err = h.BindSQLRoutine(auth, d, input, validateBody)
 	var diagnostic *sqlstate.Error
 	if errors.As(err, &diagnostic) && d.SQL.Kind == proc.SQLBody && !d.SQL.Standard && diagnostic.Position != "" {

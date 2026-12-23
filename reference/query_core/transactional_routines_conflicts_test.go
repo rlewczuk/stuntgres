@@ -13,7 +13,7 @@ import (
 func TestReferenceTransactionalRoutinesNameConflicts(t *testing.T) {
 	t.Run("destinations", transactionalRoutineDestinationConflicts)
 	t.Run("namespace-retirement", transactionalRoutineNamespaceRetirement)
-	for _, family := range []string{"function", "aggregate", "operator"} {
+	for _, family := range []string{"function", "aggregate", "operator", "procedure"} {
 		for _, outcome := range []string{"commit", "rollback", "cancel", "timeout"} {
 			t.Run(family+"/"+outcome, func(t *testing.T) {
 				routineScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, owner *sql.Conn) {
@@ -36,6 +36,11 @@ func TestReferenceTransactionalRoutinesNameConflicts(t *testing.T) {
 						q = "CREATE OPERATOR public.#~# (LEFTARG=int4,RIGHTARG=int4,FUNCTION=pg_catalog.int4pl)"
 						independent = "CREATE OPERATOR public.#~# (RIGHTARG=int4,FUNCTION=pg_catalog.int4um)"
 						call = "SELECT 2 OPERATOR(public.#~#) 3 AS v"
+					}
+					if family == "procedure" {
+						q = "CREATE PROCEDURE txr_race(INOUT v integer) LANGUAGE plpgsql AS $$BEGIN v := v + 1; END$$"
+						independent = "CREATE PROCEDURE txr_race(INOUT v bigint) LANGUAGE plpgsql AS $$BEGIN v := v + 2; END$$"
+						call = "CALL txr_race(4)"
 					}
 					pidOwner, pidWaiter := 0, 0
 					if b.PG {

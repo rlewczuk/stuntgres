@@ -79,6 +79,10 @@ func TestReferenceEventTriggerEligibility(t *testing.T) {
 			{"DROP OPERATOR CLASS et_class USING btree", "DROP OPERATOR CLASS", 0},
 			{"DROP OPERATOR FAMILY et_family USING btree", "DROP OPERATOR FAMILY", 0},
 			{"DROP FUNCTION et_int_new(integer)", "DROP FUNCTION", 0},
+			{"CREATE PROCEDURE et_proc(integer) LANGUAGE SQL AS $$SELECT $1$$", "CREATE PROCEDURE", 0},
+			{"CREATE OR REPLACE PROCEDURE et_proc(integer) LANGUAGE SQL AS $$SELECT $1+1$$", "CREATE PROCEDURE", 0},
+			{"ALTER PROCEDURE et_proc(integer) RENAME TO et_proc_new", "ALTER PROCEDURE", 0},
+			{"DROP PROCEDURE et_proc_new(integer)", "DROP PROCEDURE", 0},
 		}},
 		{"collation_conversion_cast", []string{"CREATE TYPE et_cast_src AS ENUM('red')", "CREATE TYPE et_cast_dst AS ENUM('red')"}, []struct {
 			sql, tag string

@@ -18,6 +18,7 @@ func TestTransactionalDefinitionAdmission(t *testing.T) {
 		{&parser.CreateOperatorClass{}, "CREATE OPERATOR CLASS"},
 		{&parser.AlterOperatorClass{}, "ALTER OPERATOR CLASS"},
 		{&parser.DropOperatorClass{}, "DROP OPERATOR CLASS"},
+		{&parser.CreateFunction{Procedure: true}, "CREATE PROCEDURE"},
 	} {
 		t.Run(tc.tag, func(t *testing.T) {
 			if !StatementTraits(tc.stmt).TransactionalSchemaUtility {
@@ -40,7 +41,7 @@ func TestTransactionalDefinitionAdmission(t *testing.T) {
 			}
 		})
 	}
-	for _, stmt := range []parser.Statement{&parser.CreateRole{}, &parser.CreateFunction{Procedure: true}, &parser.CreateDatabaseStmt{}, &parser.CreateTablespace{}, &parser.CreateIndex{}, &parser.DropIndex{}} {
+	for _, stmt := range []parser.Statement{&parser.CreateRole{}, &parser.CreateDatabaseStmt{}, &parser.CreateTablespace{}, &parser.CreateIndex{}, &parser.DropIndex{}} {
 		if StatementTraits(stmt).TransactionalSchemaUtility {
 			t.Errorf("widened unrelated admission: %T", stmt)
 		}

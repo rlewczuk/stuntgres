@@ -106,6 +106,7 @@ func TestReferenceEventTriggerDDLCommandsFamiliesTypes(t *testing.T) {
 func TestReferenceEventTriggerDDLCommandsFamiliesRoutines(t *testing.T) {
 	ddlCommandFamilies(t, []ddlCommandWitness{
 		{"function", nil, "CREATE FUNCTION et_dc_f(integer) RETURNS integer LANGUAGE SQL AS 'SELECT $1'", "CREATE FUNCTION", "1255", "function", "public", "public.et_dc_f(integer)", "pg_proc", "c.proname='et_dc_f'"},
+		{"procedure", nil, "CREATE PROCEDURE et_dc_p(integer) LANGUAGE SQL AS 'SELECT $1'", "CREATE PROCEDURE", "1255", "procedure", "public", "public.et_dc_p(integer)", "pg_proc", "c.proname='et_dc_p'"},
 		{"function_rename", []string{"CREATE FUNCTION et_dc_f(integer) RETURNS integer LANGUAGE SQL AS 'SELECT $1'"}, "ALTER FUNCTION et_dc_f(integer) RENAME TO et_dc_g", "ALTER FUNCTION", "1255", "function", "public", "public.et_dc_g(integer)", "pg_proc", "c.proname='et_dc_g'"},
 		{"aggregate", nil, "CREATE AGGREGATE et_dc_agg(integer) (SFUNC=int4pl, STYPE=integer, INITCOND='0')", "CREATE AGGREGATE", "1255", "aggregate", "public", "public.et_dc_agg(integer)", "pg_proc", "c.proname='et_dc_agg'"},
 		{"family", nil, "CREATE OPERATOR FAMILY et_dc_family USING btree", "CREATE OPERATOR FAMILY", "2753", "operator family", "public", "public.et_dc_family USING btree", "pg_opfamily", "c.opfname='et_dc_family'"},

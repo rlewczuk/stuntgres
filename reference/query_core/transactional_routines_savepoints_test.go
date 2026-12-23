@@ -35,6 +35,7 @@ func TestReferenceTransactionalRoutinesSavepoints(t *testing.T) {
 	})
 	for _, tc := range []struct{ q, tag string }{
 		{"CREATE FUNCTION txr_missing() RETURNS integer RETURN 5", "CREATE FUNCTION"},
+		{"CREATE PROCEDURE txr_missing() LANGUAGE SQL AS 'SELECT 5'", "CREATE PROCEDURE"},
 		{"ALTER FUNCTION txr_missing() RENAME TO txr_other", "ALTER FUNCTION"},
 		{"DROP ROUTINE txr_missing()", "DROP ROUTINE"},
 		{"CREATE AGGREGATE txr_missing(integer) (SFUNC=pg_catalog.int4pl,STYPE=integer,INITCOND='0')", "CREATE AGGREGATE"},
