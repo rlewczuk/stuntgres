@@ -161,6 +161,9 @@ type statement interface {
 	// PrivateRows is the statement's own and staged rows and deletions of a,
 	// valid until the next host call that stages or evaluates.
 	PrivateRows(a ids.ObjectAddress) PrivateRows
+	// PrivateUniqueKeys is the unique-key index of the transaction's private
+	// rows, allocated on first use.
+	PrivateUniqueKeys() *PrivateUniqueKeys
 	// Snapshot is the owner's isolation (stable for REPEATABLE READ and
 	// SERIALIZABLE) and snapshot frontier.
 	Snapshot() (stable bool, frontier ids.CommitSeq)

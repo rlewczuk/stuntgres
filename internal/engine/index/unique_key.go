@@ -20,8 +20,8 @@ func (k *UniqueKeyValues) EqualKey(ctx context.Context, stored any) (bool, error
 
 func (k *UniqueKeyValues) OwnedKey() any { return slices.Clone(k.Values) }
 
-// Both lock interning and the conflict command's private overlay use this
-// provider bucket. Ordering comparison, never the hash, decides equality.
+// Lock interning and the private unique-key indexes share this provider
+// bucket. Ordering comparison, never the hash, decides equality.
 func UniqueKeyHash(ctx context.Context, ordering Ordering, grouping []sqltype.Grouping, values []sqltype.Value) (uint64, error) {
 	hash := uint64(14695981039346656037)
 	for i, value := range values {

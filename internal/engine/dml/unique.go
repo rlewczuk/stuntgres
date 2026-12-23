@@ -44,9 +44,6 @@ retry:
 	if old == nil || old.Ref != ref {
 		old = c.IndexBindings[ref.Address]
 	}
-	if overlay := c.WriteOverlay(); overlay != nil && old != nil && old.Ref == ref {
-		overlay.Overlays = nil
-	}
 	b, err := index.BuildUniqueWriteBinding(ref, parent, view)
 	if err != nil {
 		return nil, err
@@ -224,8 +221,7 @@ func snapshotStable(h Host) bool {
 }
 
 // ProbeUniqueRow finds candidate's first conflict on ref: in the committed
-// index roots, the statement's own and staged rows (through the write overlay
-// when the command has one) and prefix. With action it probes only the ON
+// index roots, the statement's staged and own rows and prefix. With action it probes only the ON
 // CONFLICT arbiters and reports the conflicting row's head. It claims keys and
 // may wait; the caller holds nothing.
 func ProbeUniqueRow(
@@ -366,6 +362,12 @@ retry:
 			return uniqueConflict{}, binding, errors.New("stuntgres: ready unique index root is missing")
 		}
 		outcome := uniqueConflict{Parent: parent, Index: idx, Key: key, Auth: probe.Authority, Catalog: current, Schema: probe.Schema}
+		// Nothing stages between here and the outcome.
+		private := h.PrivateRows(ref.Address)
+		var privateKeys *privateUniqueRelation
+		if len(private.Own) != 0 || len(private.Staged) != 0 {
+			privateKeys = h.PrivateUniqueKeys().synchronise(ref.Address, private)
+		}
 		lo, err := index.UniqueRootStart(ctx, &bound.Ordering, root.Entries, key)
 		if err != nil {
 			return uniqueConflict{}, binding, err
@@ -379,35 +381,12 @@ retry:
 			if cmp != 0 {
 				break
 			}
-			private := h.PrivateRows(ref.Address)
 			if index.UniqueRowExcluded(entry.Row, entry.Version, excluded) ||
 				index.UniqueRowDeleted(probe.Headers.Apply(storage.RowVersion{Row: entry.Row, Version: entry.Version}), private.OwnDeletes, private.StagedDeletes) {
 				continue
 			}
 			target := probe.Headers.Apply(storage.RowVersion{Row: entry.Row, Version: entry.Version})
-			replaced := false
-			if overlay := c.WriteOverlay(); overlay != nil {
-				_, replaced = overlay.AffectedSlot(target)
-				if !replaced {
-					_, replaced = insertOwnRow(h, ref, target)
-				}
-			} else {
-				for _, own := range private.Own {
-					if own.Replaces(target) {
-						replaced = true
-						break
-					}
-				}
-				if !replaced {
-					for _, own := range private.Staged {
-						if own.Replaces(target) {
-							replaced = true
-							break
-						}
-					}
-				}
-			}
-			if !replaced {
+			if privateKeys == nil || !privateKeys.staged.replaces(target) && !privateKeys.own.replaces(target) {
 				if heads {
 					head, err := index.ConflictEntryVersion(versions, entry)
 					if err != nil {
@@ -426,69 +405,25 @@ retry:
 				return outcome, binding, nil
 			}
 		}
-		if c.WriteOverlay() != nil {
-			own, found, err := probeInsertWriteOverlay(h, ref, bound, &evaluation, key, excluded, purpose, probe.Headers)
+		if privateKeys != nil {
+			row, found, err := privateKeys.conflict(h, bound, &evaluation, key, excluded, purpose, probe.Headers, private)
 			if err != nil {
 				return uniqueConflict{}, binding, err
 			}
 			if found {
 				if purpose != index.ProbeRevalidation && action != nil && idx.SQLIndex.HasRuntimeDomainKeyConversion() {
-					if err := bound.FillKeys(own.Values, bound.Scratch, &evaluation); err != nil {
+					if err := bound.FillKeys(row.Values, bound.Scratch, &evaluation); err != nil {
 						return uniqueConflict{}, binding, err
 					}
 				}
-				outcome.Row, outcome.Position = probe.Headers.Apply(own), -1
-				outcome.Committed = outcome.Row.ForcedFrozen
+				outcome.Row, outcome.Committed, outcome.Position = row, row.ForcedFrozen, -1
 				return outcome, binding, nil
-			}
-		} else {
-			private := h.PrivateRows(ref.Address)
-			for overlayIndex, overlay := range [2][]storage.RowVersion{private.Staged, private.Own} {
-				for _, own := range overlay {
-					own = probe.Headers.Apply(own)
-					fresh := h.PrivateRows(ref.Address)
-					if overlayIndex == 1 {
-						replaced := false
-						for _, staged := range fresh.Staged {
-							if staged.Replaces(probe.Headers.Apply(own)) {
-								replaced = true
-								break
-							}
-						}
-						if replaced {
-							continue
-						}
-					}
-					if index.UniqueRowExcluded(own.Row, own.Version, excluded) || index.UniqueRowDeleted(own, fresh.OwnDeletes, fresh.StagedDeletes) {
-						continue
-					}
-					equal, err := matchesExistingUnique(h, bound, own, &evaluation, key, purpose)
-					if err != nil {
-						return uniqueConflict{}, binding, err
-					}
-					if equal {
-						if purpose != index.ProbeRevalidation && action != nil && idx.SQLIndex.HasRuntimeDomainKeyConversion() {
-							if err := bound.FillKeys(own.Values, bound.Scratch, &evaluation); err != nil {
-								return uniqueConflict{}, binding, err
-							}
-						}
-						outcome.Row = own
-						outcome.Committed = own.ForcedFrozen
-						outcome.Position = -1
-						return outcome, binding, nil
-					}
-				}
 			}
 		}
-		for i := range prefix.Values {
-			accepted := prefix.Candidate(i)
-			equal, err := accepted.MatchesUnique(bound, &evaluation, key)
-			if err != nil {
-				return uniqueConflict{}, binding, err
-			}
-			if equal {
-				return outcome, binding, nil
-			}
+		if equal, err := prefix.ConflictsUnique(bound, &evaluation, key); err != nil {
+			return uniqueConflict{}, binding, err
+		} else if equal {
+			return outcome, binding, nil
 		}
 	}
 	return uniqueConflict{}, binding, nil

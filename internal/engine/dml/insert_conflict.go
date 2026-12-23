@@ -17,7 +17,7 @@ import (
 
 // InsertConflictState is one command's ON CONFLICT arbitration: the bound
 // clause it executes, the selected arbiters, unique-key checkpoints, the
-// affected count, the EXCLUDED frame and the write overlay.
+// affected count and versions and the EXCLUDED frame.
 type InsertConflictState struct {
 	*analyze.InsertConflict
 	Selected      []ids.ObjectAddress
@@ -28,7 +28,9 @@ type InsertConflictState struct {
 	StatementKeys lock.Checkpoint
 	Affected      int
 	Frame         []sqltype.Value
-	InsertWriteOverlay
+	// AffectedVersions maps each row version this command updated or
+	// inserted to its staged slot; a second update of one is an error.
+	AffectedVersions map[writeVersionIdentity]int
 }
 
 // NewInsertConflictState starts the arbitration state of one command over c,
@@ -235,6 +237,12 @@ func (c *InsertConflictState) Arbitrates(idx *catalog.Relation, view catalog.Rea
 		parent = ancestor.SQLIndex.PartitionParent
 	}
 	return false, nil
+}
+
+// AffectedSlot is the staged slot of an affected row version.
+func (c *InsertConflictState) AffectedSlot(row storage.RowVersion) (int, bool) {
+	slot, ok := c.AffectedVersions[writeIdentity(row)]
+	return slot, ok
 }
 
 func (c *InsertConflictState) MarkAffected(row storage.RowVersion, slot int) {

@@ -61,6 +61,9 @@ type WriteBatch struct {
 	// It is never authority: the owner must validate the exact VersionID.
 	PredecessorHint      int
 	PredecessorHintKnown bool
+	// keys indexes the unique keys of Values, from the second row on; copies
+	// that keep the first row share it. See unique_prefix.go.
+	keys *prefixKeys
 }
 
 type WriteState struct {
@@ -70,6 +73,12 @@ type WriteState struct {
 }
 
 func (b *WriteBatch) Append(row WriteCandidate) {
+	// A single row needs no keys.
+	if b.keys != nil {
+		b.keys.truncate(len(b.Values))
+	} else if len(b.Values) != 0 {
+		b.keys = new(prefixKeys)
+	}
 	b.Values = append(b.Values, row.Values)
 	if len(b.Values) != 1 {
 		b.PredecessorHint, b.PredecessorHintKnown = 0, false
@@ -111,6 +120,9 @@ func (b WriteBatch) Prefix(n int) WriteBatch {
 }
 
 func (b *WriteBatch) Set(i int, row WriteCandidate) {
+	if b.keys != nil {
+		b.keys.truncate(i)
+	}
 	b.Values[i] = row.Values
 	if b.Accepted != nil {
 		b.Accepted[i] = storage.RowVersion{}
@@ -126,6 +138,9 @@ func (b *WriteBatch) Set(i int, row WriteCandidate) {
 func (b WriteBatch) Slice(first, last int) WriteBatch {
 	if first != 0 || last != 1 || len(b.Values) != 1 {
 		b.PredecessorHint, b.PredecessorHintKnown = 0, false
+	}
+	if first != 0 {
+		b.keys = nil
 	}
 	b.Values = b.Values[first:last]
 	if b.Accepted != nil {
@@ -202,15 +217,26 @@ func (r *WriteCandidate) UniqueOutput(bound *UniqueBoundKey, evaluation *exec.Co
 }
 
 func (r *WriteCandidate) MatchesUnique(bound *UniqueBoundKey, evaluation *exec.Context, key []sqltype.Value) (bool, error) {
-	if !bound.Index.SQLIndex.HasRuntimeDomainConversion() && r.Indexes == nil {
-		return bound.Matches(evaluation, r.Values, key)
-	}
-	member, produced, err := r.UniqueOutput(bound, evaluation, false, ProbeRevalidation)
+	member, produced, err := r.producedUniqueKey(bound, evaluation)
 	if err != nil || !member {
 		return false, err
 	}
 	cmp, err := bound.Ordering.CompareKeys(evaluation.Context, storage.IndexEntry{Keys: produced}, storage.IndexEntry{Keys: key})
 	return cmp == 0, err
+}
+
+// producedUniqueKey is an accepted row's membership and key on bound's index,
+// computed in bound.Scratch or read from the row's produced outputs.
+func (r *WriteCandidate) producedUniqueKey(bound *UniqueBoundKey, evaluation *exec.Context) (bool, []sqltype.Value, error) {
+	if bound.Index.SQLIndex.HasRuntimeDomainConversion() || r.Indexes != nil {
+		return r.UniqueOutput(bound, evaluation, false, ProbeRevalidation)
+	}
+	member, err := bound.Preparation.PredicateMatches(evaluation, bound.Parent, bound.Index.SQLIndex, r.Values, &bound.Ordering, nil)
+	if err != nil || !member {
+		return false, nil, err
+	}
+	err = bound.FillKeys(r.Values, bound.Scratch, evaluation)
+	return true, bound.Scratch, err
 }
 
 func materializeIndexOutput(

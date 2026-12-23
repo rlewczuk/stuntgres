@@ -394,6 +394,7 @@ func (e *Engine) failExplicitTransactionOwnerHeld(op *session.Operation, t *sess
 	ownerExtensionOf(t).foreign.RetireAborted()
 	ownerExtensionOf(t).largeObjects = largeObjectDescriptors{}
 	ownerExtensionOf(t).largeObjectBase = nil
+	ownerExtensionOf(t).uniqueKeys = nil
 	PayloadOf(t.Session).statsReader.Clear()
 	statsTransactionOutcome(t, false)
 	settleStatsLedger(e, t.Session, &t.Stats, false)

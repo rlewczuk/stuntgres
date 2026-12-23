@@ -319,12 +319,13 @@ func collectUpdateCandidates(
 }
 
 // updateBatch collects the in-place replacements of one physical target: the
-// predecessors, their proposals, how many of the target's staged rows prior
-// already indexes, and the predecessor versions other producers staged.
+// predecessors, the one-row batch of the proposal being staged, reused for the
+// next one, how many of the target's staged rows prior already indexes, and
+// the predecessor versions other producers staged.
 type updateBatch struct {
 	ref    ids.ObjectRef
 	old    []storage.RowVersion
-	rows   index.WriteBatch
+	row    index.WriteBatch
 	staged int
 	prior  map[ids.VersionID]struct{}
 }
@@ -339,17 +340,13 @@ type updateBatches struct {
 func newUpdateBatches(ref ids.ObjectRef, source *exec.Source, candidates int) updateBatches {
 	batches := updateBatches{single: updateBatch{ref: ref}}
 	if source.Inheritance.Segments == nil {
-		capacity := min(candidates, source.Count())
-		batches.single.old = make([]storage.RowVersion, 0, capacity)
-		batches.single.rows.Values = make([][]sqltype.Value, 0, capacity)
+		batches.single.old = make([]storage.RowVersion, 0, min(candidates, source.Count()))
 	}
 	if source.Inheritance.Segments != nil && candidates != 0 {
 		batches.segments = make([]updateBatch, len(source.Inheritance.Segments))
 		for i, segment := range source.Inheritance.Segments {
 			batches.segments[i].ref = segment.Leaf.Ref
-			capacity := min(candidates, segment.Prefix.Count())
-			batches.segments[i].old = make([]storage.RowVersion, 0, capacity)
-			batches.segments[i].rows.Values = make([][]sqltype.Value, 0, capacity)
+			batches.segments[i].old = make([]storage.RowVersion, 0, min(candidates, segment.Prefix.Count()))
 		}
 	}
 	return batches
@@ -625,7 +622,7 @@ func (u *updateRows) stage(a *updateAttempt, r *updateRow) (updateStep, error) {
 	return updateStaged, nil
 }
 
-// replace stages an in-place replacement into its physical target's batch.
+// replace stages an in-place replacement through its physical target's batch.
 // When the stage reports a successor, the proposal is withdrawn again.
 func (u *updateRows) replace(a *updateAttempt, r *updateRow, keyChanged bool) (updateStep, error) {
 	c, ref := a.candidate, a.ref
@@ -640,7 +637,8 @@ func (u *updateRows) replace(a *updateAttempt, r *updateRow, keyChanged bool) (u
 		actionMode = lock.MultiUpdateAction
 	}
 	proposal := index.WriteCandidate{Values: r.physicalRow}
-	if err := CheckUniqueRow(u.ctx, u.h, ref, &proposal, batch.old, batch.rows); err != nil {
+	// No prefix: every accepted row is staged before the next one is probed.
+	if err := CheckUniqueRow(u.ctx, u.h, ref, &proposal, batch.old, index.WriteBatch{}); err != nil {
 		return updateSkipped, err
 	}
 	if err := CheckViewRow(u.h, &u.b, r.row, u.eval); err != nil {
@@ -651,8 +649,9 @@ func (u *updateRows) replace(a *updateAttempt, r *updateRow, keyChanged bool) (u
 			r.row[i] = r.physicalRow[slot]
 		}
 	}
-	batch.rows.Append(proposal)
-	one := batch.rows.Slice(len(batch.old)-1, len(batch.old))
+	batch.row = batch.row.Prefix(0)
+	batch.row.Append(proposal)
+	one := batch.row
 	one.ActionMode = actionMode
 	one.PredecessorHint, one.PredecessorHintKnown = r.hint, r.hint >= 0
 	if u.accepted != nil {
@@ -684,7 +683,6 @@ func (u *updateRows) replace(a *updateAttempt, r *updateRow, keyChanged bool) (u
 	if errors.Is(err, ErrTupleRecheck) {
 		discardExclusion(u.h, &proposal)
 		batch.old = batch.old[:len(batch.old)-1]
-		batch.rows = batch.rows.Slice(0, len(batch.rows.Values)-1)
 		return updateRetry, nil
 	}
 	if err != nil {

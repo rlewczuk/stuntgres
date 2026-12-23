@@ -2,6 +2,7 @@ package core
 
 import (
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
@@ -9,8 +10,8 @@ import (
 )
 
 // ownerExtension is the root-owned part of a transaction owner (13c decision
-// 3): foreign transaction participants and cleanup, exclusion constraint modes
-// and SQL cursor cleanup. startSession allocates it with the session; its fields
+// 3): foreign transaction participants and cleanup, exclusion constraint modes,
+// SQL cursor cleanup and private unique keys. startSession allocates it with the session; its fields
 // keep the owner's admission and owner-lock rules.
 type ownerExtension struct {
 	foreign         fdw.Transaction
@@ -19,6 +20,9 @@ type ownerExtension struct {
 	cursorFailure   []*sqlCursor // Registered producers; drained unlocked.
 	largeObjects    largeObjectDescriptors
 	largeObjectBase *catalog.State
+	// uniqueKeys indexes the transaction's private rows; only its executing
+	// statement uses it, and every probe checks it against the rows.
+	uniqueKeys *dml.PrivateUniqueKeys
 	// Snapshot token association is guarded by Engine.mu, not owner.mu:
 	// import/end/fence never acquire a peer owner mutex.
 	snapshotRef    ids.TxRef

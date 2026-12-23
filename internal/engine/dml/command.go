@@ -155,18 +155,6 @@ func (c *Command) CaptureSource(ctx context.Context, dataView *visibility.View, 
 	return source, nil
 }
 
-// WriteOverlay is the INSERT write overlay of the active command: ON
-// CONFLICT DO UPDATE's or RETURNING's, or nil for neither.
-func (c *Command) WriteOverlay() *InsertWriteOverlay {
-	if c.InsertConflict != nil && c.InsertConflict.Update != nil {
-		return &c.InsertConflict.InsertWriteOverlay
-	}
-	if c.InsertReturning != nil {
-		return &c.InsertReturning.Overlay
-	}
-	return nil
-}
-
 // PartitionStoredRow is the row to store for the routed partition row. Input
 // tuples already own their payload, and identity layouts borrow them. A
 // reordered tuple can reuse that payload when there is no logical RETURNING

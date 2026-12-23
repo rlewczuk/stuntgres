@@ -295,9 +295,9 @@ func (o Ordering) FillKeys(values []sqltype.Value, keys []sqltype.Value, evaluat
 			expression = o.Derived[i]
 		}
 		local := evaluation
-		var recipe exec.Context
 		if slot < 0 && o.parent != nil {
-			recipe = RecipeEvaluation(evaluation, o.Keys[i].Derived.Dependencies, o.parent)
+			// Declared here so that plain column keys allocate no context.
+			recipe := RecipeEvaluation(evaluation, o.Keys[i].Derived.Dependencies, o.parent)
 			recipe.InitializationPhase = exec.IndexRecipeInitialization
 			if o.initializations != nil {
 				recipe.RoutineInitialization = o.initializations[i]

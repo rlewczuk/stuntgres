@@ -375,6 +375,7 @@ func (p *mergeProducer) discardPair(h Host, rows *MergeRows, pairIndex int) (int
 		return false
 	})
 	if payloadLast >= 0 {
+		rows.DiscardUniqueKeys()
 		rows.Values = slices.Delete(rows.Values, payloadFirst, payloadLast)
 		rows.Predecessors = slices.Delete(rows.Predecessors, payloadFirst, payloadLast)
 		if rows.States != nil {
@@ -429,6 +430,7 @@ func (p *mergeProducer) recheck(ctx context.Context, h Host, rows *MergeRows, fa
 	if first < len(rows.Actions) && rows.Actions[first].Action != parser.MergeDeleteAction {
 		payload = min(payload, rows.Actions[first].Payload)
 	}
+	rows.DiscardUniqueKeys()
 	rows.Values = slices.Insert(rows.Values, payload, scratch.Values...)
 	rows.Predecessors = slices.Insert(rows.Predecessors, payload, scratch.Predecessors...)
 	if rows.States != nil || scratch.States != nil {

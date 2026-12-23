@@ -59,8 +59,10 @@ func (b *UniqueBoundKey) Matches(evaluation *exec.Context, values, key []sqltype
 }
 
 func UniqueRowExcluded(id ids.RowID, version ids.VersionID, excluded []storage.RowVersion) bool {
-	for _, row := range excluded {
-		if row.Row == id && row.Version == version {
+	// An update excludes every predecessor so far; the sought one is nearly
+	// always the latest.
+	for i := len(excluded) - 1; i >= 0; i-- {
+		if row := &excluded[i]; row.Row == id && row.Version == version {
 			return true
 		}
 	}

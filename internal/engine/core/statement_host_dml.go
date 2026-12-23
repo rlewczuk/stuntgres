@@ -33,6 +33,14 @@ func (h *statementHost) PrivateRows(a ids.ObjectAddress) dml.PrivateRows {
 	return dml.PrivateRows{Own: h.OwnWrites[a], OwnDeletes: h.OwnDeletes[a], Staged: h.Stage.Rows[a], StagedDeletes: h.Stage.Deletes[a]}
 }
 
+func (h *statementHost) PrivateUniqueKeys() *dml.PrivateUniqueKeys {
+	x := ownerExtensionOf(h.Owner)
+	if x.uniqueKeys == nil || x.uniqueKeys.Tx() != h.TxRef {
+		x.uniqueKeys = dml.NewPrivateUniqueKeys(h.TxRef)
+	}
+	return x.uniqueKeys
+}
+
 func (h *statementHost) Snapshot() (bool, ids.CommitSeq) {
 	return h.Owner.Isolation.Stable(), h.Owner.Frontier
 }

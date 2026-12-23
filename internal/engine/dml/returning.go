@@ -16,7 +16,6 @@ import (
 type InsertReturningOutput struct {
 	Binding analyze.Binding
 	Rows    *exec.FinalRows
-	Overlay InsertWriteOverlay
 }
 
 // This execution-private collector never escapes before executeMerge's staging

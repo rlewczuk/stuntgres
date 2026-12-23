@@ -52,6 +52,12 @@ savepoint/exception rollback restore private roots through core's checkpoint.
 - Unique/exclusion/FK checks use actual private writes and exact physical
   versions. Source capture and later checked current versions remain distinct;
   fresh same-RowID siblings are not inferred successors.
+- Unique probes find private rows through `PrivateUniqueKeys`, one per
+  transaction, owned by core. Nothing invalidates it: each probe synchronises it
+  with the statement's `PrivateRows` by version identity, so a rollback or a
+  rewrite needs no hook. It relies on private row vectors changing only by
+  truncation, appending or copy, never in place below their last row. Hashes
+  select candidates; the bound index decides equality.
 - Graph/preflight receipts authenticate their original catalog lineage and
   touched descriptors. Final publication checks remain independent of shortcuts.
 

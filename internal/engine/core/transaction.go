@@ -57,6 +57,7 @@ func clearTransactionContents(t *session.TransactionOwner) {
 	ownerExtensionOf(t).retireForeign()
 	ownerExtensionOf(t).largeObjects = largeObjectDescriptors{}
 	ownerExtensionOf(t).largeObjectBase = nil
+	ownerExtensionOf(t).uniqueKeys = nil
 	if PayloadOf(t.Session).Cursors != nil {
 		ownerExtensionOf(t).detachCursors(PayloadOf(t.Session).Cursors.endTransaction(t.Ref))
 	}
@@ -343,13 +344,13 @@ func (w *WriteStage) Apply(ref ids.ObjectRef, rows [][]sqltype.Value) error {
 		return err
 	}
 	ctx := s.ActivateRuntime(s.executionContext())
-	batch := index.WriteBatch{Values: rows}
-	for i := range batch.Values {
-		candidate := batch.Candidate(i)
-		if err := dml.CheckUniqueRow(ctx, s.WriteHost(), ref, &candidate, nil, batch.Prefix(i)); err != nil {
+	batch := index.WriteBatch{Values: rows[:0]}
+	for _, row := range rows {
+		candidate := index.WriteCandidate{Values: row}
+		if err := dml.CheckUniqueRow(ctx, s.WriteHost(), ref, &candidate, nil, batch); err != nil {
 			return err
 		}
-		batch.Set(i, candidate)
+		batch.Append(candidate)
 	}
 	return dml.ApplyValidated(ctx, s.WriteHost(), ref, batch)
 }
