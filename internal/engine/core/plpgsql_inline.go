@@ -31,6 +31,9 @@ func (e *Engine) executeDO(s *StatementScope, raw *parser.Do, count int) (Result
 	previousAtomic := s.invocation.atomic
 	s.invocation.atomic = previousAtomic || s.plSubtransactionActive()
 	defer func() { s.invocation.atomic = previousAtomic }()
+	// The body is volatile: each of its commands takes a new READ COMMITTED
+	// snapshot, not the one that the DO statement holds.
+	defer s.activateCommandPolicy(false, false)()
 	_, err = s.invokePLRoutine(d, &proc.Frame{}, read, sqltype.CollationRef{}, nil)
 	return Result{}, err
 }

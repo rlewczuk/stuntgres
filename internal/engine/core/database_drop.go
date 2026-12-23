@@ -144,6 +144,7 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 			},
 		)
 		scope.CompleteUtility()
+		scope.CommitAfterExecute()
 		return Result{CommandTag: "DROP DATABASE"}, nil
 	}
 	force, attempt, tickets, owners := drop.force, drop.attempt, drop.tickets, drop.owners
@@ -207,6 +208,7 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 		return Result{}, err
 	}
 	scope.CompleteUtility()
+	scope.CommitAfterExecute()
 	return Result{CommandTag: "DROP DATABASE"}, nil
 }
 

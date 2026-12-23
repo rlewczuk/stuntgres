@@ -296,8 +296,8 @@ func (s *StatementScope) invokePLEventTrigger(d *catalog.Procedure, frame *proc.
 	return s.newPLRun(d, frame, read).EventTrigger()
 }
 
-// The only utilities that select an early active pair here are CTAS, REFRESH
-// and CREATE TABLE PARTITION OF. They can execute start/end DDL event phases,
+// The only utilities that select an early active pair here are DO, CTAS, REFRESH
+// and CREATE TABLE PARTITION OF. The last three can execute start/end DDL event phases,
 // not sql_drop/table_rewrite. Use the existing event index/matcher; never
 // authorize, compile, create a frame or execute a body during classification.
 func (s *StatementScope) installUtilityEventExportDemandLocked(statement parser.Statement) {
@@ -305,6 +305,10 @@ func (s *StatementScope) installUtilityEventExportDemandLocked(statement parser.
 		return
 	}
 	switch command := statement.(type) {
+	case *parser.Do:
+		// An opaque body: any command or event trigger in it can borrow the pair.
+		s.snap.exportRootDemand = true
+		return
 	case *parser.CreateQueryTable, *parser.RefreshMaterializedView:
 	case *parser.CreateTable:
 		if command.PartitionOf == nil {

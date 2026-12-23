@@ -122,6 +122,15 @@ func TestSubscriptionStaging(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer done()
+			scope, err := e.StartStatement(op)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := scope.Finish(nil); err != nil {
+					t.Error(err)
+				}
+			}()
 			e.Mu.Lock()
 			defer e.Mu.Unlock()
 			auth, err := e.AuthorizationLocked(op)

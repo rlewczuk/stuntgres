@@ -126,9 +126,12 @@ type Traits struct {
 	EarlyStandaloneUtility bool
 	// OutsideBlock names the command in "<command> cannot run inside a
 	// transaction block". It is empty when the statement may run in a block.
-	OutsideBlock  string
-	foreignAction string
-	foreignSuffix string
+	OutsideBlock string
+	// LateBlockCheck: the executor applies the OutsideBlock refusal itself,
+	// after ddl_command_start or option validation.
+	LateBlockCheck bool
+	foreignAction  string
+	foreignSuffix  string
 	// SnapshotStatement: the statement takes a statement snapshot before its
 	// data phase.
 	SnapshotStatement bool
@@ -275,7 +278,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		// The executor reaches the block refusal only after effect-free option
 		// validation: duplicate, unknown and mixed TABLESPACE errors precede it.
 		if s.SetsTablespace() {
-			t.OutsideBlock = "ALTER DATABASE SET TABLESPACE"
+			t.OutsideBlock, t.LateBlockCheck = "ALTER DATABASE SET TABLESPACE", true
 		} else {
 			t.TransactionalSchemaUtility = true
 		}
@@ -363,7 +366,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 	case *parser.DropIndex:
 		t = indexUtility("DROP INDEX")
 		if s.Concurrent.Character != 0 {
-			t.OutsideBlock = "DROP INDEX CONCURRENTLY"
+			t.OutsideBlock, t.LateBlockCheck = "DROP INDEX CONCURRENTLY", true
 		}
 	case *parser.Reindex:
 		t = indexUtility("REINDEX")
@@ -470,7 +473,7 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		t = explicitUtility("DROP LANGUAGE")
 		t.TransactionalSchemaUtility, t.Describe = true, DescribeOperation
 	case *parser.Do:
-		t = Traits{tag: "DO", Describe: DescribeOperation, EmptyDescription: true}
+		t = Traits{tag: "DO", SnapshotStatement: true, Describe: DescribeOperation, EmptyDescription: true}
 	case *parser.AlterRoutine:
 		t = schemaOperation(routineAlterCommandTag(s.Kind))
 	case *parser.DropRoutine:

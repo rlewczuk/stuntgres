@@ -79,7 +79,8 @@ type NestedConsumer interface {
 	// NestedCommand runs before admission. stop ends the command without
 	// executing it and without an error.
 	NestedCommand(statement parser.Statement) (stop bool, err error)
-	// NestedAnalyzed runs after analysis, before execution.
+	// NestedAnalyzed runs after analysis, before execution. A utility without a
+	// query has no analysis: it runs before the command's checks and admission.
 	NestedAnalyzed(statement parser.Statement) error
 	// NestedRows receives the executed command's rows, nil when it produced
 	// none. The consumer owns rows and closes them.

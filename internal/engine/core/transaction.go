@@ -426,8 +426,9 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 	execute, wrapped := stmt.(*parser.ExecuteSQL)
 	if wrapped {
 		if s != nil {
-			expected := s.Expected
-			defer func() { s.Expected = expected }()
+			expected, previous := s.Expected, s.invocation.sqlExecute
+			defer func() { s.Expected, s.invocation.sqlExecute = expected, previous }()
+			s.invocation.sqlExecute = true
 		}
 		stmt, count, importFrame, err = s.unwrapExecuteSQL(execute, count, importFrame, stream)
 		if err != nil {
@@ -605,9 +606,6 @@ func (s *StatementScope) executeControlOrSpecial(stmt parser.Statement, count in
 		if err := s.parallelExecutionEligibility(stmt); err != nil {
 			return Result{}, true, err
 		}
-		if len(stmt.Table.Parts) == 0 && s.InOutsideBlockUtilityBlock() {
-			return Result{}, true, sqlstate.New("25001", "CLUSTER cannot run inside a transaction block")
-		}
 		// Target work chooses its grant-time frontier; bare CLUSTER must not
 		// retain one database-wide statement snapshot or journal.
 		res, err := s.Engine().executeStatement(s, stmt, count, importFrame)
@@ -619,19 +617,13 @@ func (s *StatementScope) executeControlOrSpecial(stmt parser.Statement, count in
 		// Cluster creation has no local data snapshot. Reject read-only mode
 		// before explicit or retained-message blocks, then resolve options and
 		// authority only in the executor.
-		if err := s.readOnlyUtilityEligibility(stmt); err != nil {
-			return Result{}, true, err
-		}
-		if err := s.executionEligibility(stmt); err != nil {
+		if err := s.utilityEligibility(stmt); err != nil {
 			return Result{}, true, err
 		}
 		res, err := s.Engine().executeStatement(s, stmt, count, importFrame)
 		return res, true, err
 	case *parser.DropDatabaseStmt:
-		if err := s.readOnlyUtilityEligibility(stmt); err != nil {
-			return Result{}, true, err
-		}
-		if err := s.executionEligibility(stmt); err != nil {
+		if err := s.utilityEligibility(stmt); err != nil {
 			return Result{}, true, err
 		}
 		res, err := s.Engine().executeStatement(s, stmt, count, importFrame)
@@ -664,18 +656,12 @@ func (s *StatementScope) admitStatementExecution(stmt parser.Statement, count in
 	_, queryCreation := stmt.(*parser.CreateQueryTable)
 	if queryCreation && !session.StatementTraits(stmt).TransactionalSchemaUtility {
 		// Rejected creation utilities must not enter a deferrable safe-snapshot wait.
-		if err := s.readOnlyUtilityEligibility(stmt); err != nil {
-			return admission, err
-		}
-		if err := s.executionEligibility(stmt); err != nil {
+		if err := s.utilityEligibility(stmt); err != nil {
 			return admission, err
 		}
 	}
 	if _, ok := stmt.(*parser.RefreshMaterializedView); ok {
-		if err := s.readOnlyUtilityEligibility(stmt); err != nil {
-			return admission, err
-		}
-		if err := s.executionEligibility(stmt); err != nil {
+		if err := s.utilityEligibility(stmt); err != nil {
 			return admission, err
 		}
 	}
@@ -731,6 +717,9 @@ func (s *StatementScope) admitStatementExecution(stmt parser.Statement, count in
 				return admission, err
 			}
 			earlyEligibility = true
+		}
+		if !queryCreation {
+			s.admitted = stmt
 		}
 		if !queryCreation && count != 0 {
 			return admission, fmt.Errorf("stuntgres: got %d arguments, want 0", count)

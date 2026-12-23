@@ -95,23 +95,9 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	}()
 	s.sqlRoutineDemand().plPlanning = true
 	traits := session.StatementTraits(statement)
-	noTuples := func() error {
-		tag, _, _, _ := traits.Completion(session.TxIdle)
-		if _, ok := statement.(*parser.CreateQueryTable); ok {
-			// Query-table creation can complete with SELECT, but is a utility.
-			tag = traits.ModifyingTag()
-		}
-		return failure(sqlstate.New("42601", tag+" query does not return tuples"))
-	}
+	noTuples := func() error { return failure(plNoTuples(statement)) }
 	if set {
-		// Syntax-only utilities need no binding. Execution-mode admission can
-		// already have effects (for example LOCK TABLE), so reject them here.
-		if traits.EmptyDescription || traits.Describe == session.DescribeEmpty {
-			return noTuples()
-		}
-		switch statement.(type) {
-		case *parser.TransactionControl, *parser.SavepointControl:
-			// The root owns the empty descriptions of transaction controls.
+		if plWithoutResult(statement) {
 			return noTuples()
 		}
 	} else if err = s.parallelExecutionEligibility(statement); err != nil {
@@ -134,15 +120,12 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		}
 	}()
 	beginEvent := func() error {
+		if e := s.utilityEligibility(statement); e != nil {
+			return e
+		}
 		tag, eligible := traits.EventCommand()
 		if !eligible {
 			return nil
-		}
-		if e := s.readOnlyUtilityEligibility(statement); e != nil {
-			return e
-		}
-		if e := s.executionEligibility(statement); e != nil {
-			return e
 		}
 		previous, e := s.BeginEventCommand(tag)
 		if e != nil {
@@ -299,6 +282,30 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 
 // plSetSelectIntoSource strips the destination only on the leftmost set leaf.
 // The checked AST remains immutable; copy just the path to the changed leaf.
+// plWithoutResult reports, from syntax alone, that a command has no result, so
+// it needs no binding. Its admission can already have effects (for example LOCK
+// TABLE), so RETURN QUERY refuses it first.
+func plWithoutResult(statement parser.Statement) bool {
+	switch statement.(type) {
+	case *parser.TransactionControl, *parser.SavepointControl:
+		// The root owns the empty descriptions of transaction controls.
+		return true
+	}
+	traits := session.StatementTraits(statement)
+	return traits.EmptyDescription || traits.Describe == session.DescribeEmpty
+}
+
+// plNoTuples is RETURN QUERY's refusal of a command without a result.
+func plNoTuples(statement parser.Statement) error {
+	traits := session.StatementTraits(statement)
+	tag, _, _, _ := traits.Completion(session.TxIdle)
+	if _, ok := statement.(*parser.CreateQueryTable); ok {
+		// Query-table creation can complete with SELECT, but is a utility.
+		tag = traits.ModifyingTag()
+	}
+	return sqlstate.New("42601", tag+" query does not return tuples")
+}
+
 func plSetSelectIntoSource(query *parser.Select) (*parser.Select, *parser.ObjectName) {
 	if query.Set == nil {
 		if query.Into == nil {

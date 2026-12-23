@@ -370,28 +370,60 @@ func (s *StatementScope) readOnlyUtilityEligibility(stmt parser.Statement) error
 	return session.ReadOnlyRefusal(stmt, s.Op.EffectiveReadOnly())
 }
 
-// Concurrent utility guards distinguish the initial physical extended
-// transaction from a real block even after entering a nested routine.
-func (s *StatementScope) concurrentUtilityEligibility(command, subtransactionLabel string) error {
+// PreventInTransactionBlock is the one 25001 refusal of a command that cannot run
+// inside a transaction block or a function. The initial physical transaction of
+// an extended cycle is not a block, also inside a nested routine. A PL exception
+// mark is a subtransaction, which PostgreSQL reports as a block. SQL EXECUTE
+// counts as a function.
+func (s *StatementScope) PreventInTransactionBlock(command string) error {
+	s.Owner.Mu.Lock()
+	defer s.Owner.Mu.Unlock()
+	return s.blockRefusal(command)
+}
+
+// blockRefusal reads only what the statement's own goroutine writes. A caller
+// holds TransactionOwner.Mu, or Engine.Mu, which follows it in the lock order.
+func (s *StatementScope) blockRefusal(command string) error {
 	t := s.Owner
-	t.Mu.Lock()
-	defer t.Mu.Unlock()
-	if t.InBlock() && !(t.State == session.TxImplicit && s.invocation.initialExtended) {
+	inBlock := t.InBlock() && !(t.State == session.TxImplicit && s.invocation.initialExtended)
+	for _, mark := range t.Savepoints {
+		inBlock = inBlock || mark.Internal
+	}
+	if inBlock {
 		return sqlstate.New("25001", command+" cannot run inside a transaction block")
 	}
-	for _, mark := range t.Savepoints {
-		if mark.Internal {
-			return sqlstate.New("25001", command+" cannot run inside a "+subtransactionLabel)
-		}
-	}
-	if s.invocation.depth != 0 {
+	if s.invocation.depth != 0 || s.invocation.sqlExecute {
 		return sqlstate.New("25001", command+" cannot be executed from a function")
 	}
 	return nil
 }
 
+// utilityEligibility admits a command: the read-only refusal (25006), then the
+// block refusal (25001). Every route calls it before event triggers, name lookup
+// and locks; optimizable statements check after analysis instead. It checks a
+// command once: a later call must not see what its event triggers changed.
+func (s *StatementScope) utilityEligibility(stmt parser.Statement) error {
+	if parser.Optimizable(stmt) || s.admitted == stmt {
+		return nil
+	}
+	if err := s.readOnlyUtilityEligibility(stmt); err != nil {
+		return err
+	}
+	if err := s.executionEligibility(stmt); err != nil {
+		return err
+	}
+	s.admitted = stmt
+	return nil
+}
+
 func (s *StatementScope) executionEligibility(stmt parser.Statement) error {
 	traits := session.StatementTraits(stmt)
+	if traits.OutsideBlock != "" {
+		if traits.LateBlockCheck {
+			return nil
+		}
+		return s.PreventInTransactionBlock(traits.OutsideBlock)
+	}
 	if !traits.ExplicitUtility ||
 		traits.TransactionalSchemaUtility ||
 		transactionalIndexMaintenance(stmt) ||
@@ -399,23 +431,16 @@ func (s *StatementScope) executionEligibility(stmt parser.Statement) error {
 		s.partitionIndexTransaction(stmt) {
 		return nil
 	}
-	if index, ok := stmt.(*parser.CreateIndex); ok && index.Concurrent.Character == 0 {
+	if _, ok := stmt.(*parser.CreateIndex); ok {
 		return nil
 	}
 	t := s.Owner
 	t.Mu.Lock()
 	defer t.Mu.Unlock()
-	switch stmt.(type) {
-	case *parser.CreateDatabaseStmt, *parser.DropDatabaseStmt:
-		return session.ExplicitUtilityRefusal(stmt, t.State, s.InOutsideBlockUtilityBlock())
-	case *parser.CreateIndex:
-		// SQL EXECUTE can unwrap a wire definition here. Only a portal whose
-		// own body is the concurrent CREATE gets first-Execute admission.
-		if portal := s.protocolOrZero().execute; portal != nil && portal.Entry.Body == stmt {
-			return session.ExplicitUtilityRefusal(stmt, t.State, s.InOutsideBlockUtilityBlock())
-		}
+	if t.State == session.TxActive {
+		return session.UnsupportedInBlockError()
 	}
-	return session.ExplicitUtilityRefusal(stmt, t.State, t.InBlock())
+	return nil
 }
 
 // DROP INDEX applies its concurrent block guard during acquisition, after

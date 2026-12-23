@@ -50,6 +50,13 @@ func (e *Engine) executeStatement(scope *StatementScope, stmt parser.Statement, 
 	if err := scope.parallelExecutionEligibility(stmt); err != nil {
 		return Result{}, err
 	}
+	// Every nested route ends here. This checks only a command that its route
+	// did not admit before event triggers and locks.
+	if scope.invocation.depth != 0 {
+		if err := scope.utilityEligibility(stmt); err != nil {
+			return Result{}, err
+		}
+	}
 	if err := restrictedStatement(op, stmt); err != nil {
 		return Result{}, err
 	}
@@ -92,6 +99,10 @@ func (e *Engine) executeStatement(scope *StatementScope, stmt parser.Statement, 
 	case *parser.CloseCursor:
 		return scope.executeCloseCursor(stmt.(*parser.CloseCursor), count)
 	case *parser.Do:
+		// A nested DO after COMMIT closes the SET TRANSACTION window too.
+		if err := scope.snapshotPhase(stmt); err != nil {
+			return Result{}, err
+		}
 		return e.executeDO(scope, stmt.(*parser.Do), count)
 	case *parser.DeclareCursor:
 		declaration := stmt.(*parser.DeclareCursor)

@@ -114,8 +114,10 @@ func ExecuteCluster(s *core.StatementScope, raw *parser.Cluster, count int) (cor
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	bare := len(raw.Table.Parts) == 0
-	if bare && s.InOutsideBlockUtilityBlock() {
-		return core.Result{}, sqlstate.New("25001", "CLUSTER cannot run inside a transaction block")
+	if bare {
+		if err := s.PreventInTransactionBlock("CLUSTER"); err != nil {
+			return core.Result{}, err
+		}
 	}
 	targets, err := clusterTargets(s, raw)
 	if err != nil {

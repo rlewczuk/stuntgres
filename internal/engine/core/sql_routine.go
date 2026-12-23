@@ -508,13 +508,10 @@ func (s *StatementScope) executeSQLRoutineCommand(
 	if _, savepoint := statement.(*parser.SavepointControl); savepoint {
 		return value, sqlstate.New("0A000", session.StatementTraits(statement).RoutineCommandTag()+" is not allowed in an SQL function")
 	}
+	if err := s.utilityEligibility(statement); err != nil {
+		return value, err
+	}
 	if tag, eligible := session.StatementTraits(statement).EventCommand(); eligible {
-		if err := s.readOnlyUtilityEligibility(statement); err != nil {
-			return value, err
-		}
-		if err := s.executionEligibility(statement); err != nil {
-			return value, err
-		}
 		previous, beginErr := s.BeginEventCommand(tag)
 		if beginErr != nil {
 			return value, beginErr

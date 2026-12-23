@@ -16,7 +16,7 @@ import (
 func (s *StatementScope) acquireIndexMaintenance(stmt parser.Statement) error {
 	e := s.Engine()
 	if drop, ok := stmt.(*parser.DropIndex); ok && drop.Concurrent.Character != 0 {
-		if err := s.concurrentUtilityEligibility("DROP INDEX CONCURRENTLY", "subtransaction"); err != nil {
+		if err := s.PreventInTransactionBlock("DROP INDEX CONCURRENTLY"); err != nil {
 			return err
 		}
 	}
@@ -26,7 +26,7 @@ func (s *StatementScope) acquireIndexMaintenance(stmt parser.Statement) error {
 			return err
 		}
 		if params.Concurrent {
-			if err := s.concurrentUtilityEligibility("REINDEX CONCURRENTLY", "subtransaction"); err != nil {
+			if err := s.PreventInTransactionBlock("REINDEX CONCURRENTLY"); err != nil {
 				return err
 			}
 		}
@@ -49,7 +49,7 @@ func (s *StatementScope) acquireIndexMaintenance(stmt parser.Statement) error {
 		}
 		global := reindex.Kind.Text == "schema" || reindex.Kind.Text == "database" || reindex.Kind.Text == "system"
 		if global {
-			if err := s.concurrentUtilityEligibility("REINDEX "+strings.ToUpper(reindex.Kind.Text), "subtransaction"); err != nil {
+			if err := s.PreventInTransactionBlock("REINDEX " + strings.ToUpper(reindex.Kind.Text)); err != nil {
 				return err
 			}
 			if reindex.Kind.Text == "system" && params.Concurrent {

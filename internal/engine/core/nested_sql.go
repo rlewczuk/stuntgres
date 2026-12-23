@@ -115,6 +115,17 @@ func (h *statementHost) ExecuteNestedSQL(statement parser.Statement, read catalo
 	if stop, err := consumer.NestedCommand(statement); stop || err != nil {
 		return err
 	}
+	// The consumer refuses a command kind before the read-only and block checks.
+	// executeStatement checks a utility that is analyzed first.
+	analyzed := nestedAnalysis(statement)
+	if !analyzed {
+		if err := consumer.NestedAnalyzed(statement); err != nil {
+			return err
+		}
+		if err := s.utilityEligibility(statement); err != nil {
+			return diagnose(err)
+		}
+	}
 	if err := s.AcquireRelation(statement, true); err != nil {
 		return diagnose(err)
 	}
@@ -123,8 +134,10 @@ func (h *statementHost) ExecuteNestedSQL(statement parser.Statement, read catalo
 		return diagnose(err)
 	}
 	s.Expected = &description
-	if err := consumer.NestedAnalyzed(statement); err != nil {
-		return err
+	if analyzed {
+		if err := consumer.NestedAnalyzed(statement); err != nil {
+			return err
+		}
 	}
 	result, err := e.executeStatement(s, statement, 0, func(_ context.Context, info analyze.ParameterInfo, _ []sqltype.Value, _ sqltype.InputEnvironment) error {
 		if info.Count != 0 {
@@ -179,7 +192,21 @@ func (s *StatementScope) activateNestedSource(read catalog.Read) func(error) err
 	return restore
 }
 
+// nestedAnalysis reports whether a command has a query to analyze. The execution
+// of any other utility looks up its names, after utilityEligibility.
+func nestedAnalysis(statement parser.Statement) bool {
+	switch statement.(type) {
+	case *parser.CreateQueryTable, *parser.DeclareCursor, *parser.Explain, *parser.Call:
+		return true
+	}
+	return parser.Optimizable(statement)
+}
+
+// prepareNestedStatement analyzes a command before any command of its text runs.
 func (s *StatementScope) prepareNestedStatement(statement parser.Statement, read catalog.Read) (err error) {
+	if !nestedAnalysis(statement) {
+		return nil
+	}
 	view, refs := s.View, s.rlsDataRefs
 	restore := s.ActivateSQLRoutine(nil, read)
 	defer func() { err = restore(err) }()

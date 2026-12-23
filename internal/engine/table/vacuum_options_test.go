@@ -66,12 +66,5 @@ func TestVacuumFullOptions(t *testing.T) {
 		if !o.Full {
 			t.Fatal("effective FULL lost", q)
 		}
-		if err := CheckVacuumEntry(false); err != nil {
-			t.Fatal(q, err)
-		}
-		var d *sqlstate.Error
-		if err := CheckVacuumEntry(true); !errors.As(err, &d) || d.Code != "25001" || d.Message != "VACUUM cannot run inside a transaction block" {
-			t.Fatal("transaction precedence", q, err)
-		}
 	}
 }

@@ -59,7 +59,7 @@ func (s *StatementScope) AcquireRelation(stmt parser.Statement, execute bool) (e
 		s.QueryLockAdmission.Definition, stmt = copied, copied.Bound
 	}
 	if detach, ok := stmt.(*parser.AlterTableDetachPartition); execute && ok && detach.Mode == parser.DetachConcurrent {
-		if err := s.concurrentUtilityEligibility("ALTER TABLE ... DETACH CONCURRENTLY", "transaction block"); err != nil {
+		if err := s.PreventInTransactionBlock("ALTER TABLE ... DETACH CONCURRENTLY"); err != nil {
 			return err
 		}
 	}
@@ -158,10 +158,7 @@ func (s *StatementScope) AcquireRelation(stmt parser.Statement, execute bool) (e
 			// Engine.mu so SSI can wait safely, and only after the existing
 			// execution restrictions. DEFAULT integrity validation separately
 			// uses its grant-time frontier.
-			if err := s.readOnlyUtilityEligibility(creation); err != nil {
-				return err
-			}
-			if err := s.executionEligibility(creation); err != nil {
+			if err := s.utilityEligibility(creation); err != nil {
 				return err
 			}
 			// Bounds are still unbound at this required prewait utility cut.

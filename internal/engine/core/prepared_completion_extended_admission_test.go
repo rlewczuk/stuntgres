@@ -102,8 +102,8 @@ func TestPreparedTransactionExtendedCompletionAdmission(t *testing.T) {
 		if err != nil || tag != "COMMIT PREPARED" {
 			t.Fatalf("extended COMMIT PREPARED: tag=%q err=%v", tag, err)
 		}
-		if state := origin.TransactionState(); state != session.TxImplicit {
-			t.Fatalf("first Execute finished in %v, want the implicit block", state)
+		if state := origin.TransactionState(); state != session.TxIdle {
+			t.Fatalf("first Execute finished in %v, want its own commit", state)
 		}
 		preparedCompletionSync(t, e, origin, cycle)
 		if state := origin.TransactionState(); state != session.TxIdle || cycle.Active || cycle.Executed {
@@ -125,8 +125,8 @@ func TestPreparedTransactionExtendedCompletionAdmission(t *testing.T) {
 		if err != nil || tag != "ROLLBACK PREPARED" {
 			t.Fatalf("extended ROLLBACK PREPARED: tag=%q err=%v", tag, err)
 		}
-		if state := origin.TransactionState(); state != session.TxImplicit {
-			t.Fatalf("first Execute finished in %v, want the implicit block", state)
+		if state := origin.TransactionState(); state != session.TxIdle {
+			t.Fatalf("first Execute finished in %v, want its own commit", state)
 		}
 		preparedCompletionSync(t, e, origin, cycle)
 		if state := origin.TransactionState(); state != session.TxIdle || cycle.Active || cycle.Executed {

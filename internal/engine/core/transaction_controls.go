@@ -394,6 +394,13 @@ func (s *StatementScope) executeControl(control *parser.TransactionControl, coun
 	t.Mu.Lock()
 	state, ref := t.State, t.Ref
 	t.Mu.Unlock()
+	// SQL EXECUTE can complete only a wire-prepared transaction command.
+	if s.invocation.sqlExecute && (control.Kind == parser.KindCommitPrepared || control.Kind == parser.KindRollbackPrepared) {
+		tag, _, _, _ := session.StatementTraits(control).Completion(state)
+		if err := s.PreventInTransactionBlock(tag); err != nil {
+			return Result{}, err
+		}
+	}
 	controlState := state
 	if control.Kind == parser.KindPrepareTransaction || control.Kind == parser.KindCommitPrepared || control.Kind == parser.KindRollbackPrepared {
 		controlState = s.prepareTransactionState(state)

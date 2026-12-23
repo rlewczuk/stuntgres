@@ -142,6 +142,7 @@ func ExecuteDropTablespace(scope *core.StatementScope, stmt *parser.DropTablespa
 		return core.Result{}, err
 	}
 	scope.CompleteUtility()
+	scope.CommitAfterExecute()
 	scope.Op.EmitNotice(
 		session.LevelNotice,
 		sqlstate.Error{

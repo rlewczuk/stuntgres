@@ -10,8 +10,6 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
-
-	"stuntgres/internal/sqlstate"
 )
 
 // DISCARD retains physical attachments. Only TEMP uses the rollbackable catalog
@@ -23,8 +21,10 @@ func (s *StatementScope) executeDiscard(raw *parser.Discard, count int) (Result,
 	if raw.Category > parser.DiscardTemp {
 		return Result{}, fmt.Errorf("stuntgres: invalid DISCARD category")
 	}
-	if raw.Category == parser.DiscardAll && s.InOutsideBlockUtilityBlock() {
-		return Result{}, sqlstate.New("25001", "DISCARD ALL cannot run inside a transaction block")
+	if raw.Category == parser.DiscardAll {
+		if err := s.PreventInTransactionBlock("DISCARD ALL"); err != nil {
+			return Result{}, err
+		}
 	}
 	sess := s.Op.Session
 	if raw.Category == parser.DiscardPlans || raw.Category == parser.DiscardAll {
@@ -104,6 +104,9 @@ func (s *StatementScope) executeDiscard(raw *parser.Discard, count int) (Result,
 		e.Mu.Unlock()
 	}
 	s.Completed, s.sessionCompleted = true, true
+	if raw.Category == parser.DiscardAll {
+		s.CommitAfterExecute()
+	}
 	return Result{}, nil
 }
 

@@ -35,14 +35,22 @@ func (s *StatementScope) CompleteSkippedConcurrentIndex() {
 	}
 }
 
-// CompleteConcurrentDropIndexWithoutPhases keeps the first Execute's commit
-// boundary for missing and temporary targets. Finish commits any event
-// effects only if all callbacks succeed.
-func (s *StatementScope) CompleteConcurrentDropIndexWithoutPhases() {
-	if p := s.protocolSlot; s.outcome.topLevel && s.invocation.depth == 0 &&
-		s.invocation.initialExtended && p != nil && p.command && p.execute != nil {
-		p.finishImplicit = true
+// CommitAfterExecute ends the implicit transaction of an extended cycle with
+// this Execute, so that the next one can be a block-only command too. A
+// block-only command calls it when it succeeds in the transaction it started
+// in. One that PostgreSQL runs in several transactions (VACUUM, bare CLUSTER,
+// REINDEX SCHEMA, the CONCURRENTLY phases) must not: its last transaction stays
+// open until Sync. Finish commits any event effects only if all callbacks succeed.
+func (s *StatementScope) CommitAfterExecute() {
+	if s.admittedInitialExecute() {
+		s.protocolSlot.finishImplicit = true
 	}
+}
+
+func (s *StatementScope) admittedInitialExecute() bool {
+	p := s.protocolSlot
+	return s.outcome.topLevel && s.invocation.depth == 0 && s.invocation.initialExtended &&
+		p != nil && p.command && p.execute != nil
 }
 
 // Publish the now-known frontend source without starting another activity or

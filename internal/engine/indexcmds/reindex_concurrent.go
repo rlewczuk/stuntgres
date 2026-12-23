@@ -123,6 +123,7 @@ func executeReindexConcurrent(scope *core.StatementScope, s *parser.Reindex, par
 			return core.Result{}, err
 		}
 		scope.CompleteUtility()
+		scope.CommitAfterExecute()
 		return core.Result{}, nil
 	}
 
@@ -181,6 +182,7 @@ func reindexRelationConcurrent(
 				Code:                "00000",
 				Message:             msg,
 			})
+			scope.CommitAfterExecute()
 		}
 		return nil
 	}

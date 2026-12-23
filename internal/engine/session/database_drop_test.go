@@ -13,14 +13,8 @@ func TestDatabaseDropClassification(t *testing.T) {
 	if tag, enabled := StatementTraits(statement).EventCommand(); tag != "" || enabled {
 		t.Fatal("cluster database DROP entered local event triggers")
 	}
-	for _, state := range []TxState{TxActive, TxImplicit} {
-		err := ExplicitUtilityRefusal(statement, state, true)
-		if err == nil || err.Error() != "stuntgres: DROP DATABASE cannot run inside a transaction block" {
-			t.Fatal("DROP became transactional", state, err)
-		}
-	}
-	if err := ExplicitUtilityRefusal(statement, TxImplicit, false); err != nil {
-		t.Fatal(err)
+	if traits := StatementTraits(statement); traits.OutsideBlock != "DROP DATABASE" || traits.LateBlockCheck {
+		t.Fatal("DROP became transactional", traits.OutsideBlock)
 	}
 	if err := ReadOnlyRefusal(statement, true); err == nil || err.Error() != "stuntgres: cannot execute DROP DATABASE in a read-only transaction" {
 		t.Fatal("DROP lost read-only classification", err)

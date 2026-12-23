@@ -149,15 +149,6 @@ func TestStatementTraitsForeignDDLTags(t *testing.T) {
 				if tag, counted, insert, ok := traits.Completion(state); tag != tc.want || counted || insert || !ok {
 					t.Fatalf("state %v: completion (%q, %t, %t, %t), want (%q, false, false, true)", state, tag, counted, insert, ok, tc.want)
 				}
-				for _, inBlock := range []bool{false, true} {
-					want := ""
-					if state == TxActive {
-						want = "0A000 statement is unsupported in an explicit transaction"
-					}
-					if got := sqlText(ExplicitUtilityRefusal(stmt, state, inBlock)); got != want {
-						t.Fatalf("state %v block %t: refusal %q, want %q", state, inBlock, got, want)
-					}
-				}
 			}
 		})
 	}

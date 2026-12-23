@@ -19,18 +19,12 @@ type Host interface {
 	AllocateReplicationOrigin() (ids.OID, error)
 	AbandonReplicationOrigin()
 	ClearReplicationOrigin(ids.OID) error
-	SubscriptionInBlock() bool
+	PreventInTransactionBlock(string) error
 	ValidateSubscriptionSync(string) error
 	ParseSubscriptionLSN(string) (uint64, error)
 	InitializeSubscriptionStatistics(*catalog.Subscription)
 }
 
-func transaction(h Host, label string) error {
-	if h.SubscriptionInBlock() {
-		return sqlstate.New("25001", label+" cannot run inside a transaction block")
-	}
-	return nil
-}
 func passwordPrivilege() error {
 	e := sqlstate.New("42501", "password_required=false is superuser-only")
 	e.Hint = "Subscriptions with the password_required option set to false may only be created or modified by the superuser."
@@ -92,7 +86,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 			return err
 		}
 		if o.createSlot {
-			if err = transaction(h, "CREATE SUBSCRIPTION ... WITH (create_slot = true)"); err != nil {
+			if err = h.PreventInTransactionBlock("CREATE SUBSCRIPTION ... WITH (create_slot = true)"); err != nil {
 				return err
 			}
 		}
@@ -224,7 +218,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 	switch s.Action {
 	case "drop":
 		if d.HasSlot {
-			if err = transaction(h, "DROP SUBSCRIPTION"); err != nil {
+			if err = h.PreventInTransactionBlock("DROP SUBSCRIPTION"); err != nil {
 				return err
 			}
 			return sqlstate.New("0A000", "subscription replication slot removal is not available")
@@ -272,7 +266,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 				if !d.HasSlot {
 					return sqlstate.New("55000", fmt.Sprintf(`cannot set option "%s" for a subscription that does not have a slot name`, name))
 				}
-				if err = transaction(h, `ALTER SUBSCRIPTION ... SET (`+name+`)`); err != nil {
+				if err = h.PreventInTransactionBlock(`ALTER SUBSCRIPTION ... SET (` + name + `)`); err != nil {
 					return err
 				}
 				if name == "two_phase" && o.supplied["slot_name"] {
@@ -309,7 +303,7 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 			if s.Action == "refresh" {
 				label = "ALTER SUBSCRIPTION ... REFRESH"
 			}
-			if err = transaction(h, label); err != nil {
+			if err = h.PreventInTransactionBlock(label); err != nil {
 				return err
 			}
 			return sqlstate.New("0A000", "subscription publisher connections are not available")

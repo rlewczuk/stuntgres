@@ -36,26 +36,6 @@ func NonVolatileUtilityRefusal(stmt parser.Statement) error {
 	return sqlstate.New("0A000", StatementTraits(stmt).RoutineCommandTag()+" is not allowed in a non-volatile function")
 }
 
-// ExplicitUtilityRefusal refuses an ExplicitUtility that the root did not
-// exempt: block-only utilities inside a block, and any other in an explicit
-// transaction. The caller supplies the utility's logical block status.
-func ExplicitUtilityRefusal(stmt parser.Statement, state TxState, inBlock bool) error {
-	command := StatementTraits(stmt).OutsideBlock
-	if command != "" && inBlock {
-		return sqlstate.New("25001", command+" cannot run inside a transaction block")
-	}
-	if command == "CREATE DATABASE" ||
-		command == "DROP DATABASE" ||
-		command == "CREATE TABLESPACE" ||
-		command == "DROP TABLESPACE" ||
-		command == "ALTER DATABASE SET TABLESPACE" ||
-		command == "ALTER SYSTEM" ||
-		state != TxActive {
-		return nil
-	}
-	return UnsupportedInBlockError()
-}
-
 // UnsupportedInBlockError refuses a utility in an explicit transaction.
 func UnsupportedInBlockError() error {
 	return sqlstate.New("0A000", "statement is unsupported in an explicit transaction")

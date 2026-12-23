@@ -70,6 +70,20 @@ Family-owned stage slots are typed (`CatalogStage.Slots.Extension` is
 recovers the concrete host through one checked helper that reports nil, foreign
 or mismatched slots as errors. Statement slots on `StatementScope` are typed.
 
+## Utility admission
+
+A command from any route, top level or nested, passes `utilityEligibility`
+(25006, then 25001) before event triggers, name lookup and locks. It is checked
+once, so its own event triggers cannot make it fail; `executeStatement` checks a
+nested command only when its route did not. `Traits.OutsideBlock` lists the
+commands refused there with 25001. The others (VACUUM, bare CLUSTER, DISCARD ALL,
+REINDEX, DETACH CONCURRENTLY, subscriptions) call `PreventInTransactionBlock`
+where their options or targets are known. Only `CompleteClusterTarget` and the
+two-phase controls build this refusal themselves.
+
+A block-only command that stays in one transaction ends with
+`CommitAfterExecute`, so another one can follow in the same extended cycle.
+
 ## Statement scope layout
 
 - `StatementScope` directly embeds the lifetime containers `lexicalState` and

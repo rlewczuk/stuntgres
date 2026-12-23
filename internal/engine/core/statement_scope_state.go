@@ -101,6 +101,7 @@ type lexicalState struct {
 	stmtStats      statementStatsState
 	autoExp        autoExplainState
 	PlannerMethods settings.PlannerMethods // Immutable effective statement admission.
+	admitted       parser.Statement        // Utility that passed utilityEligibility; not checked again after its event triggers.
 	rlsDataRefs    []ids.ObjectRef         // Complete prepared physical union before the first snapshot.
 	authority      *exec.Authority
 	// Borrowed only during this statement's admission/execution. Admission
@@ -204,6 +205,7 @@ type routineInvocation struct {
 	depth           int             // Root invocation owner; never saved/reset as lexical scratch.
 	atomic          bool            // Captured command context, then defer-scoped active invocation barriers.
 	initialExtended bool            // Block-free protocol admission; unchanged by nested execution.
+	sqlExecute      bool            // SQL EXECUTE runs the command, as a function would.
 	noticeStream    bool            // Top-level DO body: RAISE publishes its final notices at once.
 	loops           *plQueryRows    // Borrowed active adapters; not a named portal registry.
 	portal          *protocolPortal // Current CALL/DO portal survives its own internal boundaries.

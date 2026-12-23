@@ -7,6 +7,7 @@ import (
 	"context"
 	"net"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +16,8 @@ import (
 
 type outsideBlockUtility struct {
 	name, tag, blockName string
+	// notice: the applied command reports one notice before its completion.
+	notice bool
 }
 
 var outsideBlockUtilities = [...]outsideBlockUtility{
@@ -24,6 +27,12 @@ var outsideBlockUtilities = [...]outsideBlockUtility{
 	{name: "discard_all", tag: "DISCARD ALL"},
 	{name: "cluster", tag: "CLUSTER"},
 	{name: "detach_concurrently", tag: "ALTER TABLE", blockName: "ALTER TABLE ... DETACH CONCURRENTLY"},
+	{name: "vacuum", tag: "VACUUM"},
+	{name: "create_index_concurrently", tag: "CREATE INDEX", blockName: "CREATE INDEX CONCURRENTLY"},
+	{name: "drop_index_concurrently", tag: "DROP INDEX", blockName: "DROP INDEX CONCURRENTLY"},
+	{name: "reindex_concurrently", tag: "REINDEX", blockName: "REINDEX CONCURRENTLY"},
+	{name: "drop_tablespace", tag: "DROP TABLESPACE", notice: true},
+	{name: "database_tablespace", tag: "ALTER DATABASE", blockName: "ALTER DATABASE SET TABLESPACE"},
 }
 
 func TestReferenceServerOutsideBlockUtilitiesOrdinaryCycle(t *testing.T) {
@@ -35,7 +44,11 @@ func TestReferenceServerOutsideBlockUtilitiesOrdinaryCycle(t *testing.T) {
 					actor, sql, verify := openOutsideBlockUtility(t, f, b, utility, "ordinary")
 					frames := serverCycle(t, actor, outsideBlockPackets(sql)...)
 					applied := b.PG || utility.tag != "ALTER SYSTEM"
-					if applied {
+					if utility.notice {
+						serverWantCode(t, frames, "")
+						serverWantTags(t, frames, "12nNCZ")
+						serverWantCompletions(t, frames, utility.tag)
+					} else if applied {
 						outsideBlockWantCompletion(t, frames, utility.tag)
 					} else {
 						outsideBlockWantRefusal(t, frames, 'I', "12nEZ", "0A000", "ALTER SYSTEM is not allowed in this environment")
@@ -59,7 +72,8 @@ func TestReferenceServerOutsideBlockUtilitiesBlockBoundaries(t *testing.T) {
 						blockName = utility.tag
 					}
 					primary := blockName + " cannot run inside a transaction block"
-					for _, boundary := range []string{"explicit", "simple_batch", "extended_later"} {
+					nested := blockName + " cannot be executed from a function"
+					for _, boundary := range []string{"explicit", "simple_batch", "extended_later", "sql_execute", "sql_execute_extended", "extended_do"} {
 						t.Run(boundary, func(t *testing.T) {
 							actor, sql, verify := openOutsideBlockUtility(t, f, b, utility, boundary)
 							switch boundary {
@@ -77,12 +91,124 @@ func TestReferenceServerOutsideBlockUtilitiesBlockBoundaries(t *testing.T) {
 								frames := serverCycle(t, actor, packets...)
 								outsideBlockWantRefusal(t, frames, 'I', "12TDC12nEZ", "25001", primary, "SELECT 1")
 								outsideBlockWantOne(t, frames[:5])
+							case "sql_execute", "sql_execute_extended":
+								// SQL EXECUTE runs a wire-prepared utility as a function would.
+								serverWantTags(t, serverCycle(t, actor, serverParse("outside_held", sql)), "1Z")
+								if boundary == "sql_execute" {
+									frames := actor.query(t, "EXECUTE outside_held")
+									outsideBlockWantRefusal(t, frames, 'I', "EZ", "25001", nested)
+								} else {
+									frames := serverCycle(t, actor, outsideBlockPackets("EXECUTE outside_held")...)
+									outsideBlockWantRefusal(t, frames, 'I', "12nEZ", "25001", nested)
+								}
+							case "extended_do":
+								frames := serverCycle(t, actor, outsideBlockPackets("DO $do$BEGIN EXECUTE $q$"+sql+"$q$; END$do$")...)
+								serverWantTags(t, frames, "12nEZ")
+								serverWantReady(t, frames, 'I')
+								clientEncodingError(t, frames, "25001", nested,
+									"SQL statement \""+sql+"\"\nPL/pgSQL function inline_code_block line 1 at EXECUTE")
 							}
 							outsideBlockWantReuse(t, actor)
 							verify(t, false)
 						})
 					}
 				})
+			}
+		})
+	}
+}
+
+// A block-only command that keeps its transaction commits it at once, so another
+// one can follow in the cycle. One that restarts its transaction leaves the last
+// one open until Sync, so the next command is refused.
+func TestReferenceServerOutsideBlockUtilitiesPipeline(t *testing.T) {
+	f := fixture.NewServerFixture(t)
+	for _, b := range f.Backends() {
+		t.Run(b.Name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), fixture.Liveness)
+			defer cancel()
+			drop := func() {
+				for _, name := range []string{"wire_pipe_a", "wire_pipe_b"} {
+					if _, err := b.DB.ExecContext(ctx, "DROP DATABASE IF EXISTS "+name); err != nil {
+						t.Errorf("drop %s: %v", name, err)
+					}
+				}
+			}
+			defer drop()
+			for _, first := range []struct {
+				name, sql, tag string
+				commits        bool
+				setup          []string
+			}{
+				{name: "create_database", sql: "CREATE DATABASE wire_pipe_a", tag: "CREATE DATABASE", commits: true},
+				{name: "drop_database", sql: "DROP DATABASE wire_pipe_a", tag: "DROP DATABASE", commits: true, setup: []string{"CREATE DATABASE wire_pipe_a"}},
+				{name: "drop_database_missing", sql: "DROP DATABASE IF EXISTS wire_pipe_a", tag: "DROP DATABASE", commits: true},
+				{name: "database_tablespace", sql: "ALTER DATABASE wire_pipe_a SET TABLESPACE pg_default", tag: "ALTER DATABASE", commits: true, setup: []string{"CREATE DATABASE wire_pipe_a"}},
+				{name: "drop_tablespace", sql: "DROP TABLESPACE IF EXISTS wire_pipe_none", tag: "DROP TABLESPACE", commits: true},
+				{name: "discard_all", sql: "DISCARD ALL", tag: "DISCARD ALL", commits: true},
+				{name: "commit_prepared", sql: "COMMIT PREPARED 'wire_pipe'", tag: "COMMIT PREPARED", commits: true, setup: []string{"BEGIN", "INSERT INTO wire_pipe VALUES (1)", "PREPARE TRANSACTION 'wire_pipe'"}},
+				{name: "rollback_prepared", sql: "ROLLBACK PREPARED 'wire_pipe'", tag: "ROLLBACK PREPARED", commits: true, setup: []string{"BEGIN", "INSERT INTO wire_pipe VALUES (1)", "PREPARE TRANSACTION 'wire_pipe'"}},
+				{name: "create_index_existing", sql: "CREATE INDEX CONCURRENTLY IF NOT EXISTS wire_pipe_idx ON wire_pipe (v)", tag: "CREATE INDEX", commits: true},
+				{name: "create_index_temporary", sql: "CREATE INDEX CONCURRENTLY ON wire_pipe_temp (v)", tag: "CREATE INDEX", commits: true},
+				{name: "drop_index_missing", sql: "DROP INDEX CONCURRENTLY IF EXISTS wire_pipe_none", tag: "DROP INDEX", commits: true},
+				{name: "reindex_temporary", sql: "REINDEX TABLE CONCURRENTLY wire_pipe_temp", tag: "REINDEX", commits: true},
+				{name: "reindex_no_index", sql: "REINDEX TABLE CONCURRENTLY wire_pipe_bare", tag: "REINDEX", commits: true},
+				{name: "vacuum", sql: "VACUUM wire_pipe", tag: "VACUUM"},
+				{name: "cluster", sql: "CLUSTER", tag: "CLUSTER"},
+				{name: "reindex_schema", sql: "REINDEX SCHEMA wire_pipe_empty", tag: "REINDEX"},
+				{name: "create_index", sql: "CREATE INDEX CONCURRENTLY ON wire_pipe (v)", tag: "CREATE INDEX"},
+				{name: "drop_index", sql: "DROP INDEX CONCURRENTLY wire_pipe_idx", tag: "DROP INDEX"},
+				{name: "reindex", sql: "REINDEX TABLE CONCURRENTLY wire_pipe", tag: "REINDEX"},
+				{name: "detach", sql: "ALTER TABLE wire_pipe_parent DETACH PARTITION wire_pipe_child CONCURRENTLY", tag: "ALTER TABLE"},
+			} {
+				for _, second := range []struct{ sql, tag string }{
+					{"VACUUM wire_pipe", "VACUUM"}, {"CREATE DATABASE wire_pipe_b", "CREATE DATABASE"},
+					{"DISCARD ALL", "DISCARD ALL"}, {"CLUSTER", "CLUSTER"},
+				} {
+					t.Run(first.name+"/"+strings.ReplaceAll(second.tag, " ", "_"), func(t *testing.T) {
+						drop()
+						actor := serverAuthenticated(t, f.DSNFor(b))
+						for _, sql := range append([]string{
+							"DROP TABLE IF EXISTS wire_pipe, wire_pipe_bare, wire_pipe_parent, wire_pipe_child", "DROP SCHEMA IF EXISTS wire_pipe_empty",
+							"CREATE SCHEMA wire_pipe_empty", "CREATE TABLE wire_pipe (v int)", "CREATE INDEX wire_pipe_idx ON wire_pipe (v)",
+							"CREATE TABLE wire_pipe_bare (v int)", "CREATE TEMP TABLE wire_pipe_temp (v int)", "CREATE INDEX ON wire_pipe_temp (v)",
+							"CREATE TABLE wire_pipe_parent (v int) PARTITION BY RANGE (v)",
+							"CREATE TABLE wire_pipe_child PARTITION OF wire_pipe_parent FOR VALUES FROM (0) TO (10)",
+						}, first.setup...) {
+							serverWantCode(t, actor.query(t, sql), "")
+						}
+						packets := append(outsideBlockPackets(first.sql), outsideBlockPackets(second.sql)...)
+						// After an ordinary command the cycle has a transaction again.
+						packets = append(append(packets, outsideBlockPackets("SELECT 1")...), outsideBlockPackets("VACUUM wire_pipe")...)
+						frames := serverCycle(t, actor, packets...)
+						want, refused := []string{first.tag}, second.tag
+						if first.commits {
+							want, refused = append(want, second.tag, "SELECT 1"), "VACUUM"
+						}
+						clientEncodingDiagnostic(t, frames, 'E', map[byte]string{'S': "ERROR", 'V': "ERROR", 'C': "25001",
+							'M': refused + " cannot run inside a transaction block"})
+						serverWantCompletions(t, frames, want...)
+						serverWantReady(t, frames, 'I')
+						outsideBlockWantReuse(t, actor)
+					})
+				}
+			}
+		})
+	}
+}
+
+// Two-phase completion is refused before the transaction identifier is read.
+func TestReferenceServerOutsideBlockUtilitiesPreparedCompletion(t *testing.T) {
+	f := fixture.NewServerFixture(t)
+	for _, b := range f.Backends() {
+		t.Run(b.Name, func(t *testing.T) {
+			actor := serverAuthenticated(t, f.DSNFor(b))
+			for _, kind := range []string{"COMMIT", "ROLLBACK"} {
+				name := "outside_" + strings.ToLower(kind)
+				serverWantTags(t, serverCycle(t, actor, serverParse(name, kind+" PREPARED 'wire_outside_none'")), "1Z")
+				frames := actor.query(t, "EXECUTE "+name)
+				outsideBlockWantRefusal(t, frames, 'I', "EZ", "25001", kind+" PREPARED cannot be executed from a function")
+				outsideBlockWantReuse(t, actor)
 			}
 		})
 	}
@@ -344,6 +470,44 @@ func (u outsideBlockUtility) seed(t *testing.T, b fixture.Backend, actor, peer *
 			outsideBlockRows(t, peer, "SELECT v FROM "+table+" ORDER BY v", 'I', [][]string{{"1"}, {"2"}})
 			outsideBlockRows(t, peer, "SELECT indisclustered FROM pg_index WHERE indexrelid = '"+index+"'::regclass AND indrelid = '"+table+"'::regclass", 'I', [][]string{{"t"}})
 		}
+	case "VACUUM", "REINDEX", "CREATE INDEX", "DROP INDEX":
+		table := "wire_outside_" + u.name + "_" + suffix
+		index := table + "_idx"
+		outsideBlockQuery(t, peer, "CREATE TABLE "+table+"(v integer)", 'I', "CREATE TABLE")
+		if u.tag != "CREATE INDEX" {
+			outsideBlockQuery(t, peer, "CREATE INDEX "+index+" ON "+table+"(v)", 'I', "CREATE INDEX")
+		}
+		sql := map[string]string{
+			"VACUUM":       "VACUUM " + table,
+			"REINDEX":      "REINDEX TABLE CONCURRENTLY " + table,
+			"CREATE INDEX": "CREATE INDEX CONCURRENTLY " + index + " ON " + table + "(v)",
+			"DROP INDEX":   "DROP INDEX CONCURRENTLY " + index,
+		}[u.tag]
+		return sql, func(t *testing.T, applied bool) {
+			t.Helper()
+			present := u.tag != "CREATE INDEX"
+			if applied && (u.tag == "CREATE INDEX" || u.tag == "DROP INDEX") {
+				present = !present
+			}
+			count := "0"
+			if present {
+				count = "1"
+			}
+			outsideBlockRows(t, peer, "SELECT count(*) FROM pg_class WHERE relname = '"+index+"'", 'I', [][]string{{count}})
+		}
+	case "DROP TABLESPACE":
+		return "DROP TABLESPACE IF EXISTS wire_outside_none", func(*testing.T, bool) {}
+	case "ALTER DATABASE":
+		name := "wire_outside_move_" + suffix
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if _, err := b.DB.ExecContext(ctx, "DROP DATABASE IF EXISTS "+name); err != nil {
+				t.Errorf("database cleanup %s: %v", name, err)
+			}
+		})
+		outsideBlockQuery(t, peer, "CREATE DATABASE "+name, 'I', "CREATE DATABASE")
+		return "ALTER DATABASE " + name + " SET TABLESPACE pg_default", func(*testing.T, bool) {}
 	case "ALTER TABLE":
 		partition := seedOutsideBlockDetach(t, peer, suffix)
 		return partition.detachSQL(), func(t *testing.T, applied bool) {

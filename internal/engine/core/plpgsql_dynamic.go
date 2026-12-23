@@ -174,6 +174,11 @@ func (h *plHost) dynamicCommand(
 	if err = s.parallelExecutionEligibility(statement); err != nil {
 		return out, err
 	}
+	// RETURN QUERY EXECUTE refuses a command without a result before the utility
+	// checks and before it can run.
+	if _, creation := statement.(*parser.CreateQueryTable); set && (creation || plWithoutResult(statement)) {
+		return out, plNoTuples(statement)
+	}
 	finishCommand, err = s.BeginRoutineCommand()
 	if err != nil {
 		return out, err
@@ -181,13 +186,10 @@ func (h *plHost) dynamicCommand(
 	if err = s.routineUtilityEligibility(statement); err != nil {
 		return out, err
 	}
+	if err = s.utilityEligibility(statement); err != nil {
+		return out, err
+	}
 	if tag, eligible := session.StatementTraits(statement).EventCommand(); eligible {
-		if err = s.readOnlyUtilityEligibility(statement); err != nil {
-			return out, err
-		}
-		if err = s.executionEligibility(statement); err != nil {
-			return out, err
-		}
 		previous, e := s.BeginEventCommand(tag)
 		if e != nil {
 			return out, e
@@ -200,6 +202,10 @@ func (h *plHost) dynamicCommand(
 	description, e := s.Engine().describeOperation(s, statement)
 	if e != nil {
 		return out, e
+	}
+	// DML without RETURNING is bound before this refusal.
+	if set && !session.ProtocolHasRows(statement, description.Results) {
+		return out, plNoTuples(statement)
 	}
 	s.Expected = &description
 	result, err = s.Engine().executeStatement(
@@ -244,7 +250,7 @@ func (h *plHost) dynamicCommand(
 		out.processed = result.Count
 	}
 	if set && !out.descriptor {
-		return out, sqlstate.New("42601", "query does not return tuples")
+		return out, plNoTuples(statement)
 	}
 	return out, nil
 }

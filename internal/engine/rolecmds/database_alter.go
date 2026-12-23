@@ -51,11 +51,9 @@ func ExecuteAlterDatabase(scope *core.StatementScope, statement *parser.AlterDat
 			return core.Result{}, err
 		}
 	}
-	if statement.Action == parser.AlterDatabaseStmtActionTablespace || options.HasTablespace {
-		scope.Owner.Mu.Lock()
-		err = session.ExplicitUtilityRefusal(statement, scope.Owner.State, scope.Owner.InBlock())
-		scope.Owner.Mu.Unlock()
-		if err != nil {
+	setsTablespace := statement.Action == parser.AlterDatabaseStmtActionTablespace || options.HasTablespace
+	if setsTablespace {
+		if err = scope.PreventInTransactionBlock("ALTER DATABASE SET TABLESPACE"); err != nil {
 			return core.Result{}, err
 		}
 	}
@@ -162,6 +160,9 @@ func ExecuteAlterDatabase(scope *core.StatementScope, statement *parser.AlterDat
 	if catalog.DatabaseAuthorityCompatible(current, &next) {
 		e.Mu.Unlock()
 		scope.CompleteUtility()
+		if setsTablespace {
+			scope.CommitAfterExecute()
+		}
 		if err := scope.Op.Context().Err(); err != nil {
 			return core.Result{}, err
 		}

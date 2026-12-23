@@ -22,7 +22,10 @@ func (h DDLHost) AllocateSharedOID() (ids.OID, error) {
 	h.E.Catalog.InstallOIDFrontierLocked(max(h.E.Catalog.NextOID(), oid+1))
 	return oid, nil
 }
-func (h DDLHost) SubscriptionInBlock() bool { return h.Op.Session.Transactions.InBlock() }
+func (h DDLHost) PreventInTransactionBlock(command string) error {
+	// Staging holds Engine.Mu, so this must not take TransactionOwner.Mu.
+	return ActiveScopeOfLease(h.Op.Lease).blockRefusal(command)
+}
 
 // Creation establishes shared statistics immediately, while the descriptor stays
 // private. Stage discard or the adopted journal owns exact-key retirement.

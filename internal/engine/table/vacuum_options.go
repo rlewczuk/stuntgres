@@ -183,11 +183,3 @@ func vacuumBuffer(v parser.VacuumOption) error {
 	}
 	return nil
 }
-
-// CheckVacuumEntry rejects VACUUM inside an explicit transaction block.
-func CheckVacuumEntry(inBlock bool) error {
-	if inBlock {
-		return sqlstate.New("25001", "VACUUM cannot run inside a transaction block")
-	}
-	return nil
-}

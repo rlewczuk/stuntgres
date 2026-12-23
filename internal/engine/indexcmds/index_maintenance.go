@@ -54,7 +54,7 @@ func ExecuteIndexMaintenance(scope *core.StatementScope, stmt parser.Statement, 
 		}
 		scope.CompleteUtility()
 		if concurrentSyntax {
-			scope.CompleteConcurrentDropIndexWithoutPhases()
+			scope.CommitAfterExecute()
 		}
 		if reindex {
 			scope.Op.EmitNotice(
@@ -164,7 +164,7 @@ func ExecuteIndexMaintenance(scope *core.StatementScope, stmt parser.Statement, 
 	}
 	scope.CompleteUtility()
 	if concurrentSyntax && !g.ConcurrentDrop {
-		scope.CompleteConcurrentDropIndexWithoutPhases()
+		scope.CommitAfterExecute()
 	}
 	for _, notice := range g.Notices {
 		scope.Op.EmitNotice(session.LevelNotice, notice)

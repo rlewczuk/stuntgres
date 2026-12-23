@@ -177,6 +177,7 @@ func createDatabaseTarget(
 	result, err := publishDatabaseTargetLocked(e, ctx, name, target, owner, source, auth)
 	if err == nil {
 		scope.CompleteUtility()
+		scope.CommitAfterExecute()
 	}
 	return result, err
 }

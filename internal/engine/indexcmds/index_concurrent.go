@@ -41,6 +41,10 @@ func executeConcurrentIndex(scope *core.StatementScope, syntax *parser.CreateInd
 		return core.Result{}, err
 	}
 	scope.CompleteUtility()
+	if scope.LockedDescriptor.(*catalog.Relation).Persistence == "temporary" {
+		// PostgreSQL builds the index of a temporary table without phases.
+		scope.CommitAfterExecute()
+	}
 	return core.Result{}, nil
 }
 

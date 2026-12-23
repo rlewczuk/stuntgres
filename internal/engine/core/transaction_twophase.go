@@ -65,6 +65,13 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 	case session.ControlComplete:
 		err := e.completeTwoPhase(s.Op, control.GID, control.Kind == parser.KindCommitPrepared)
 		s.statsControlOutcome(err == nil)
+		if err == nil && s.admittedInitialExecute() {
+			// As CommitAfterExecute, for a control that skips the ordinary Finish.
+			t.Mu.Lock()
+			t.ProtocolCycle.Active, t.ProtocolCycle.Executed = false, false
+			t.Mu.Unlock()
+			_, err = e.endAdmitted(s.Op, t, ref, true, restartNone, true, s.statementStart, s)
+		}
 		return err
 	}
 	if step.Warning != nil {

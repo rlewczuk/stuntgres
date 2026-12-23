@@ -30,27 +30,22 @@ func TestReadOnlyRefusal(t *testing.T) {
 	}
 }
 
-func TestExplicitUtilityRefusal(t *testing.T) {
+func TestStatementTraitsOutsideBlock(t *testing.T) {
 	concurrent := parser.Position{Character: 1}
 	for _, tc := range []struct {
-		stmt    parser.Statement
-		state   TxState
-		inBlock bool
-		want    string
+		stmt parser.Statement
+		want string
+		late bool
 	}{
-		{&parser.CreateDatabaseStmt{}, TxActive, true, "25001 CREATE DATABASE cannot run inside a transaction block"},
-		{&parser.CreateDatabaseStmt{}, TxImplicit, false, ""},
-		{&parser.CreateTablespace{}, TxImplicit, true, "25001 CREATE TABLESPACE cannot run inside a transaction block"},
-		{&parser.CreateIndex{Concurrent: concurrent}, TxImplicit, true, "25001 CREATE INDEX CONCURRENTLY cannot run inside a transaction block"},
-		{&parser.DropIndex{Concurrent: concurrent}, TxActive, true, "25001 DROP INDEX CONCURRENTLY cannot run inside a transaction block"},
-		{&parser.DropIndex{Concurrent: concurrent}, TxImplicit, false, ""},
-		{&parser.CreateIndex{}, TxActive, true, "0A000 statement is unsupported in an explicit transaction"},
-		{&parser.CreateRole{}, TxActive, true, "0A000 statement is unsupported in an explicit transaction"},
-		{&parser.CreateRole{}, TxImplicit, true, ""},
-		{&parser.CreateRole{}, TxIdle, false, ""},
+		{&parser.CreateDatabaseStmt{}, "CREATE DATABASE", false},
+		{&parser.CreateTablespace{}, "CREATE TABLESPACE", false},
+		{&parser.CreateIndex{Concurrent: concurrent}, "CREATE INDEX CONCURRENTLY", false},
+		{&parser.DropIndex{Concurrent: concurrent}, "DROP INDEX CONCURRENTLY", true},
+		{&parser.CreateIndex{}, "", false},
+		{&parser.CreateRole{}, "", false},
 	} {
-		if got := sqlText(ExplicitUtilityRefusal(tc.stmt, tc.state, tc.inBlock)); got != tc.want {
-			t.Fatalf("%T state %d inBlock %v: got %q", tc.stmt, tc.state, tc.inBlock, got)
+		if traits := StatementTraits(tc.stmt); traits.OutsideBlock != tc.want || traits.LateBlockCheck != tc.late {
+			t.Fatalf("%T: outside block %q late %v", tc.stmt, traits.OutsideBlock, traits.LateBlockCheck)
 		}
 	}
 }
@@ -74,13 +69,8 @@ func TestDatabaseAlterClassification(t *testing.T) {
 		}
 		// Only the executor's validated TABLESPACE branch invokes block
 		// refusal. Other database forms remain transactional utilities.
-		if stmt.SetsTablespace() {
-			if got := sqlText(ExplicitUtilityRefusal(stmt, TxActive, true)); got != "25001 ALTER DATABASE SET TABLESPACE cannot run inside a transaction block" {
-				t.Fatal("validated TABLESPACE block refusal", got)
-			}
-			if err := ExplicitUtilityRefusal(stmt, TxImplicit, false); err != nil {
-				t.Fatal("standalone TABLESPACE", err)
-			}
+		if traits := StatementTraits(stmt); stmt.SetsTablespace() && (traits.OutsideBlock != "ALTER DATABASE SET TABLESPACE" || !traits.LateBlockCheck) {
+			t.Fatal("validated TABLESPACE block refusal", traits.OutsideBlock)
 		}
 	}
 }
