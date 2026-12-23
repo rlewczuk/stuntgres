@@ -124,6 +124,9 @@ atomically.
 | **written syntax** | The operands of a bound node in the order and form the statement wrote them, for one syntax kind (`expr.WrittenSyntax`, `expr.WrittenKind`). Stored view definitions are rendered from it. Reading it never evaluates, rebinds or changes the node. |
 | **correlation** | An outer reference that a FROM item (a function, a derived table, a sample) takes from an earlier item of the same FROM list (`plan.FunctionCorrelation`). Not called a capture. |
 | **query stage** | The row-producing state of one step of query execution (`exec.Stage`): a source, a selection over it and the function that produces further rows. Inside package `exec` the bare word "stage" means this; every other package writes `QueryStage`. |
+| **access path** | How a statement finds the rows of one table that its filter may accept: the index, the conjuncts that index answers and their cost, or a full scan. Chosen from definitions and estimates, before any index root is read. |
+| **probe value** | The value an access path compares with an index key, computed from the operand of a conjunct that reads no column of the table. |
+| **scan position** | The place of one heap row that an access path proposes to the filter. It says nothing about visibility or about a match. Not called a candidate. |
 | **kernel** | The pure computation behind a function or operator, free of engine state. |
 | **lexical child** | An expression child that is evaluated in its parent's own query frame. A subquery's plan is not a lexical child. `plan.ExpressionChildren` enumerates the lexical children of any node. |
 | **call node** | A node that applies one selected provider to its lexical children and implements `expr.Composite`: every node in `functions` and the engine's routine nodes in `plan`. Walkers handle call nodes in one generic branch. |
