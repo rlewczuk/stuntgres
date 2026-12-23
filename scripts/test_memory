@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Run one test binary and fail when it needs too much memory.
+
+Usage: go test -exec "$PWD/scripts/test_memory" PACKAGE...
+
+The binary runs unchanged; its output, exit code and signals pass through. The
+peak is the largest resident set of the binary or of a process it waited for.
+TEST_MEMORY_LIMIT_MB overrides the limit (default 4096). TEST_MEMORY_LOG names a
+file that gets one line per package: path, tab, peak in MiB.
+"""
+
+import contextlib
+import os
+import signal
+import subprocess
+import sys
+
+DEFAULT_LIMIT_MB = 4096
+FORWARDED = (signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGTERM)
+
+
+def run(command):
+    """Return the exit code and the peak resident set in MiB of command."""
+    # Blocked until the child is known, so that no signal is lost.
+    signal.pthread_sigmask(signal.SIG_BLOCK, FORWARDED)
+    child = subprocess.Popen(
+        command, preexec_fn=lambda: signal.pthread_sigmask(signal.SIG_UNBLOCK, FORWARDED))
+
+    def forward(received, _):
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(child.pid, received)
+
+    for number in FORWARDED:
+        signal.signal(number, forward)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, FORWARDED)
+    _, status, usage = os.wait4(child.pid, 0)
+    for number in FORWARDED:
+        signal.signal(number, signal.SIG_IGN)
+    code = os.waitstatus_to_exitcode(status)
+    return (code if code >= 0 else 128 - code), usage.ru_maxrss // 1024
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    limit = int(os.environ.get("TEST_MEMORY_LIMIT_MB") or DEFAULT_LIMIT_MB)
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    package = os.path.relpath(os.getcwd(), root)
+    code, peak = run(sys.argv[1:])
+    log = os.environ.get("TEST_MEMORY_LOG")
+    if log:
+        with open(log, "a") as file:
+            file.write(f"{package}\t{peak}\n")
+    if peak > limit:
+        print(f"test_memory: {package} used {peak} MiB, limit {limit} MiB; "
+              "see docs/DEVELOPMENT.md, Performance tools", file=sys.stderr)
+        code = code or 1
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

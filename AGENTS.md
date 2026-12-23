@@ -159,22 +159,23 @@ make deps                         # non-standard library and cmd dependencies
 ```
 
 The full Quickcheck invocation for each worktree holds the shared verification
-lock and harness-enforced memory scope of
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#make-targets): `48G`, or `32G` when the
-harness caps processes at 32G. Bare `make quickcheck` does not hold the lock and
-is not the timed full-suite command:
+lock and memory scope of
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#make-targets): `16G`, with 6 cores and 6
+packages at a time. The target also fails when the test binary of one package needs
+more than 4 GiB; fix what holds the memory, do not raise the limit. Bare
+`make quickcheck` does not hold the lock and is not the timed full-suite command:
 
 ```sh
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 flock "$common/verification.lock" \
-  timeout -k 10s 1800s systemd-run --user --scope \
-  -p MemoryMax=48G -p MemorySwapMax=0 make quickcheck
+  env GOMAXPROCS=6 QUICKCHECK_P=6 timeout -k 10s 1800s systemd-run --user --scope \
+  -p MemoryMax=16G -p MemorySwapMax=0 make quickcheck
 ```
 
 - **Deadlines.** Agents set external deadlines: 900 s for `check`, `racecheck` and
   `bench`; 1800 s for `quickcheck` and `finalcheck`. Targets impose none. The
   ~5-minute Quickcheck budget measures the full `make` execution (generation,
-  build/start overhead and tests) under that lock and harness-enforced memory scope
+  build/start overhead and tests) under that lock and memory scope
   on an unloaded host: pre-run 1-minute load `<= 4` and no other Go test process
   running (including a selected `make check`); acquire the lock before timing,
   record lock wait separately from the `make` run, and record `uptime` before and

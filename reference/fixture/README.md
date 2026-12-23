@@ -86,6 +86,9 @@ The digest, not the tag, selects the image; the verified linux/amd64 child is
   prove consumed rows or recorded cursor closure on an independent destination.
   `RawBackend` selects codec assertions; it does not install recording middleware.
   `AssertRawValue` checks native and oracle transport before normalization.
+- A finished quick-mode test keeps none of its databases, although package `testing`
+  keeps the test itself until the package ends. Do not store pools, connectors or
+  drivers of a scenario in package variables.
 - Before and after each case, the reset borrows the admin pool's one idle session
   and runs standalone `ROLLBACK`, then standalone `DISCARD ALL` (it cannot run in a
   transaction block), then `DROP SCHEMA public CASCADE; CREATE SCHEMA public`, on

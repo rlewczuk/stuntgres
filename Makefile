@@ -54,10 +54,11 @@ QUICKCHECK_PACKAGES = $(foreach d,$(QUICKCHECK_FIRST),$(if $(wildcard $(d)/*_tes
 # -ldflags=-w omits DWARF from throwaway test binaries (pclntab keeps stack/pprof);
 # measured link on internal/engine/core: 1.96s -> 1.39s, 136 MB -> 110 MB.
 # QUICKCHECK_P caps package concurrency; empty keeps Go's host-aware default.
+# scripts/test_memory fails a package whose peak memory exceeds its limit.
 quickcheck: fmtcheck
 	go generate ./internal/parser
 	go run ./internal/sqltype/unicode16/generate -source ./internal/sqltype/unicode16/data -output ./internal/sqltype/unicode16/tables_generated.go -case-output ./internal/sqltype/unicode16/case_tables_generated.go -assigned-output ./internal/sqltype/unicode16/assigned_tables_generated.go -regex-output ./internal/sqltype/unicode16/regex_tables_generated.go
-	go test -count=1 -timeout=0 -ldflags=-w $(if $(QUICKCHECK_P),-p $(QUICKCHECK_P),) $(QUICKCHECK_PACKAGES)
+	go test -count=1 -timeout=0 -ldflags=-w -exec '$(CURDIR)/scripts/test_memory' $(if $(QUICKCHECK_P),-p $(QUICKCHECK_P),) $(QUICKCHECK_PACKAGES)
 
 # Full quick-mode suite with the race detector; no PostgreSQL container.
 racecheck:

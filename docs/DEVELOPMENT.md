@@ -42,7 +42,7 @@ deadlines: 900 s for `check`, `racecheck` and `bench`; 1800 s for `quickcheck` a
 | `make samples-postgres-check` | Run the production entry point of every sample against PostgreSQL 18.6 in Docker. Not part of `samples-check`. |
 | `make fmtcheck` | Check existing tracked production Go formatting (Python 3), excluding tests and files under `reference/` or `smoke/`; deleted files are skipped, inventory and formatter errors fail. |
 | `make check RUN='...'` | Selected tests only (`RUN` required). `RACE=1` adds `-race`; `REFERENCE=1` also runs the pinned PostgreSQL backend. |
-| `make quickcheck` | Full Docker-free suite; run after implementation and rebases, before review or merge. The target does not acquire the verification lock; run it through the locked+scoped invocation below. Timed as the full `make` execution (generation, compile/start overhead and tests) under the lock and harness memory scope (32G when the harness caps processes at 32G, otherwise 48G) on an unloaded host (Performance tools). |
+| `make quickcheck` | Full Docker-free suite; run after implementation and rebases, before review or merge. The target does not acquire the verification lock; run it through the locked+scoped invocation below. Timed as the full `make` execution (generation, compile/start overhead and tests) under the lock and 16G memory scope on an unloaded host (Performance tools). |
 | `make racecheck` | Full Docker-free suite with `-race`. |
 | `make bench` | `BenchmarkOpenDatabase`: fresh engine, connector, pool, Ping and Close; five runs with allocations. Target: under 1 ms/op. |
 | `make finalcheck` | Generation, the startup benchmark and the dependency list. |
@@ -64,14 +64,14 @@ worktree or the integration lifecycle lock:
 ```sh
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 flock "$common/verification.lock" \
-  timeout -k 10s 1800s systemd-run --user --scope \
-  -p MemoryMax=48G -p MemorySwapMax=0 make quickcheck
+  env GOMAXPROCS=6 QUICKCHECK_P=6 timeout -k 10s 1800s systemd-run --user --scope \
+  -p MemoryMax=16G -p MemorySwapMax=0 make quickcheck
 ```
 
 The Makefile does not acquire this lock; bare `make quickcheck` runs without it. The
-memory scope follows the enforced process/harness cap: use `-p MemoryMax=32G` when
-the harness caps processes at 32G and `-p MemoryMax=48G` otherwise, keeping the
-exact locked invocation. A run started without the held lock or overlapping another
+suite must fit in 16G with six packages at a time; keep the exact locked invocation.
+`scripts/test_memory` fails a package whose test binary needs more than 4 GiB
+(Performance tools). A run started without the held lock or overlapping another
 Go test process (including a selected `make check`) is invalid timing evidence:
 discard it and rerun under the lock rather than capturing it as over-budget.
 Verification and Recheck reports record the pre-run `uptime`/load and any
@@ -88,11 +88,11 @@ deadlines. Release it when the command returns; never remove the lock file, whic
 could give waiting callers different lock inodes. Admission only coordinates
 participating callers; do not stop other sessions' processes or containers.
 
-Leave Go's host-aware concurrency defaults intact unless an actual CPU allocation
-requires a limit. Exporting `GOMAXPROCS` for a whole command also limits `go test`'s
-default package concurrency (`-p`), not just each test binary, and can serialize
-the suite's long package tail. Use the memory scope to bound memory rather than
-an arbitrary CPU cap. Timings still depend on unrelated host load: check `uptime`
+The invocation gives the suite 6 cores and 6 packages at a time. For other commands
+leave Go's host-aware concurrency defaults intact unless an actual CPU allocation
+requires a limit: exporting `GOMAXPROCS` also limits `go test`'s default package
+concurrency (`-p`), not just each test binary. Timings still depend on unrelated host
+load: check `uptime`
 and compare allocation counts before attributing a timing change to code; report
 measurements, never assert timings in tests.
 
@@ -150,8 +150,8 @@ read-only). Tests are `*_test.go`, Python test files and sources under
 
 Tools for finding what makes the quick suite slow; each script's header
 documents its arguments. Run Go-building steps on the test host (for example
-through the remote-run skill); `python3 -m unittest scripts/tests/test_perf_tools.py`
-tests the Python tools.
+through the remote-run skill); `python3 -m unittest scripts/tests/test_perf_tools.py
+scripts/tests/test_test_memory.py` tests the Python tools.
 
 - `scripts/perf_profile_suite OUT [PKG...]` runs the suite (default `./...`) with a
   CPU profile, wall/CPU/RSS and start time per test binary and merges the profiles.
@@ -162,6 +162,11 @@ tests the Python tools.
 - `scripts/perf_ab BASE NEW OUT ROUNDS PKG...` compares the CPU of two trees' test
   binaries, base and new side by side per round. Single quickcheck timings follow
   host load; prove a change with alternating runs of unchanged tests.
+- `scripts/test_memory` runs one test binary as `go test -exec` and fails when its peak
+  resident set exceeds 4 GiB (`TEST_MEMORY_LIMIT_MB`); `make quickcheck` uses it for
+  every package. `TEST_MEMORY_LOG=<file>` collects the peak of each package. When it
+  fails, look for memory that outlives its test: compare the live heap of
+  `GODEBUG=gctrace=1` with the number of finished tests.
 - `scripts/perf_steplog install|remove|subset|same` installs a temporary
   `fixture.RunStep`/SQL logger (never commit it) and proves that a test dedupe
   keeps every step (`subset`) or that a refactor changes none (`same`).
@@ -171,14 +176,14 @@ tests the Python tools.
 last and form the tail; every package still runs once. After packages change,
 refresh the list from `perf_suite_report` (largest CPU first). It links throwaway
 test binaries with `-ldflags=-w` (no DWARF; pclntab keeps stack traces and pprof)
-and keeps Go's default package concurrency (`QUICKCHECK_P` overrides it only after
-a quiet-host A/B win). Slow runs mostly come from other full suites on the shared
+and takes its package concurrency from `QUICKCHECK_P`. Slow runs mostly come from
+other full suites on the shared
 host, not from the code: take the verification lock above first. A run started
 without the held lock or overlapping another Go test process (including a selected
 `make check`) is invalid timing evidence: discard it and rerun under the lock rather
 than capturing it as over-budget. The ~5-minute budget measures the full `make`
 execution (generation, compile/start overhead and tests) under that lock and
-harness memory scope on an unloaded host: pre-run 1-minute load `<= 4` and no other
+memory scope on an unloaded host: pre-run 1-minute load `<= 4` and no other
 Go test process running (including a selected `make check`); acquire the lock
 before timing, record lock wait separately from the `make` run, and record `uptime`
 before and after. Verification and Recheck reports record the pre-run `uptime`/load

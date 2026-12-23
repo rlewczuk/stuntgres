@@ -119,22 +119,56 @@ func enterQuickModeParallel(t *testing.T, withPostgres bool) bool {
 	if _, loaded := quickParallelTests.LoadOrStore(t, struct{}{}); loaded {
 		return false
 	}
+	holdQuickModeSlot(t)
+	return true
+}
+
+// holdQuickModeSlot makes the test parallel and holds a slot of the package's
+// semaphore until the test's cleanups ran.
+func holdQuickModeSlot(t *testing.T) {
+	t.Helper()
 	t.Parallel()
 	quickModeSlotsOnce.Do(func() {
 		quickModeSlots = make(chan struct{}, quickModeConcurrency())
 	})
 	quickModeSlots <- struct{}{}
 	t.Cleanup(func() {
+		releaseCleanups(t)
 		<-quickModeSlots
 		quickParallelTests.Delete(t)
 	})
-	return true
+}
+
+// releasedCleanupSlots exceeds the capacity of the cleanup list of every quick
+// mode test (measured: at most 32). A test beyond it only keeps the cleanups past
+// this number.
+const releasedCleanupSlots = 64
+
+// releaseCleanups drops what the cleanups of a finished test refer to. Call it
+// from the cleanup registered first, which runs last.
+//
+// Package testing keeps every parallel test until the whole package ends, and the
+// list of its cleanups keeps the functions that already ran. Those hold the pools
+// of the test, hence its Driver and every database: gigabytes for a package with
+// hundreds of tests. Cleanups registered here reuse the slots of that list.
+func releaseCleanups(t *testing.T) {
+	for range releasedCleanupSlots {
+		t.Cleanup(func() {})
+	}
 }
 
 // Oracle mode runs serially; quick mode runs top-level scenarios concurrently
 // under a bounded per-package semaphore unless WithSerialQuickMode is set.
 
+// collectorBallast is counted as live by the garbage collector, so the next
+// collection starts only when the heap has grown by at least this much. Finished
+// tests leave a small heap; collecting it all the time costs up to a tenth of the
+// CPU of a package. The ballast is never written, so it takes no resident memory.
+const collectorBallast = 128 << 20
+
 func Main(m *testing.M, options ...StartupOption) (code int) {
+	ballast := make([]byte, collectorBallast)
+	defer runtime.KeepAlive(ballast)
 	for _, option := range options {
 		option()
 	}
