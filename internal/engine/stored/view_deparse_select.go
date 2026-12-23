@@ -385,7 +385,16 @@ func (renderer *QueryRenderer) selectQueryBodyColumnsSQL(
 					return "", err
 				}
 				if item.Kind == parser.GroupExpression {
-					text, err := renderer.ExpressionSQL(ctx, catalogView, item.Expr, analyze.ViewLiteralPath{Clause: analyze.ViewGroupLiteral, Target: leaf})
+					var text string
+					var err error
+					// An item that named an output column is stored as its
+					// position. Display shows the column's expression, also
+					// under DISTINCT; replay keeps the position.
+					if ordinal, ok := item.Expr.(parser.LiteralExpr); presentation.Deparse && !renderer.dumpView && ok && ordinal.Value.Kind == parser.IntegerValue {
+						text, err = renderer.outputTargetSQL(ctx, catalogView, int(ordinal.Value.Integer)-1)
+					} else {
+						text, err = renderer.ExpressionSQL(ctx, catalogView, item.Expr, analyze.ViewLiteralPath{Clause: analyze.ViewGroupLiteral, Target: leaf})
+					}
 					if err != nil {
 						return "", err
 					}
@@ -552,16 +561,25 @@ func (renderer *QueryRenderer) selectQueryTailSQL(
 	return text, nil
 }
 
+// selectOutputSQL renders an ORDER BY key that names output slot.
 func (renderer *QueryRenderer) selectOutputSQL(ctx context.Context, catalog catalog.Read, slot int) (string, error) {
-	project, ok := renderer.query.Root.(*plan.ProjectNode)
-	if !ok || project.Syntax == nil || slot < 0 || slot >= len(project.Schema()) {
-		return "", fmt.Errorf("stuntgres: missing view ORDER output occurrence")
-	}
-	if project.Syntax.Distinct != nil {
+	if project, ok := renderer.query.Root.(*plan.ProjectNode); ok && project.Syntax != nil && project.Syntax.Distinct != nil {
 		// DISTINCT orders a selected occurrence, not a separately rebound
 		// expression. In particular, repeating a scalar subquery creates a
 		// different captured frame rather than the selected DISTINCT value.
 		return strconv.Itoa(slot + 1), nil
+	}
+	return renderer.outputTargetSQL(ctx, catalog, slot)
+}
+
+// outputTargetSQL renders the target of output slot as a GROUP BY or ORDER BY
+// item shows it, following PostgreSQL's get_rule_sortgroupclause: a constant
+// carries its type, so that it does not read as a position, and an expression
+// is parenthesized where it does not parenthesize itself.
+func (renderer *QueryRenderer) outputTargetSQL(ctx context.Context, catalog catalog.Read, slot int) (string, error) {
+	project, ok := renderer.query.Root.(*plan.ProjectNode)
+	if !ok || project.Syntax == nil || slot < 0 || slot >= len(project.Schema()) {
+		return "", fmt.Errorf("stuntgres: missing view output occurrence")
 	}
 	ordinal := slot + 1
 	for target, raw := range project.Syntax.Targets {
@@ -585,22 +603,59 @@ func (renderer *QueryRenderer) selectOutputSQL(ctx context.Context, catalog cata
 				return "", err
 			}
 			if slot < len(fields) {
+				if renderer.Presentation.Pretty {
+					return "(" + fields[slot] + ")", nil
+				}
 				return fields[slot], nil
 			}
 			slot -= len(fields)
 			continue
 		}
-		if slot == 0 {
-			if _, literal := raw.(parser.LiteralExpr); literal {
-				// A bare rendered constant can be reparsed as a different
-				// ordinal (or an invalid noninteger ORDER constant).
-				return strconv.Itoa(ordinal), nil
-			}
-			return renderer.ExpressionSQL(ctx, catalog, raw, path)
+		if slot != 0 {
+			slot--
+			continue
 		}
-		slot--
+		literal, constant := renderer.parts.Capture.Literals[path]
+		if _, bare := raw.(parser.LiteralExpr); bare && (!constant || renderer.dumpView) {
+			// Replay keeps the position: a bare rendered constant can be
+			// reparsed as a different one, or as an invalid noninteger one.
+			return strconv.Itoa(ordinal), nil
+		}
+		text, err := renderer.ExpressionSQL(ctx, catalog, raw, path)
+		if err != nil || renderer.dumpView {
+			return text, err
+		}
+		if cast, ok := raw.(parser.CastExpr); ok {
+			// A cast string or NULL is a constant too, and prints its type.
+			if child, ok := cast.Child.(parser.LiteralExpr); ok && (child.Value.Kind == parser.StringValue || child.Value.Kind == parser.NullValue) {
+				return text, nil
+			}
+		}
+		if constant {
+			if !pgLiteralSimple(literal, text) {
+				return text, nil
+			}
+			typ, err := (Deparser{Catalog: catalog, Path: renderer.Presentation.Path, Output: renderer.Presentation.Output}).typeSQL(literal.ResultUsage())
+			return text + "::" + typ, err
+		}
+		if _, column := raw.(parser.ColumnExpr); !column && (renderer.Presentation.Pretty || functionSyntax(raw)) {
+			text = "(" + text + ")"
+		}
+		return text, nil
 	}
-	return "", fmt.Errorf("stuntgres: missing view ORDER target expression")
+	return "", fmt.Errorf("stuntgres: missing view output target expression")
+}
+
+// functionSyntax reports syntax that PostgreSQL could misparse as a GROUP BY or
+// ORDER BY item unless it is parenthesized.
+func functionSyntax(raw parser.Expr) bool {
+	switch e := raw.(type) {
+	case parser.FunctionExpr:
+		return !e.CompositeCandidate
+	case parser.CallExpr, parser.AggregateExpr, parser.TimeZoneExpr, parser.SQLJSONExpr:
+		return true
+	}
+	return false
 }
 
 // ViewTargetsSQL lays out complete rendered SELECT targets, measuring bytes

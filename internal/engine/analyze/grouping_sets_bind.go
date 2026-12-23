@@ -21,23 +21,30 @@ type AnalyzedGroupItem struct {
 	pos   parser.Position
 }
 
-func (b *Binder) BindGroupClause(raw *parser.GroupClause, projection []expr.Expr, names []string) ([]expr.Expr, []plan.Grouping, [][]int, error) {
+// BindGroupClause binds the GROUP BY clause raw against the SELECT outputs. It
+// returns the grouping keys, their comparisons, the grouping sets and the clause
+// a stored query retains: a copy of raw in which every item that names an output
+// column, by alias or by position, is that column's 1-based position. A name
+// must not be bound again, because an input column may since have taken it over.
+func (b *Binder) BindGroupClause(raw *parser.GroupClause, projection []expr.Expr, names []string) ([]expr.Expr, []plan.Grouping, [][]int, *parser.GroupClause, error) {
 	if raw == nil {
-		return nil, nil, nil, nil
+		return nil, nil, nil, nil, nil
 	}
 	var keys []expr.Expr
 	var families []plan.Grouping
 	leaf := 0
-	var bind func(parser.GroupItem) (AnalyzedGroupItem, error)
-	bind = func(item parser.GroupItem) (AnalyzedGroupItem, error) {
+	var bind func(*parser.GroupItem) (AnalyzedGroupItem, error)
+	// bind replaces item, a private copy, with the retained item.
+	bind = func(item *parser.GroupItem) (AnalyzedGroupItem, error) {
 		if err := b.Ctx.Err(); err != nil {
 			return AnalyzedGroupItem{}, err
 		}
 		out := AnalyzedGroupItem{Kind: item.Kind, pos: item.Pos}
 		if item.Kind != parser.GroupExpression {
 			out.Items = make([]AnalyzedGroupItem, len(item.Items))
-			for i, child := range item.Items {
-				next, err := bind(child)
+			item.Items = slices.Clone(item.Items)
+			for i := range item.Items {
+				next, err := bind(&item.Items[i])
 				if err != nil {
 					return out, err
 				}
@@ -97,6 +104,7 @@ func (b *Binder) BindGroupClause(raw *parser.GroupClause, projection []expr.Expr
 						output = i
 					}
 					if output >= 0 {
+						ordinal, isOrdinal = output, true
 						key, err = projection[output], nil
 					}
 				}
@@ -136,6 +144,9 @@ func (b *Binder) BindGroupClause(raw *parser.GroupClause, projection []expr.Expr
 			}
 		}
 		leaf++
+		if isOrdinal {
+			item.Expr = parser.LiteralExpr{Value: parser.Value{Kind: parser.IntegerValue, Integer: int64(ordinal + 1), Pos: item.Expr.SourcePosition()}}
+		}
 		// PostgreSQL reuses an equivalent SELECT target, including its
 		// collation provenance, rather than the later GROUP BY spelling.
 		for _, target := range projection {
@@ -167,17 +178,19 @@ func (b *Binder) BindGroupClause(raw *parser.GroupClause, projection []expr.Expr
 		families = append(families, family)
 		return out, nil
 	}
+	retained := *raw
+	retained.Items = slices.Clone(raw.Items)
 	items := make([]AnalyzedGroupItem, len(raw.Items))
-	for i, item := range raw.Items {
-		next, err := bind(item)
+	for i := range retained.Items {
+		next, err := bind(&retained.Items[i])
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		items[i] = next
 	}
 	sets, err := ExpandGroupingItems(b.Ctx, items)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	if raw.Distinct {
 		sort.Slice(sets, func(i, j int) bool { return slices.Compare(sets[i], sets[j]) < 0 })
@@ -186,7 +199,7 @@ func (b *Binder) BindGroupClause(raw *parser.GroupClause, projection []expr.Expr
 	if b.capturesReleaseQuery() {
 		b.releaseState().groupItems = items
 	}
-	return keys, families, sets, nil
+	return keys, families, sets, &retained, nil
 }
 
 func GroupingUnion(a, b []int) []int {

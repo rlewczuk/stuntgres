@@ -173,8 +173,8 @@ func (r *selectBindRun) bindFromAndTargets() error {
 
 // bindClauses binds WHERE, GROUP BY, HAVING, ORDER BY and DISTINCT ON, maps
 // the ORDER BY keys of a plain DISTINCT to output slots, resolves the WINDOW
-// definitions, freezes the stored ORDER BY and DISTINCT ON syntax and binds
-// LIMIT and OFFSET.
+// definitions, freezes the stored GROUP BY, ORDER BY and DISTINCT ON syntax and
+// binds LIMIT and OFFSET.
 func (r *selectBindRun) bindClauses() error {
 	var err error
 	r.width = len(r.projection)
@@ -203,9 +203,13 @@ func (r *selectBindRun) bindClauses() error {
 		r.root = &plan.FilterNode{QuerySchema: r.root.Schema(), Child: r.root, Predicate: filter}
 	}
 	r.b.Clause.AggregateClause = "GROUP BY"
-	r.keys, r.comparisons, r.sets, err = r.b.BindGroupClause(r.s.GroupBy, r.projection, r.targetNames)
+	var grouping *parser.GroupClause
+	r.keys, r.comparisons, r.sets, grouping, err = r.b.BindGroupClause(r.s.GroupBy, r.projection, r.targetNames)
 	if err != nil {
 		return err
+	}
+	if r.b.Params.NoParameters || r.b.Consumer.frozenDefinition {
+		r.s.GroupBy = grouping
 	}
 	r.b.Grouping.GroupSets = r.sets
 	r.b.Clause.AggregateClause = "HAVING"

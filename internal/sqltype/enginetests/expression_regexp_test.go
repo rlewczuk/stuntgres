@@ -112,7 +112,7 @@ func TestRegexpScalarGroupingAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := &parser.GroupClause{Items: []parser.GroupItem{{Kind: parser.GroupExpression, Expr: parser.ColumnExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "x"}}}}}}}
-	keys, families, sets, err := b.BindGroupClause(raw, []expr.Expr{first}, []string{"x"})
+	keys, families, sets, _, err := b.BindGroupClause(raw, []expr.Expr{first}, []string{"x"})
 	if err != nil || len(keys) != 1 || len(families) != 1 || !reflect.DeepEqual(sets, [][]int{{0}}) {
 		t.Fatal(keys, families, sets, err)
 	}
@@ -123,7 +123,7 @@ func TestRegexpScalarGroupingAlias(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, _, err = b.BindGroupClause(raw, []expr.Expr{first, second}, []string{"x", "x"})
+	_, _, _, _, err = b.BindGroupClause(raw, []expr.Expr{first, second}, []string{"x", "x"})
 	var diagnostic *sqlstate.Error
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "42702" || diagnostic.Message != `GROUP BY "x" is ambiguous` {
 		t.Fatal("ambiguous output alias", err)
