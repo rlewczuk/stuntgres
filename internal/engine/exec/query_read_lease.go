@@ -11,6 +11,30 @@ type SourceReadLease interface {
 	Close()
 }
 
+// JointSourceReadLease opens itself and then other in one engine window.
+type JointSourceReadLease interface {
+	OpenWith(other SourceReadLease)
+}
+
+// openLookupRead opens the read of an index and, if the index proposes rows,
+// that of the heap. index is nil if it was not searched.
+func (s *Source) openLookupRead(index SourceReadLease, rows bool) {
+	heap := s.Heap.ReadLease
+	if !rows {
+		heap = nil
+	}
+	if joint, ok := index.(JointSourceReadLease); ok && heap != nil {
+		joint.OpenWith(heap)
+		return
+	}
+	if index != nil {
+		index.Open()
+	}
+	if heap != nil {
+		heap.Open()
+	}
+}
+
 // ParallelSourceReadLease captures immutable admission on the coordinator.
 // Workers own private outcomes; MergeWorker runs once after join. Worker Close
 // never releases the original capture's shared pin.

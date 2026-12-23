@@ -124,3 +124,12 @@ func (s *Source) ReadSequentialVersion(index int) storage.RowVersion {
 	}
 	return version
 }
+
+// countIndexedFetch marks a row as found through an index. ReadSequentialVersion
+// counts its read.
+func (s *Source) countIndexedFetch() {
+	s.prepareDatabaseStatistics()
+	if s.stats.counts {
+		s.stats.database.Fetched++
+	}
+}

@@ -115,19 +115,24 @@ func ExecuteDelete(h Host, in DeleteInput) (outcome Outcome, err error) {
 			}
 		}()
 	}
-	scan := exec.NewRelationScan(source)
 	if err := ctx.Err(); err != nil {
 		return Outcome{}, err
 	}
 	targetActual.BeginLoop()
 	predicateActual.BeginLoop()
-	scan.Reach(0)
+	scan, err := openTargetScan(ctx, source, b.Predicate, &evaluation, targetActual)
+	if err != nil {
+		return Outcome{}, err
+	}
 deleteCandidate:
-	for i := range source.Count() {
+	for {
+		i, ok := scan.Next()
+		if !ok {
+			break
+		}
 		if err := ctx.Err(); err != nil {
 			return Outcome{}, err
 		}
-		scan.Reach(i)
 		targetActual.StartWork()
 		scan.Fetch(i)
 		physical := MutationPhysicalRow(source, i, b)
@@ -245,7 +250,6 @@ deleteCandidate:
 			break
 		}
 	}
-	scan.Reach(source.Count())
 	if rows != nil && b.Returning.RegclassOutput && count != 0 {
 		if err := h.CaptureRegclassOutput(rows); err != nil {
 			return Outcome{}, err

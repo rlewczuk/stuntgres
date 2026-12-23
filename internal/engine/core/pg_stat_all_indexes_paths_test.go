@@ -74,7 +74,7 @@ func TestPGStatAllIndexesActualPaths(t *testing.T) {
 				statsFunctionExec(t, s, "BEGIN", "INSERT INTO stat_index_rows VALUES(2,'private')")
 			case "historical":
 				statsFunctionExec(t, s, "BEGIN ISOLATION LEVEL REPEATABLE READ", "SELECT n FROM stat_index_rows")
-				enginetest.Run(t, e, "UPDATE stat_index_rows SET payload='new' WHERE n=2")
+				enginetest.Run(t, e, "UPDATE stat_index_rows SET payload='new' WHERE n+0=2") // Not an index search itself.
 			}
 			query, source, release := indexStatsCapture(t, e, s, q)
 			if kind == "capture_only" {

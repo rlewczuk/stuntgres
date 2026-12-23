@@ -196,7 +196,7 @@ func (w *WriteStage) stageDeletionLocked(e *Engine, candidate visibility.DeleteC
 	return nil
 }
 
-func executeDelete(s *StatementScope, b analyze.Binding, view *visibility.View, inputs *exec.Source, parameters []sqltype.Value) (Result, error) {
+func executeDelete(s *StatementScope, b analyze.Binding, view *visibility.View, lookup targetLookup, inputs *exec.Source, parameters []sqltype.Value) (Result, error) {
 	source, err := s.Command.CaptureSource(s.Op.Context(), view, b)
 	if err != nil {
 		if inputs != nil {
@@ -205,6 +205,7 @@ func executeDelete(s *StatementScope, b analyze.Binding, view *visibility.View, 
 		view.Release()
 		return Result{}, err
 	}
+	lookup.install(source)
 	e := s.Engine()
 	e.Mu.Lock()
 	e.initializeTemporarySourceLocked(s, source)

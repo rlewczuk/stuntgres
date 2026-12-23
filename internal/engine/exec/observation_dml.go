@@ -135,6 +135,7 @@ func (o *Observation) DMLActual(role DMLRole) (Actual, bool) {
 type DMLMeasurement struct {
 	known  bool
 	record stageObservation
+	index  string
 }
 
 func (m *DMLMeasurement) BeginLoop() {
@@ -142,6 +143,17 @@ func (m *DMLMeasurement) BeginLoop() {
 		m.record.loops++
 	}
 }
+
+// UseIndex records the index that the last loop read its rows through; it is
+// empty for a full scan.
+func (m *DMLMeasurement) UseIndex(name string) {
+	if m != nil {
+		m.index = name
+	}
+}
+
+// Index is the name that UseIndex recorded.
+func (m *DMLMeasurement) Index() string { return m.index }
 
 func (m *DMLMeasurement) StartWork() {
 	if m != nil && m.record.timing {

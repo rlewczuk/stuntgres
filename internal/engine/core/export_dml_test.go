@@ -107,3 +107,18 @@ func ScopeMutationStorage(x *StatementScope, ref ids.ObjectRef) *storage.Relatio
 func ScopeCopyProtocol(x *StatementScope, syntax *parser.Copy, source io.Reader, destination io.Writer, hooks CopyProtocolHooks) (int64, error) {
 	return x.copyProtocol(syntax, source, destination, hooks)
 }
+
+// ScopeTargetLookupIndexes returns the names of the indexes that
+// x.captureTargetLookupLocked captures for b in the data view of its target.
+func ScopeTargetLookupIndexes(x *StatementScope, e *Engine, b analyze.Binding) ([]string, error) {
+	view, err := x.acquireDataViewLocked(e, b.Ref)
+	if err != nil {
+		return nil, err
+	}
+	defer view.Release()
+	var names []string
+	for _, index := range e.captureTargetLookupLocked(x, &b, view).capture.Indexes {
+		names = append(names, index.Relation.Name())
+	}
+	return names, nil
+}

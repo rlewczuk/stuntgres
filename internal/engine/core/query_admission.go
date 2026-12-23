@@ -662,8 +662,8 @@ func (e *Engine) captureTableQueryIndexesLocked(scope *StatementScope, leaf exec
 	if err := e.captureQueryIndexesLocked(in, scope, leaf, source, mark, single); err != nil {
 		return err
 	}
-	if !scope.PlannerMethods.NoIndexScan {
-		index.CaptureBtreeLookupLocked(in, leaf, source, e.Storage.RelationMetadata[leaf.Ref.Address])
+	if !scope.PlannerMethods.NoIndexScan && source.Ref == leaf.Ref && source.Inheritance.Segments == nil {
+		source.Heap.BtreeLookup = index.CaptureBtreeLookupLocked(in, leaf, source.View, e.Storage.RelationMetadata[leaf.Ref.Address])
 	}
 	if source.Inheritance.Segments == nil {
 		source.Heap.PartialMask = e.capturePartialMaskLocked(scope, leaf, catalogView, mark)
@@ -675,6 +675,44 @@ func (e *Engine) captureTableQueryIndexesLocked(scope *StatementScope, leaf exec
 		}
 	}
 	return nil
+}
+
+// targetLookup is what a B-tree lookup of the target of UPDATE or DELETE needs.
+// It holds only immutable values, so it has nothing to release.
+type targetLookup struct {
+	capture exec.BtreeLookupCapture
+	planner exec.SourcePlanner
+}
+
+// captureTargetLookupLocked captures the indexes for the target scan of an
+// UPDATE without FROM or a DELETE without USING. The caller holds Engine.Mu
+// since it captured dataView.
+func (e *Engine) captureTargetLookupLocked(scope *StatementScope, b *analyze.Binding, dataView *visibility.View) targetLookup {
+	predicate, joined := b.Predicate, b.Delete.Using != nil
+	if b.Update != nil {
+		predicate, joined = b.Update.Predicate, b.Update.From != nil
+	}
+	if predicate == nil || joined || b.CurrentOf != "" || scope.PlannerMethods.NoIndexScan ||
+		len(scope.InheritedTargets) != 0 || scope.Command.RLS.TargetDenied || scope.Command.RLS.Old != nil {
+		return targetLookup{}
+	}
+	in := e.queryIndexCaptureLocked(scope)
+	in.Roots = index.TableIndexRoots(dataView.Catalog(), in.Roots, b.Ref.Address)
+	leaf := exec.Leaf{Ref: b.Ref, Relation: b.Relation, Storage: b.Storage}
+	return targetLookup{
+		capture: index.CaptureBtreeLookupLocked(in, leaf, dataView, e.Storage.RelationMetadata[b.Ref.Address]),
+		planner: exec.SourcePlanner{
+			Costs: scope.Op.PlannerCosts, ScanFraction: 1,
+			Rows: explain.PlannerSourceRows(e.Storage.Relations[b.Ref.Address]),
+		},
+	}
+}
+
+// install gives source, which holds the rows of the captured view, the lookup.
+func (l targetLookup) install(source *exec.Source) {
+	if len(l.capture.Indexes) != 0 {
+		source.Heap.BtreeLookup, source.Planner = l.capture, l.planner
+	}
 }
 
 func borrowQueryAuthority(s *exec.Source, scope *StatementScope) {

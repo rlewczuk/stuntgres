@@ -140,11 +140,11 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, trigram exec.TrigramQuer
 
 // btreeLookupIndex names the index that execution chooses for an equality in
 // filter, which sits directly on a source, or is empty. Unlike explainScan it
-// holds in any transaction, at any depth and with row marks.
+// holds in any transaction, at any depth, with row marks and for the target of
+// UPDATE and DELETE.
 func (r *Renderer) btreeLookupIndex(filter *plan.FilterNode) string {
 	leaf, ok := filter.Child.(*plan.SourceNode)
-	// A negative occurrence is the target of an UPDATE or DELETE, which reads all rows.
-	if !ok || leaf.Occurrence < 0 || leaf.Sample != nil || r.host.AdmittedPlannerMethods().NoIndexScan {
+	if !ok || leaf.Sample != nil || r.host.AdmittedPlannerMethods().NoIndexScan {
 		return ""
 	}
 	view, address, engineStore := r.scope.auth.Catalog, leaf.Ref.Address, r.host.EngineStorageLocked()

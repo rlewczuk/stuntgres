@@ -6,9 +6,12 @@ import (
 	"sort"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/settings"
+	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
 )
@@ -43,15 +46,23 @@ func (c *BtreeLookupCapture) Table(view catalog.Read, planner SourcePlanner, met
 // AdmitScan chose for the source comes first.
 func chooseBtreeLookup(source *Source, filter *plan.FilterNode, methods settings.PlannerMethods, scope, frame uint32) (plan.BtreeLookup, bool) {
 	node, ok := filter.Child.(*plan.SourceNode)
-	if !ok || node.Sample != nil || source == nil || len(source.Heap.BtreeLookup.Indexes) == 0 || methods.NoIndexScan ||
-		source.Ref != node.Ref || source.Identity.Occurrence != node.Occurrence ||
-		source.Kind != sourceHeap || source.Input != nil || source.View == nil ||
-		source.RowSecurity.Program != nil || source.RowSecurity.Denied || source.Inheritance.Segments != nil ||
-		source.Planner.ScanDecision.Method != plan.FullScan {
+	if !ok || node.Sample != nil || source == nil || source.Ref != node.Ref || source.Identity.Occurrence != node.Occurrence {
 		return plan.BtreeLookup{}, false
 	}
-	table := source.Heap.BtreeLookup.Table(source.View.Catalog(), source.Planner, methods)
-	return table.Choose(filter.Predicate, source.Ref, scope, frame)
+	return source.chooseBtreeLookup(filter.Predicate, methods, scope, frame)
+}
+
+// chooseBtreeLookup holds the conditions on the source that a query and the
+// target of a mutation share.
+func (s *Source) chooseBtreeLookup(predicate expr.Expr, methods settings.PlannerMethods, scope, frame uint32) (plan.BtreeLookup, bool) {
+	if len(s.Heap.BtreeLookup.Indexes) == 0 || methods.NoIndexScan ||
+		s.Kind != sourceHeap || s.Input != nil || s.View == nil ||
+		s.RowSecurity.Program != nil || s.RowSecurity.Denied || s.Inheritance.Segments != nil ||
+		s.Planner.ScanDecision.Method != plan.FullScan {
+		return plan.BtreeLookup{}, false
+	}
+	table := s.Heap.BtreeLookup.Table(s.View.Catalog(), s.Planner, methods)
+	return table.Choose(predicate, s.Ref, scope, frame)
 }
 
 // queryUsesBtreeLookup reports whether the single source of root is read
@@ -100,17 +111,40 @@ func btreeLookupPlan(state *State, filter *plan.FilterNode, child *Stage, evalua
 	return chooseBtreeLookup(child.Source, filter, state.Methods, evaluation.Scope, evaluation.Frame)
 }
 
-// btreeLookupCandidates evaluates the probes and searches the index. A nil
-// selection asks for a full scan, which then raises any error of a probe.
+// btreeProbe is the result of one B-tree lookup in a source.
+type btreeProbe struct {
+	name     string
+	ordinals []int // Ascending ordinals of the source, its own rows included.
+	access   statistics.IndexAccess
+	ref      ids.ObjectRef
+	lease    SourceReadLease // Nil if the index was not searched.
+}
+
+// btreeLookupCandidates searches the index for a filter.
 func btreeLookupCandidates(ctx context.Context, source *Source, lookup plan.BtreeLookup, evaluation *Context) (*candidateSelection, error) {
+	probe, err := probeBtreeLookup(ctx, source, lookup, evaluation)
+	if probe == nil {
+		return nil, err
+	}
+	if probe.lease != nil {
+		probe.lease.Open()
+	}
+	return &candidateSelection{BtreeRangeName: probe.name, Simple: true, Occurrences: probe.ordinals, Index: probe.ref, Access: probe.access}, err
+}
+
+// probeBtreeLookup evaluates the probes and searches the index. A nil result
+// asks for a full scan, which then raises any error of a probe. The caller
+// opens the read lease. Admission of the statement has already checked EXECUTE
+// on the operators' functions.
+func probeBtreeLookup(ctx context.Context, source *Source, lookup plan.BtreeLookup, evaluation *Context) (*btreeProbe, error) {
 	at := slices.IndexFunc(source.Heap.BtreeLookup.Indexes, func(index CapturedBtreeLookupIndex) bool { return index.Relation == lookup.Index })
 	if at < 0 {
 		return nil, ctx.Err()
 	}
 	index := &source.Heap.BtreeLookup.Indexes[at]
-	selected := &candidateSelection{
-		BtreeRangeName: lookup.Index.Name(), Simple: true, Occurrences: []int{},
-		Index: source.Ref.Domain().Ref(source.Ref.Epoch, lookup.Index.Address()),
+	selected := &btreeProbe{
+		name: lookup.Index.Name(), ordinals: []int{},
+		ref: source.Ref.Domain().Ref(source.Ref.Epoch, lookup.Index.Address()),
 	}
 	probe := btreeLookupProbe{keys: lookup.Index.SQLIndex.Keys}
 	searchable, absent := true, false
@@ -140,36 +174,16 @@ func btreeLookupCandidates(ctx context.Context, source *Source, lookup plan.Btre
 		if err != nil || ordinals == nil {
 			return nil, ctx.Err()
 		}
-		selected.Occurrences, entries = ordinals, count
-	}
-	if len(selected.Occurrences) == 0 && source.Count() != 0 && !btreeLookupExecutable(lookup, evaluation) {
-		return nil, ctx.Err()
+		selected.ordinals, entries = ordinals, count
 	}
 	if searchable {
 		if host := source.LiveHost(); host != nil {
-			selected.Access = host.CaptureIndexAccess(selected.Index)
+			selected.access = host.CaptureIndexAccess(selected.ref)
 		}
-		if index.ReadLease != nil {
-			index.ReadLease.Open()
-		}
-		selected.Access.Record(1, int64(entries), 0)
+		selected.lease = index.ReadLease
+		selected.access.Record(1, int64(entries), 0)
 	}
 	return selected, ctx.Err()
-}
-
-// btreeLookupExecutable reports that the comparisons, which no row is left to
-// evaluate, would not have failed for lack of a privilege.
-func btreeLookupExecutable(lookup plan.BtreeLookup, evaluation *Context) bool {
-	auth, dependencies, err := RoutineInvocationAuthority(evaluation)
-	if err != nil {
-		return false
-	}
-	for _, condition := range lookup.Conditions {
-		if CheckRecipeRoutineDescriptor(evaluation, auth, dependencies, condition.Procedure) != nil {
-			return false
-		}
-	}
-	return true
 }
 
 // btreeLookupValue gives value the type of the key. An integer outside the
@@ -284,6 +298,12 @@ func (p *btreeLookupProbe) occurrences(ctx context.Context, source *Source, root
 	ordinals = append(ordinals, own...)
 	slices.Sort(ordinals)
 	return ordinals, hi - lo, nil
+}
+
+// inIndexRoots reports whether published index roots may hold the row. The
+// statement's own rows are in none of them, so they are no index fetches.
+func (s *Source) inIndexRoots(ordinal int) bool {
+	return s.RawIndex(ordinal) < len(s.Heap.Committed)
 }
 
 // ownOrdinals returns the ordinals of the statement's own rows, ascending.

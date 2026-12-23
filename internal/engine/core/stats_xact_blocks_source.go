@@ -33,7 +33,23 @@ type sourceRead struct {
 }
 
 func (r *sourceRead) Open() {
-	r.record()
+	r.engine.Mu.Lock()
+	defer r.engine.Mu.Unlock()
+	r.recordLocked()
+}
+
+// OpenWith opens both leases under one acquisition of Engine.Mu.
+func (r *sourceRead) OpenWith(other exec.SourceReadLease) {
+	second, ok := other.(*sourceRead)
+	if !ok || second.engine != r.engine {
+		r.Open()
+		other.Open()
+		return
+	}
+	r.engine.Mu.Lock()
+	defer r.engine.Mu.Unlock()
+	r.recordLocked()
+	second.recordLocked()
 }
 func (r *sourceRead) Close() {
 	// Close has no engine/session authority and never reports or publishes work.
@@ -42,10 +58,8 @@ func (r *sourceRead) Close() {
 		r.buffer.Close()
 	}
 }
-func (r *sourceRead) record() {
+func (r *sourceRead) recordLocked() {
 	e := r.engine
-	e.Mu.Lock()
-	defer e.Mu.Unlock()
 	s, read, relation, _ := r.admissionLocked()
 	if s == nil {
 		return

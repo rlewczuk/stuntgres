@@ -307,6 +307,7 @@ func (e *Engine) captureUpdateSourcesRelock(
 	if err != nil {
 		return nil, nil, "", err
 	}
+	e.captureTargetLookupLocked(scope, &b, view).install(source)
 	borrowQueryAuthority(source, scope)
 	e.initializeTemporarySourceLocked(scope, source)
 	e.captureReadSourcesLocked(scope, source)
@@ -321,8 +322,8 @@ func (e *Engine) captureUpdateSourcesRelock(
 	return source, from, schema, nil
 }
 
-// executeDeleteAndUnlock captures the data views and the USING sources of
-// DELETE, releases Engine.Mu and runs it.
+// executeDeleteAndUnlock captures the data views, the target's indexes and the
+// USING sources of DELETE, releases Engine.Mu and runs it.
 func (e *Engine) executeDeleteAndUnlock(scope *StatementScope, b analyze.Binding, auth AuthorizationView, canonical []sqltype.Value) (Result, error) {
 	var view *visibility.View
 	var viewErr error
@@ -350,6 +351,11 @@ func (e *Engine) executeDeleteAndUnlock(scope *StatementScope, b analyze.Binding
 	} else {
 		view, viewErr = scope.acquireDataViewLocked(e, b.Ref)
 	}
+	var lookup targetLookup
+	if viewErr == nil {
+		// Before the query sources, whose capture may release Engine.Mu.
+		lookup = e.captureTargetLookupLocked(scope, &b, view)
+	}
 	var inputs *exec.Source
 	if viewErr == nil && (b.Delete.Using != nil || b.SubqueryDemand) {
 		inputs, viewErr = e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
@@ -361,7 +367,7 @@ func (e *Engine) executeDeleteAndUnlock(scope *StatementScope, b analyze.Binding
 		view.Release()
 		return Result{}, viewErr
 	}
-	return executeDelete(scope, b, view, inputs, canonical)
+	return executeDelete(scope, b, view, lookup, inputs, canonical)
 }
 
 // executeDeclareCursorAndUnlock captures the sources of DECLARE CURSOR,

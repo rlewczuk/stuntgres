@@ -13,6 +13,8 @@ func TestReferenceIndexLookupCounts(t *testing.T) {
 	fixture.StatisticsScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 		for _, tc := range []struct {
 			table, where            string
+			statement               string // UPDATE or DELETE; SELECT if empty.
+			language                string // of the function that runs the statement, if any.
 			rows, transaction       bool
 			cursor                  bool
 			scans, entries, fetches int64
@@ -26,6 +28,18 @@ func TestReferenceIndexLookupCounts(t *testing.T) {
 			// The planner must not see the NULL: PostgreSQL would drop the scan.
 			{table: "look_null", where: "n = nullif(length(current_setting('port')), length(current_setting('port')))", rows: true},
 			{table: "look_range", where: "n = 3000000000", rows: true, scans: 1},
+			{table: "look_update", statement: "UPDATE", where: "n = 2", rows: true, scans: 1, entries: 2, fetches: 2},
+			{table: "look_update_hit", statement: "UPDATE", where: "n = 2", rows: true, transaction: true, scans: 1, entries: 2, fetches: 2},
+			{table: "look_update_residual", statement: "UPDATE", where: "n = 2 AND payload = 'a'", rows: true, transaction: true, scans: 1, entries: 2, fetches: 2},
+			{table: "look_update_miss", statement: "UPDATE", where: "n = 7", rows: true, transaction: true, scans: 1},
+			{table: "look_update_empty", statement: "UPDATE", where: "n = 2", transaction: true, scans: 1},
+			{table: "look_delete", statement: "DELETE", where: "n = 2", rows: true, scans: 1, entries: 2, fetches: 2},
+			{table: "look_delete_hit", statement: "DELETE", where: "n = 2", rows: true, transaction: true, scans: 1, entries: 2, fetches: 2},
+			{table: "look_delete_residual", statement: "DELETE", where: "n = 2 AND payload = 'a'", rows: true, transaction: true, scans: 1, entries: 2, fetches: 2},
+			{table: "look_delete_miss", statement: "DELETE", where: "n = 7", rows: true, transaction: true, scans: 1},
+			{table: "look_delete_empty", statement: "DELETE", where: "n = 2", transaction: true, scans: 1},
+			{table: "look_sql", statement: "UPDATE", language: "sql", where: "n = 2", rows: true, transaction: true, scans: 1, entries: 2, fetches: 2},
+			{table: "look_plpgsql", statement: "DELETE", language: "plpgsql", where: "n = 2", rows: true, transaction: true, scans: 1, entries: 2, fetches: 2},
 		} {
 			t.Run(tc.table, func(t *testing.T) {
 				index := tc.table + "_n"
@@ -38,6 +52,19 @@ func TestReferenceIndexLookupCounts(t *testing.T) {
 				reader, retire := fixture.StatisticsReportingConn(t, p, b)
 				indexStatPrefer(t, p, b, reader)
 				query := "SELECT payload FROM " + tc.table + " WHERE " + tc.where
+				switch tc.statement {
+				case "UPDATE":
+					query = "UPDATE " + tc.table + " SET payload = 'y' WHERE " + tc.where
+				case "DELETE":
+					query = "DELETE FROM " + tc.table + " WHERE " + tc.where
+				}
+				if tc.language != "" {
+					body := query
+					if tc.language == "plpgsql" {
+						body = "BEGIN " + query + "; END"
+					}
+					fixture.StatisticsExec(t, p, b, c, "CREATE FUNCTION "+tc.table+"_run() RETURNS void LANGUAGE "+tc.language+" AS $$"+body+"$$", 0)
+				}
 				if tc.transaction {
 					fixture.StatisticsExec(t, p, b, reader, "BEGIN", 0)
 				}
@@ -47,6 +74,9 @@ func TestReferenceIndexLookupCounts(t *testing.T) {
 				if tc.cursor {
 					fixture.StatisticsExec(t, p, b, reader, "DECLARE look CURSOR FOR "+query, 0)
 					query = "FETCH ALL FROM look"
+				}
+				if tc.language != "" {
+					query = "SELECT " + tc.table + "_run()"
 				}
 				rows, err := reader.QueryContext(p.Ctx, query)
 				if err != nil {
@@ -58,6 +88,10 @@ func TestReferenceIndexLookupCounts(t *testing.T) {
 					t.Fatal(err)
 				}
 				if tc.transaction {
+					var sequential int64
+					if err := reader.QueryRowContext(p.Ctx, "SELECT seq_scan FROM pg_stat_xact_all_tables WHERE relname = $1", tc.table).Scan(&sequential); err != nil || sequential != 0 {
+						t.Fatal("sequential scans of the table", sequential, err)
+					}
 					fixture.StatisticsExec(t, p, b, reader, "COMMIT", 0)
 				}
 				retire()

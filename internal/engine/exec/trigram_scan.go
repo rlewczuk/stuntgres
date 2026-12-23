@@ -222,8 +222,7 @@ func (s *candidateSelection) next(child *Stage) (int, bool) {
 	child.observeIndexedRead(s.BtreeRangeName)
 	if s.Position > s.Fetched && (s.Simple || s.Bloom != nil || s.Trigram != nil || s.IntarrayGiST != nil) {
 		if s.Simple {
-			// The statement's own rows are not in the published index.
-			if s.BtreeRangeName == "" || child.Source.RawIndex(child.Index(i)) < len(child.Source.Heap.Committed) {
+			if s.BtreeRangeName == "" || child.Source.inIndexRoots(child.Index(i)) {
 				s.Access.Record(0, 0, 1)
 			}
 		} else {

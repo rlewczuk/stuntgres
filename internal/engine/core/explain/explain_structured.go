@@ -50,6 +50,9 @@ func (r *Renderer) relationProperties(tree *Tree, relation *catalog.Relation, al
 // ran, or the planned one if the source was not entered.
 func (r *Renderer) scanIndex(tree *Tree) string {
 	if r.Observation != nil && !r.SuppressActual {
+		if tree.dml != nil && tree.dml.Actual().Loops != 0 {
+			return tree.dml.Index()
+		}
 		if name, ok := r.Observation.BtreeRangeIndex(tree.node); ok || r.Observation.Actual(tree.node).Loops != 0 {
 			return name
 		}

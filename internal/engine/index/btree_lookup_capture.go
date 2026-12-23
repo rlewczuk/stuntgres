@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/engine/visibility"
 )
 
 // TableIndexRoots returns the roots of the indexes that view has on table, so
@@ -24,28 +25,29 @@ func TableIndexRoots(view catalog.Read, roots map[ids.ObjectAddress]*storage.Ind
 	return own
 }
 
-// CaptureBtreeLookupLocked keeps the B-tree indexes that an equality lookup may
-// use. The source may also hold rows of its own transaction, which no published
-// root covers. The caller holds Engine.mu.
-func CaptureBtreeLookupLocked(in HashCapture, leaf exec.Leaf, source *exec.Source, metadata *storage.RelationMetadata) {
-	if len(in.Roots) == 0 || source.View == nil || source.Ref != leaf.Ref || source.Inheritance.Segments != nil ||
-		source.Heap.NeedsBirthFilter || len(source.Heap.Repaired) != 0 || source.Heap.Headers != nil && source.Heap.Headers.Stamp != 0 {
-		return
+// CaptureBtreeLookupLocked returns the B-tree indexes that an equality lookup in
+// the rows of leaf in dataView may use. The view may also hold rows of its own
+// transaction, which no published root covers. The caller holds Engine.mu.
+func CaptureBtreeLookupLocked(in HashCapture, leaf exec.Leaf, dataView *visibility.View, metadata *storage.RelationMetadata) exec.BtreeLookupCapture {
+	if len(in.Roots) == 0 || dataView == nil {
+		return exec.BtreeLookupCapture{}
 	}
-	data := source.View.Data()
-	store := data.GenerationAt(leaf.Ref.Address)
-	if store == nil || store != in.Relations[leaf.Ref.Address] || !storage.SameVersionRoot(source.Heap.Committed, store.Versions) ||
-		data.Ends[leaf.Ref.Address] != store.Ends || store.Headers != nil && store.Headers.Stamp != 0 {
-		return
+	data, address := dataView.Data(), leaf.Ref.Address
+	store, headers := data.GenerationAt(address), data.Headers[address]
+	if data.NeedsBirthFilterAt(address) || headers != nil && (len(headers.Additional) != 0 || headers.Stamp != 0) ||
+		store == nil || store != in.Relations[address] || !storage.SameVersionRoot(data.Committed[address], store.Versions) ||
+		data.Ends[address] != store.Ends || store.Headers != nil && store.Headers.Stamp != 0 {
+		return exec.BtreeLookupCapture{}
 	}
 	indexes := BtreeLookupIndexes(data.Catalog, in.Live, leaf.Relation, in.Roots)
 	if len(indexes) == 0 || leaf.FrozenAttributes != nil && !slices.Equal(leaf.FrozenAttributes, leaf.Relation.Attributes) {
-		return
+		return exec.BtreeLookupCapture{}
 	}
-	source.Heap.BtreeLookup = exec.BtreeLookupCapture{Relation: leaf.Relation, Indexes: indexes}
+	capture := exec.BtreeLookupCapture{Relation: leaf.Relation, Indexes: indexes}
 	if metadata != nil {
-		source.Heap.BtreeLookup.Statistics = metadata.Statistics
+		capture.Statistics = metadata.Statistics
 	}
+	return capture
 }
 
 // BtreeLookupIndexes selects from roots, which belong to table, the ordinary

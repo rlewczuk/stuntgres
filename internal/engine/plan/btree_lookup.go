@@ -41,9 +41,8 @@ type BtreeLookup struct {
 
 // BtreeEquality is one conjunct "key = probe". The probe reads no column.
 type BtreeEquality struct {
-	Probe     expr.Expr
-	Key       sqltype.Usage
-	Procedure *catalog.Procedure // The selected equality.
+	Probe expr.Expr
+	Key   sqltype.Usage
 }
 
 type btreeEqualityTerm struct {
@@ -230,7 +229,7 @@ func (t *BtreeLookupTable) matchKey(key *catalog.IndexKey, term btreeEqualityTer
 		return BtreeEquality{}, false
 	}
 	equal, err := sqltype.BindComparisonPredicate(sqltype.CompareEqual, term.left, term.right, term.comparison.ResultUsage().Type, collation, false)
-	return BtreeEquality{Probe: term.probe, Key: usage, Procedure: procedure}, err == nil && term.comparison.Predicate.Equal(equal)
+	return BtreeEquality{Probe: term.probe, Key: usage}, err == nil && term.comparison.Predicate.Equal(equal)
 }
 
 // btreeLookupTypes admits operand types whose equality surely agrees with the

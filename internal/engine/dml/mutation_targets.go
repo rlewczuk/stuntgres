@@ -1,8 +1,11 @@
 package dml
 
 import (
+	"context"
+
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
@@ -11,6 +14,15 @@ import (
 func MutationPhysicalRow(source *exec.Source, index int, b analyze.Binding) exec.QueryPhysicalRow {
 	version := source.ReadSequentialVersion(index)
 	return source.PhysicalRow(index, exec.Leaf{Ref: b.Ref, Relation: b.Relation, Storage: b.Storage}, version)
+}
+
+// openTargetScan opens the target scan as work of its producer role.
+func openTargetScan(ctx context.Context, source *exec.Source, predicate expr.Expr, evaluation *exec.Context, actual *exec.DMLMeasurement) (exec.TargetScan, error) {
+	actual.StartWork()
+	defer actual.EndWork()
+	scan, err := exec.OpenTargetScan(ctx, source, predicate, evaluation)
+	actual.UseIndex(scan.Index())
+	return scan, err
 }
 
 type MutationRowIdentity struct {

@@ -254,7 +254,6 @@ func collectUpdateCandidates(
 	pairActual := roles.Role(exec.DMLCandidateJoin)
 	predicateActual := roles.Role(exec.DMLPredicate)
 	var candidates []UpdateCandidate
-	scan := exec.NewRelationScan(source)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -262,12 +261,18 @@ func collectUpdateCandidates(
 	pairActual.BeginLoop()
 	predicateActual.BeginLoop()
 	qualification := exec.NewQualification(b.Update.Predicate)
-	scan.Reach(0)
-	for i := range source.Count() {
+	scan, err := openTargetScan(ctx, source, b.Update.Predicate, eval, targetActual)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		i, ok := scan.Next()
+		if !ok {
+			return candidates, nil
+		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		scan.Reach(i)
 		targetActual.StartWork()
 		scan.Fetch(i)
 		physical := MutationPhysicalRow(source, i, b)
@@ -314,8 +319,6 @@ func collectUpdateCandidates(
 			}
 		}
 	}
-	scan.Reach(source.Count())
-	return candidates, nil
 }
 
 // updateBatch collects the in-place replacements of one physical target: the

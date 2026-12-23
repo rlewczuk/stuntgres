@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine"
+	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
@@ -72,8 +73,57 @@ func TestBtreeLookupCapture(t *testing.T) {
 			if len(source.Heap.BtreeLookup.Indexes) != 0 {
 				t.Fatal("a closed source keeps its indexes")
 			}
+			release()
+			for _, target := range []struct {
+				query  string
+				lookup bool
+			}{
+				{"UPDATE " + tc.table + " SET id = 9 WHERE id = 1", true},
+				{"DELETE FROM " + tc.table + " WHERE id = 1", true},
+				{"UPDATE " + tc.table + " SET id = 9", false},
+				{"UPDATE " + tc.table + " SET id = 9 FROM other o WHERE " + tc.table + ".id = 1", false},
+				{"DELETE FROM " + tc.table + " USING other o WHERE " + tc.table + ".id = 1", false},
+			} {
+				want := tc.want
+				if !target.lookup {
+					want = 0
+				}
+				if got := targetLookupIndexes(t, e, s, target.query); len(got) != want {
+					t.Fatalf("%s captured %v, want %d", target.query, got, want)
+				}
+			}
 		})
 	}
+}
+
+func targetLookupIndexes(t *testing.T, e *core.Engine, s *session.Session, query string) []string {
+	t.Helper()
+	op, _, err := s.AcquireCommand(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer op.Done()
+	scope, err := e.StartStatement(op)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ast := enginetest.Statement(t, query)
+	var names []string
+	if _, err = scope.Describe(ast); err == nil {
+		e.Mu.Lock()
+		var auth core.AuthorizationView
+		if auth, err = e.AuthorizationLocked(op); err == nil {
+			var bound analyze.Binding
+			if bound, err = core.Describe(op.Ctx, e.AnalysisHost(op), ast, auth, scope.LockedRef, scope.Input, nil, &scope.QueryLockAdmission); err == nil {
+				names, err = core.ScopeTargetLookupIndexes(scope, e, bound)
+			}
+		}
+		e.Mu.Unlock()
+	}
+	if finish := scope.Finish(err); err != nil || finish != nil {
+		t.Fatal(query, err, finish)
+	}
+	return names
 }
 
 // Every lookup must propose at least the rows that a scan of the source finds,
@@ -167,6 +217,48 @@ func TestBtreeLookupFilter(t *testing.T) {
 			}
 			if blocks := f.BlocksFetched - before.BlocksFetched; blocks != tc.scans {
 				t.Fatal("index block accesses", blocks)
+			}
+		})
+	}
+}
+
+func TestBtreeLookupTarget(t *testing.T) {
+	e, s := btreeLookupEngine(t, "CREATE TABLE bl(id int PRIMARY KEY, b bigint)", "INSERT INTO bl VALUES(1,1),(2,2),(3,3)")
+	keys := [2]statistics.Key{{Object: enginetest.RoleTableRef(t, e, "bl_pkey")}, {Object: enginetest.RoleTableRef(t, e, "bl")}}
+	statsFunctionRetire(t, s)
+	for _, tc := range []struct {
+		before, query  string
+		count          int64
+		reads, fetches int64
+		heap           int64 // Reads of the table.
+	}{
+		{query: "UPDATE bl SET b = 9 WHERE id = 2", count: 1, reads: 1, fetches: 1, heap: 1},
+		{query: "UPDATE bl SET b = 9 WHERE id = 7"},
+		{query: "DELETE FROM bl WHERE id = 2 AND b = 7", reads: 1, fetches: 1, heap: 1},
+		// The transaction's own rows are considered, but the index does not hold them.
+		{before: "INSERT INTO bl VALUES(4,4),(5,5)", query: "UPDATE bl SET b = 9 WHERE id = 2", count: 1, reads: 1, fetches: 1, heap: 1},
+		{before: "INSERT INTO bl VALUES(4,4),(5,5)", query: "DELETE FROM bl WHERE id = 4", count: 1, heap: 1},
+	} {
+		t.Run(tc.before+"/"+tc.query, func(t *testing.T) {
+			s := enginetest.StartSession(t, e, nil)
+			statsFunctionExec(t, s, "SET enable_seqscan = off", "BEGIN")
+			if tc.before != "" {
+				statsFunctionExec(t, s, tc.before)
+			}
+			index, table := e.Statistics.Read(keys[0]), e.Statistics.Read(keys[1])
+			if got := enginetest.SessionSQL(t, s, tc.query).Count; got != tc.count {
+				t.Fatal("rows", got)
+			}
+			statsFunctionExec(t, s, "ROLLBACK")
+			statsFunctionRetire(t, s)
+			after, heap := e.Statistics.Read(keys[0]), e.Statistics.Read(keys[1])
+			got := [5]int64{after.IndexScans - index.IndexScans, after.IndexEntries - index.IndexEntries, after.IndexFetches - index.IndexFetches,
+				after.BlocksFetched - index.BlocksFetched, heap.BlocksFetched - table.BlocksFetched}
+			if want := [5]int64{1, tc.reads, tc.fetches, 1, tc.heap}; got != want {
+				t.Fatalf("counted %v, want %v", got, want)
+			}
+			if heap.SeqScans != table.SeqScans || heap.SeqTuples != table.SeqTuples {
+				t.Fatal("counted a sequential scan", heap.SeqScans-table.SeqScans)
 			}
 		})
 	}
