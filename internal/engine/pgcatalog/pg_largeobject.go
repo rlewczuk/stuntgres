@@ -91,5 +91,6 @@ func capturePGLargeObject(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 	}
+	sortRows(rows, 0, 1)
 	return rows, nil
 }

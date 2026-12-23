@@ -50,5 +50,6 @@ func capturePGSequence(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.VisitSequenceDefinitions(ctx, appendDefinition); err != nil {
 		return nil, err
 	}
+	sortRows(rows, 0)
 	return rows, nil
 }

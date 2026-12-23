@@ -76,5 +76,6 @@ func capturePGShdepend(in Input) ([][]sqltype.Value, error) {
 		row[6] = sqltype.String(source.Columns[6].Usage.Type, string(edge.Kind))
 		rows = append(rows, row)
 	}
+	sortRows(rows, 0, 1, 2, 3, 4, 5, 6)
 	return rows, in.Context.Err()
 }

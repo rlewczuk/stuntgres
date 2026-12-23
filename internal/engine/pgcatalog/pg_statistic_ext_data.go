@@ -64,5 +64,6 @@ func capturePGStatisticExtData(in Input) ([][]sqltype.Value, error) {
 	if err != nil {
 		return nil, err
 	}
+	sortRows(rows, 0, 1)
 	return rows, in.Context.Err()
 }

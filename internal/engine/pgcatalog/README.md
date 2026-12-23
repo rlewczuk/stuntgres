@@ -31,6 +31,9 @@ later catalog replacement and changes. Runtime facts arrive as detached values,
 never provider/session/writer handles. Absence of a physical facility is not
 permission to synthesize worker, connection, storage or WAL evidence.
 
+A producer's row order depends only on its input, because a row's index is its
+ctid: never emit rows in the iteration order of a Go map.
+
 `Keep` restricts only its designated producer-owned key. Apply it before expensive
 row construction when safe, without evaluating arbitrary predicates or retaining
 a previous execution's parameter/authority decision.

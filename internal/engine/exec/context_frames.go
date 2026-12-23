@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -51,6 +52,7 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 	foreignTID, tidBlock, tidOffset := c.Physical.ForeignTID, c.Physical.TIDBlock, c.Physical.TIDOffset
 	var rawXmax uint32
 	rawValid := false
+	computed := false // The row has no heap version, so nothing deleted it.
 	if n.QueryOccurrence == 0 {
 		rawXmax, rawValid = c.Physical.Xmax, c.Physical.XmaxValid
 		if n.Old {
@@ -74,7 +76,9 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 			return sqltype.Value{}, fmt.Errorf("stuntgres: invalid system attribute row")
 		}
 		ref = source.PhysicalRef(index)
-		if n.SubID != -6 {
+		if row, ok := source.computedVersion(index); ok {
+			version, computed = row, true
+		} else if n.SubID != -6 {
 			version = source.VersionAt(source.RawIndex(index))
 			projected := c.QueryRow.CurrentVersions
 			if projected == nil {
@@ -108,7 +112,10 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 	if n.SubID == -1 && foreignTID {
 		return sqltype.TIDValue(n.Usage.Type, tidBlock, tidOffset)
 	}
-	if n.SubID != -6 && version.Version == 0 {
+	if n.SubID == -1 && computed && version.Version == 0 {
+		return sqltype.Value{}, sqlstate.New("0A000", `system column "ctid" of a scanned foreign table row is not supported`)
+	}
+	if n.SubID != -6 && !computed && version.Version == 0 {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing system attribute physical version")
 	}
 	switch n.SubID {
@@ -123,6 +130,9 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 	case -2:
 		return sqltype.XIDValue(n.Usage.Type, version.HeapXmin())
 	case -4:
+		if computed {
+			return sqltype.XIDValue(n.Usage.Type, 0)
+		}
 		if n.QueryOccurrence != 0 {
 			rawXmax, rawValid = c.QueryRow.RawXmax[version.Version]
 		}

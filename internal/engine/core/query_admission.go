@@ -744,6 +744,7 @@ func (e *Engine) captureSequenceSourceLocked(scope *StatementScope, ref ids.Obje
 		Kind:      exec.SourceAnonymous,
 		Ref:       ref,
 		Anonymous: [][]sqltype.Value{{last, log, sqltype.Boolean(relation.Columns[2].Usage.Type, g.Called)}},
+		Sequence:  true,
 	}, nil
 }
 

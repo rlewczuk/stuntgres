@@ -2,6 +2,7 @@ package catalogrt
 
 import (
 	"context"
+	"slices"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
@@ -37,7 +38,7 @@ func (q *KeepQuery) Keep(
 	locks *exec.LockContext,
 ) pgcatalog.Keep {
 	leaf := leaves[i]
-	if q == nil || mark.Mode != 0 || !sameLeafTables(q.Leaves, leaves) {
+	if q == nil || mark.Mode != 0 || ctidRead(leaf) || !sameLeafTables(q.Leaves, leaves) {
 		return pgcatalog.Keep{}
 	}
 	for _, column := range pgcatalog.KeyColumns(leaf.Relation.Address().ObjectID) {
@@ -61,11 +62,17 @@ func (q *KeepQuery) KeyEqualities(
 	locks *exec.LockContext,
 	slots []int,
 ) ([]sqltype.Value, []bool) {
-	if q == nil || mark.Mode != 0 || !sameLeafTables(q.Leaves, leaves) || len(slots) == 0 {
+	if q == nil || mark.Mode != 0 || ctidRead(leaves[i]) || !sameLeafTables(q.Leaves, leaves) || len(slots) == 0 {
 		return nil, nil
 	}
 	leaf := leaves[i]
 	return exec.CatalogSourceKeyValues(ctx, q.Parameters, input, output, q.Root, locks == nil, i, leaf.Ref, slots)
+}
+
+// ctidRead reports that the statement reads the leaf's ctid. A computed row's
+// ctid is its index among the captured rows, so the capture must keep them all.
+func ctidRead(leaf exec.Leaf) bool {
+	return slices.Contains(leaf.SystemColumns, -1)
 }
 
 // ScalarStatsReadSuppressed proves literal non-evaluation for this occurrence.

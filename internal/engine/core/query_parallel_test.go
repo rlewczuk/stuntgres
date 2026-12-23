@@ -369,7 +369,7 @@ func TestQueryParallelEligibility(t *testing.T) {
 		}
 	}
 	column := project.Expressions[0].(plan.ColumnExpr)
-	for _, expr := range []expr.Expr{functions.SequenceCall{}, functions.Random{}, functions.Advisory{}, plan.SubqueryExpr{}, enginetest.QueryProbe(column.ResultUsage(), nil)} {
+	for _, expr := range []expr.Expr{functions.SequenceCall{}, plan.SystemAttributeExpr{}, functions.Random{}, functions.Advisory{}, plan.SubqueryExpr{}, enginetest.QueryProbe(column.ResultUsage(), nil)} {
 		if exec.ParallelQueryExpression(expr, project.Frame, len(project.Child.Schema())) {
 			t.Fatalf("unsafe/unknown %T admitted", expr)
 		}

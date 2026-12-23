@@ -184,6 +184,7 @@ func capturePGDepend(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	sortRows(rows, 0, 1, 2, 3, 4, 5, 6)
 	return rows, nil
 }
 

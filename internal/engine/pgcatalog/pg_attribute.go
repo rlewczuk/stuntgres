@@ -2,6 +2,8 @@ package pgcatalog
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -158,8 +160,8 @@ func capturePGAttribute(in Input) ([][]sqltype.Value, error) {
 				return nil, err
 			}
 		}
-		for _, metadata := range relation.ColumnMeta.Dropped {
-			if err := appendRow(metadata); err != nil {
+		for _, number := range slices.Sorted(maps.Keys(relation.ColumnMeta.Dropped)) {
+			if err := appendRow(relation.ColumnMeta.Dropped[number]); err != nil {
 				return nil, err
 			}
 		}

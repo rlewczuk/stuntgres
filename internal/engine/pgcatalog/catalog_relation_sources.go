@@ -141,6 +141,7 @@ func capturePGAttrdef(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	sortRows(rows, 1, 2)
 	return rows, nil
 }
 

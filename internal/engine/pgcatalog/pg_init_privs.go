@@ -65,5 +65,6 @@ func capturePGInitPrivs(in Input) ([][]sqltype.Value, error) {
 	if err := in.Context.Err(); err != nil {
 		return nil, err
 	}
+	sortRows(rows, 0, 1, 2)
 	return rows, nil
 }

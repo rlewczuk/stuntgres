@@ -35,6 +35,7 @@ type Source struct {
 	View                  *visibility.View
 	Ref                   ids.ObjectRef
 	Anonymous             [][]sqltype.Value
+	Sequence              bool // Anonymous is the single row of a sequence.
 	PGSequences           *PGSequencesSource
 	Foreign               *ForeignQuerySource
 	BtreeGiSTIndexes      []CapturedBtreeGiSTIndex
@@ -287,16 +288,46 @@ func (s *Source) RawIndex(i int) int {
 	return i
 }
 
+// computedVersion returns the identity system columns show for a row the source
+// computed instead of capturing it from a heap: the ctid names the row's index
+// and xmin follows the kind of relation. A foreign row has version 0, because
+// only its remote server knows its ctid. It reports false for a heap row.
+func (s *Source) computedVersion(index int) (storage.RowVersion, bool) {
+	if s.Inheritance.Segments != nil {
+		segment, child := s.inheritanceSegment(index)
+		return segment.Prefix.computedVersion(child)
+	}
+	if s.Anonymous == nil {
+		return storage.RowVersion{}, false
+	}
+	if s.Foreign != nil { // No transaction of this server inserted it.
+		return storage.RowVersion{}, true
+	}
+	row := storage.RowVersion{Version: ids.VersionID(index + 1), InsertFullXID: 1} // Bootstrap.
+	if s.Sequence {
+		row.InsertFullXID = 2 // Frozen.
+	}
+	return row, true
+}
+
+// VersionAt returns the version stored at the raw index i. Outside the stored
+// versions, as everywhere in a source of computed rows, and for
+// AbsentQueryIndex it returns the zero RowVersion.
 func (s *Source) VersionAt(i int) storage.RowVersion {
-	if i == AbsentQueryIndex {
+	if i < 0 {
 		return storage.RowVersion{}
 	}
 	if s.Inheritance.Segments != nil {
+		if ends := s.Inheritance.Ends; len(ends) == 0 || i >= ends[len(ends)-1] {
+			return storage.RowVersion{}
+		}
 		segment, index := s.inheritanceSegment(i)
 		return segment.Prefix.VersionAt(segment.Prefix.RawIndex(index))
 	}
 	var row storage.RowVersion
 	switch {
+	case i >= len(s.Heap.Committed)+len(s.Heap.Own)+len(s.Heap.Repaired):
+		return row
 	case i < len(s.Heap.Committed):
 		row = s.Heap.Committed[i]
 	case i < len(s.Heap.Committed)+len(s.Heap.Own):

@@ -35,5 +35,6 @@ func capturePGShDescription(in Input) ([][]sqltype.Value, error) {
 		}
 		rows = append(rows, []sqltype.Value{object, class, sqltype.String(source.Columns[2].Usage.Type, role.Comment)})
 	}
+	sortRows(rows, 0)
 	return rows, nil
 }

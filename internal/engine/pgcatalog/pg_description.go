@@ -118,6 +118,7 @@ func capturePGDescription(in Input) ([][]sqltype.Value, error) {
 	}); err != nil {
 		return nil, err
 	}
+	sortRows(rows, 0, 1, 2)
 	return rows, nil
 }
 
