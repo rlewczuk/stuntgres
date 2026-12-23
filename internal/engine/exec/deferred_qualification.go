@@ -21,6 +21,10 @@ type qualificationConjunct struct {
 	expression expr.Expr
 	columns    []plan.ColumnExpr
 	query      bool
+	// late records, for the current evaluation, that the first pass put the
+	// conjunct off: the second must not ask again, as an earlier late
+	// conjunct may by then have resolved its fields.
+	late bool
 }
 
 func NewQualification(predicate expr.Expr) *Qualification {
@@ -68,10 +72,14 @@ func (q *Qualification) matches(c *Context, deferral bool) (bool, error) {
 	}
 	for _, late := range [2]bool{false, true} {
 		for i := range q.conjuncts {
-			if q.conjuncts[i].readsDeferred(c) != late {
+			conjunct := &q.conjuncts[i]
+			if !late {
+				conjunct.late = conjunct.readsDeferred(c)
+			}
+			if conjunct.late != late {
 				continue
 			}
-			matches, err := UpdateMatches(c, q.conjuncts[i].expression)
+			matches, err := UpdateMatches(c, conjunct.expression)
 			if err != nil || !matches {
 				return false, err
 			}
