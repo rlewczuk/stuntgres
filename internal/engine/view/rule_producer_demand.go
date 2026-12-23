@@ -147,6 +147,11 @@ func ruleQueryProducerDemand(root plan.Node, external func(func(expr.Expr)), tar
 			if derived.CTE != nil {
 				// Lexical reads of a subquery include branches this walk excludes.
 				item.demand = derived.Demand
+				if !derived.CTE.Folded() {
+					// One producer serves every reader (exec.OpenCTEScan), and
+					// this walk may see only some of them.
+					item.demand = slices.Repeat([]bool{true}, len(project.Expressions))
+				}
 			}
 			bySource[derived] = item
 			producers = append(producers, item)
