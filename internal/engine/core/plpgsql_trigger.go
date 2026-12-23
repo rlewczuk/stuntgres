@@ -53,5 +53,10 @@ func (s *StatementScope) invokePLTrigger(
 	defer func() { s.endStatsFunction(stats, err == nil) }()
 	interval := s.autoExp.beginTriggerInterval(trigger.OID, trigger.Name, relation.Name())
 	defer interval.end()
-	return s.newPLRun(d, f, read).Trigger(relation.RowType)
+	if err := s.refreshPLPresentation(); err != nil {
+		return sqltype.Value{}, err
+	}
+	run := s.newPLRun(d, f, read)
+	run.Host.(*plHost).trigger = uint32(trigger.OID)
+	return run.Trigger(relation.RowType)
 }

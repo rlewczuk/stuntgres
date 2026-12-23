@@ -22,7 +22,7 @@ func (s *StatementScope) plMessageOperand(
 	origin parser.Position,
 	action string,
 ) (sqltype.Value, error) {
-	value, _, _, err := s.evaluatePLExpression(f, query, read, nil, raw, s.plNoticeOrigin(f, origin, action))
+	value, _, _, err := s.evaluatePLSite(f, query, read, nil, raw, s.plNoticeOrigin(f, origin, action))
 	if err != nil {
 		return value, s.plRuntimeError(err, read, d, raw.Start, raw.End, origin, action, true)
 	}

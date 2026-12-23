@@ -44,7 +44,7 @@ func (s *StatementScope) assignPLTarget(
 	if err != nil {
 		return value, err
 	}
-	value, _, _, err = s.evaluatePLExpression(f, query, read, &prepared.assignment, span, plNoticeOrigin{})
+	value, _, _, err = s.evaluatePLSite(f, query, read, &prepared.assignment, span, plNoticeOrigin{})
 	if err == nil {
 		value, err = finishPLTarget(f, checked.Slot, prepared, value)
 	}
@@ -153,15 +153,21 @@ func (s *StatementScope) preparePLTargetDatum(
 }
 
 func (s *StatementScope) initPLAssignmentEvaluation(evaluation *exec.Context, binder *analyze.Binder, auth *AuthorizationView) {
+	s.initPLEvaluation(evaluation, binder.Input, binder.Dependencies, auth)
+}
+
+// initPLEvaluation prepares the evaluation of an expression outside a statement,
+// with the dependencies of its analysis as routine admission evidence.
+func (s *StatementScope) initPLEvaluation(evaluation *exec.Context, input sqltype.InputEnvironment, dependencies []catalog.ExpressionDependency, auth *AuthorizationView) {
 	*evaluation = exec.Context{
 		EvalStatement: exec.EvalStatement{
 			Context: s.ActivateRuntime(s.executionContext()),
 			Host:    HostOf(s),
 			Catalog: auth.Catalog,
-			Input:   binder.Input,
+			Input:   input,
 			Output:  s.Output,
 		},
-		EvalAdmission: exec.EvalAdmission{RoutineAuthority: auth, RoutineRecipe: true, RoutineChecks: binder.Dependencies},
+		EvalAdmission: exec.EvalAdmission{RoutineAuthority: auth, RoutineRecipe: true, RoutineChecks: dependencies},
 	}
 	evaluation.Input.DomainChecks = evaluation
 }

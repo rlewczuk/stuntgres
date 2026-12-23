@@ -113,6 +113,7 @@ func (s *StatementScope) openPLCursor(
 			nil,
 			parser.PLExpression{Start: raw.CommandStart, End: raw.CommandEnd},
 			plNoticeOrigin{},
+			nil,
 		)
 		if e != nil {
 			*failure = proc.PLCursorExpressionDiagnostic(e, f.Program.Source, raw.CommandStart, raw.CommandEnd)
@@ -135,6 +136,7 @@ func (s *StatementScope) openPLCursor(
 				nil,
 				expression,
 				plNoticeOrigin{},
+				nil,
 			)
 			if e != nil {
 				*failure = proc.PLCursorExpressionDiagnostic(e, f.Program.Source, expression.Start, expression.End)
@@ -268,6 +270,7 @@ func (s *StatementScope) movePLCursor(
 			nil,
 			parser.PLExpression{Start: raw.Motion.CountStart, End: raw.Motion.CountEnd},
 			plNoticeOrigin{},
+			nil,
 		)
 		if e != nil {
 			*failure = proc.PLCursorExpressionDiagnostic(e, f.Program.Source, raw.Motion.CountStart, raw.Motion.CountEnd)

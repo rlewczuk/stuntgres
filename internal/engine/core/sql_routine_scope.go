@@ -248,6 +248,7 @@ type sqlRoutineDemand struct {
 	closedParameters     bool                  // Reached dynamic USING frame, including an empty frame.
 	plSimpleExpression   bool                  // Actual admitted scalar provenance at executor handoff.
 	plExpressionFallback bool                  // Same checked expression site already active in this operation.
+	plTemplate           *plTemplateUse        // Retained analysis of the evaluated expression site.
 	assignment           *analyze.PLAssignment // Reached semantic-datum projection, never retained.
 	assignmentPlanning   bool                  // Borrowed PL origin for a called SQL body, not its destination.
 	scalar               bool                  // Internal single-row SELECT demand, never public finalization.

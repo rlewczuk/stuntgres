@@ -165,7 +165,11 @@ func (b *Binder) PLAssignmentTargetExpression(child expr.Expr, assignment *PLAss
 	if err != nil {
 		return nil, err
 	}
-	current := plan.PLLocalExpr{Info: b.Info(assignment.Usage, assignment.Pos, expr.Properties{ParameterDependent: true}), Value: assignment.Current}
+	current := plan.PLLocalExpr{
+		Info:   b.Info(assignment.Usage, assignment.Pos, expr.Properties{ParameterDependent: true}),
+		Value:  assignment.Current,
+		Source: plan.PLLocalSource{Kind: plan.PLAssignmentSource},
+	}
 	properties := expr.MergeProperties(current.Properties(), child.Properties())
 	for node := target; node != nil; node = node.Next {
 		node.DomainErrorOrigin = true

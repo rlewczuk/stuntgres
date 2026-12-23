@@ -44,6 +44,9 @@ func (s *StatementScope) invokePLRoutine(
 		return sqltype.Value{}, err
 	}
 	defer s.pushPLDiagnostic(identity)()
+	if err := s.refreshPLPresentation(); err != nil {
+		return sqltype.Value{}, err
+	}
 	run := s.newPLRun(d, nil, read)
 	run.Values = values
 	return run.Invoke(input, collation)
@@ -89,13 +92,48 @@ func (s *StatementScope) executePLExpressionQuery(f *proc.PLFrame, statement *pa
 			return nil
 		},
 	)
+	s.publishPLTemplate(r.plTemplate)
 	if err != nil {
+		if routine := s.sqlRoutineDemandOrZero(); routine.plTemplate != nil && routine.plTemplate.hit {
+			// PostgreSQL runs a planned simple expression without its SPI query
+			// callback, so no failure after the reuse is a planning failure.
+			if _, reached := err.(*proc.PLExpressionExecutionError); !reached {
+				err = &proc.PLExpressionExecutionError{Err: err, Simple: !routine.plExpressionFallback}
+			}
+			return Result{}, err
+		}
 		if s.sqlRoutineDemandOrZero().plPlanning {
 			return Result{}, &proc.PLExpressionPlanningError{Err: err}
 		}
 		return Result{}, err
 	}
 	return result, nil
+}
+
+// evaluatePLSite evaluates an expression site of the compiled program, reusing
+// its analysis. The statement must belong to the program: its address is the key.
+func (s *StatementScope) evaluatePLSite(
+	f *proc.PLFrame,
+	statement *parser.Select,
+	read catalog.Read,
+	assignment *analyze.PLAssignment,
+	span parser.PLExpression,
+	origin plNoticeOrigin,
+) (sqltype.Value, sqltype.Usage, bool, error) {
+	live := s.invocation.live
+	if live == nil || live.host == nil || live.host.run.Frame != f {
+		return s.evaluatePLExpression(f, statement, read, assignment, span, origin, nil)
+	}
+	e := s.Engine()
+	e.Mu.Lock()
+	use := &plTemplateUse{set: live.host.templatesLocked(f), site: statement}
+	e.Mu.Unlock()
+	if assignment == nil {
+		if value, usage, done, err := s.evaluatePLDirect(f, use, origin); done {
+			return value, usage, err == nil, err
+		}
+	}
+	return s.evaluatePLExpression(f, statement, read, assignment, span, origin, use)
 }
 
 func (s *StatementScope) evaluatePLExpression(
@@ -105,6 +143,7 @@ func (s *StatementScope) evaluatePLExpression(
 	assignment *analyze.PLAssignment,
 	span parser.PLExpression,
 	origin plNoticeOrigin,
+	use *plTemplateUse,
 ) (value sqltype.Value, usage sqltype.Usage, present bool, err error) {
 	if live := s.invocation.live; live != nil && origin.action != "" {
 		previous := live.origin
@@ -131,7 +170,7 @@ func (s *StatementScope) evaluatePLExpression(
 		s.invocation.expression = node
 		defer func() { s.invocation.expression = node.parent; *node = plExpressionLive{} }()
 	}
-	s.sqlRoutineDemand().lexical = f
+	s.sqlRoutineDemand().lexical, s.sqlRoutineDemand().plTemplate = f, use
 	s.stmtStats.source = parser.PLExpressionSource(f.Program.Source, span.Start, span.End)
 	s.stmtStats.offset = span.Start.Offset
 	result, err := s.executePLExpressionQuery(f, statement, assignment)

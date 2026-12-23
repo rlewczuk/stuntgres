@@ -193,3 +193,21 @@ func TestReferencePLpgSQLConditionalDiagnostics(t *testing.T) {
 		})
 	})
 }
+
+// Several outputs, or one output of a procedure, take a datum of their own.
+func TestReferencePLpgSQLConditionalOutputRowDatum(t *testing.T) {
+	for _, tc := range []struct{ name, create, call, identity, variable string }{
+		{"function_two", "CREATE FUNCTION conditional_out(OUT a integer, OUT b integer)", "SELECT conditional_out() AS v", "conditional_out()", "4"},
+		{"function_one", "CREATE FUNCTION conditional_out(OUT a integer)", "SELECT conditional_out() AS v", "conditional_out()", "2"},
+		{"procedure_one", "CREATE PROCEDURE conditional_out(INOUT a integer)", "CALL conditional_out(1)", "conditional_out(integer)", "3"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plpgsqlScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
+				userOperatorExec(t, p, b, c, tc.create+" LANGUAGE plpgsql AS $$BEGIN CASE 1 WHEN 1/0 THEN NULL; END CASE; END$$")
+				want := fixture.ControlsReferenceDiagnostic("22012", "division by zero")
+				want.Context = "PL/pgSQL expression \"\"__Case__Variable_" + tc.variable + "__\" IN (1/0)\"\nPL/pgSQL function " + tc.identity + " line 1 at CASE"
+				plpgsqlError(t, p, c, tc.call, true, want)
+			})
+		})
+	}
+}

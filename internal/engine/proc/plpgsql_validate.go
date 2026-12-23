@@ -148,7 +148,6 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 	if !maps.Equal(formalBindings, p.Root.Bindings) || p.Root.Label != p.Function || len(p.Root.Declarations) != 0 {
 		return invalidPLProgram()
 	}
-	var diagnostics plDiagnosticDatums
 	found := p.Variables[p.FoundSlot]
 	if found.Name != "found" ||
 		found.Role != PLFoundSlot ||
@@ -166,7 +165,7 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 	c := plValidator{
 		p:              p,
 		d:              d,
-		diagnostics:    &diagnostics,
+		diagnostics:    newPLDiagnosticDatums(d, p.Procedure),
 		slot:           slot,
 		queries:        queries,
 		controls:       controls,

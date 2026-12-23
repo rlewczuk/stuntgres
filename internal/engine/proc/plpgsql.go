@@ -241,7 +241,6 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 	if definition.ReturnsSet {
 		returnPolicy = parser.PLReturnPolicy{Code: "42804", Message: "RETURN cannot have a parameter in function returning set"}
 	}
-	var diagnostics plDiagnosticDatums
 	outer := &PLBlock{Label: definition.Name, Bindings: make(map[string]int), FunctionScope: true, Control: &plControl{ID: 1}}
 	p.Root = outer
 	if definition.Invocation != OrdinaryInvocation {
@@ -318,7 +317,7 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 		definition:   definition,
 		procedure:    procedure,
 		returnPolicy: returnPolicy,
-		diagnostics:  &diagnostics,
+		diagnostics:  newPLDiagnosticDatums(definition, procedure),
 		nextControl:  nextControl,
 	}
 	r := plResolvers{collate: collate, resolve: resolve}

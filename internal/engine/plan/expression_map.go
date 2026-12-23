@@ -274,6 +274,36 @@ func MapLexicalChildren(
 	return node, false, nil
 }
 
+// MapCase maps the children of a CASE expression in the order ExpressionChildren
+// visits them, and copies the arms at the first change.
+func MapCase(e CaseExpr, child func(expr.Expr) (expr.Expr, bool, error)) (expr.Expr, bool, error) {
+	changed, err := mapSlots(child, &e.Test)
+	if err != nil {
+		return nil, false, err
+	}
+	var arms []CaseBranch
+	for i, arm := range e.Arms {
+		replaced, err := mapSlots(child, &arm.Test, &arm.Condition, &arm.Result)
+		if err != nil {
+			return nil, false, err
+		}
+		if replaced {
+			if arms == nil {
+				arms = append([]CaseBranch(nil), e.Arms...)
+			}
+			arms[i] = arm
+		}
+	}
+	replaced, err := mapSlots(child, &e.Otherwise)
+	if err != nil {
+		return nil, false, err
+	}
+	if arms != nil {
+		e.Arms = arms
+	}
+	return e, changed || replaced || arms != nil, nil
+}
+
 // mapSlots maps each slot in order, nil slots included, and stops at the first
 // error.
 func mapSlots(child func(expr.Expr) (expr.Expr, bool, error), slots ...*expr.Expr) (bool, error) {

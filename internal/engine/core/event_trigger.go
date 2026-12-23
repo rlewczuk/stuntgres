@@ -290,6 +290,9 @@ func (s *StatementScope) invokePLEventTrigger(d *catalog.Procedure, frame *proc.
 		return err
 	}
 	defer s.pushPLDiagnostic(identity)()
+	if err := s.refreshPLPresentation(); err != nil {
+		return err
+	}
 	return s.newPLRun(d, frame, read).EventTrigger()
 }
 

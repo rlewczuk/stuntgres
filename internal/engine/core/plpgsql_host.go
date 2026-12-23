@@ -21,7 +21,9 @@ type plHost struct {
 	run        *proc.PLRun
 	live       routineLive
 	expression plExpressionLive
-	identity   string // Captured invocation identity, not a callee's lexical scratch.
+	templates  *plTemplateSet // Retained expressions of the running program.
+	trigger    uint32         // OID of the firing trigger.
+	identity   string         // Captured invocation identity, not a callee's lexical scratch.
 	// Query-FOR adapters by nesting depth: the outermost is inline, nested
 	// ones are kept for reuse by later iterations of this invocation.
 	depth  int
@@ -78,7 +80,7 @@ func (h *plHost) ResultUsageName(usage sqltype.Usage) string {
 func (h *plHost) Evaluate(f *proc.PLFrame, q *parser.Select, at proc.PLOrigin) (sqltype.Value, sqltype.Usage, error) {
 	previous := h.setOrigin(at)
 	defer func() { h.live.origin = previous }()
-	value, usage, _, err := h.s.evaluatePLExpression(
+	value, usage, _, err := h.s.evaluatePLSite(
 		f,
 		q,
 		h.read,
@@ -174,7 +176,13 @@ func (h *plHost) EndException(c proc.PLCheckpoint, rollback bool, primary error)
 	if err != nil {
 		return err
 	}
-	return h.s.EndPLException(checkpoint, rollback, primary)
+	if err := h.s.EndPLException(checkpoint, rollback, primary); err != nil {
+		return err
+	}
+	if !rollback || h.Context().Err() != nil {
+		return nil // A cancelled body runs no handler.
+	}
+	return h.s.refreshPLPresentation()
 }
 
 func (h *plHost) OpenQuery(f *proc.PLFrame, in proc.PLInstruction) (proc.PLRows, error) {

@@ -14,6 +14,15 @@ type plDiagnosticDatums struct {
 	names  [3]parser.Identifier
 }
 
+func newPLDiagnosticDatums(d *Definition, procedure bool) *plDiagnosticDatums {
+	ledger := new(plDiagnosticDatums)
+	// Several outputs, or any output of a procedure, form a ROW before FOUND.
+	if outputs := len(d.OutputFormals); outputs > 1 || outputs == 1 && procedure {
+		ledger.extra++
+	}
+	return ledger
+}
+
 type plDiagnosticField struct {
 	parent int
 	name   string

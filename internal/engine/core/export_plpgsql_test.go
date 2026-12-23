@@ -6,8 +6,11 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -59,7 +62,7 @@ func ScopeAssignPLCursorTargets(x *StatementScope, run *proc.PLRun, f *proc.PLFr
 
 // ScopeEvaluatePLExpression calls x.evaluatePLExpression.
 func ScopeEvaluatePLExpression(x *StatementScope, f *proc.PLFrame, statement *parser.Select, read catalog.Read, assignment *analyze.PLAssignment, origin plNoticeOrigin) (sqltype.Value, sqltype.Usage, bool, error) {
-	return x.evaluatePLExpression(f, statement, read, assignment, parser.PLExpression{}, origin)
+	return x.evaluatePLExpression(f, statement, read, assignment, parser.PLExpression{}, origin, nil)
 }
 
 // ScopeInvokePLRoutine calls x.invokePLRoutine.
@@ -135,3 +138,88 @@ func ScopePLRuntimeError(x *StatementScope, err error, read catalog.Read, d *cat
 func ScopeRotatePLTransaction(x *StatementScope, commit, chain bool) error {
 	return x.rotatePLTransaction(commit, chain)
 }
+
+// PLSite evaluates expression sites of one frame as a running body does, with
+// the retained analyses of its routine.
+type PLSite struct {
+	host  *plHost
+	frame *proc.PLFrame
+}
+
+// NewPLSite enters a routine invocation over f. d may be nil.
+func NewPLSite(x *StatementScope, d *catalog.Procedure, f *proc.PLFrame, trigger uint32, read catalog.Read) *PLSite {
+	h := x.newPLRun(d, f, read).Host.(*plHost)
+	h.trigger = trigger
+	h.EnterRoutine()
+	return &PLSite{host: h, frame: f}
+}
+
+// Leave ends the invocation.
+func (p *PLSite) Leave() { p.host.LeaveRoutine() }
+
+// Evaluate evaluates statement through its retained analysis.
+func (p *PLSite) Evaluate(statement *parser.Select, action string) (sqltype.Value, error) {
+	value, _, err := p.host.Evaluate(p.frame, statement, proc.PLOrigin{Action: action})
+	return value, err
+}
+
+// Retained returns the retained expression and whether it needs no statement.
+func (p *PLSite) Retained(statement *parser.Select) (expr.Expr, bool) {
+	t := p.host.templates.templates[statement]
+	if t == nil {
+		return nil, false
+	}
+	return t.expression, t.direct
+}
+
+// Analysis identifies the retained analysis of statement.
+func (p *PLSite) Analysis(statement *parser.Select) *plTemplate {
+	return p.host.templates.templates[statement]
+}
+
+// RequireStatement makes a retained expression use the statement path.
+func (p *PLSite) RequireStatement(statement *parser.Select) {
+	t := *p.host.templates.templates[statement]
+	t.direct = false
+	p.host.templates.templates[statement] = &t
+}
+
+// Fill returns the retained expression over the frame's current values.
+func (p *PLSite) Fill(statement *parser.Select) (expr.Expr, error) {
+	return p.host.templates.templates[statement].fill(p.frame, nil)
+}
+
+// Bind analyzes statement afresh over the frame's current values.
+func (p *PLSite) Bind(statement *parser.Select) (expr.Expr, error) {
+	s := p.host.s
+	e := s.Engine()
+	e.Mu.Lock()
+	defer e.Mu.Unlock()
+	auth, err := s.RoutineAuthorizationLocked()
+	if err != nil {
+		return nil, err
+	}
+	b, err := analyze.DescribePL(s.executionContext(), e.AnalysisHost(s.Op), statement, AuthorityOf(auth), ids.ObjectRef{}, s.Input, nil, p.frame, nil)
+	if err != nil {
+		return nil, err
+	}
+	return b.Query.Root.(*plan.ProjectNode).Expressions[0], nil
+}
+
+// SameTemplates reports whether both invocations share their retained analyses.
+func (p *PLSite) SameTemplates(other *PLSite) bool {
+	return p.host.templates != nil && p.host.templates == other.host.templates
+}
+
+// SessionRetainsPLTemplates reports whether the session holds any.
+func SessionRetainsPLTemplates(s *session.Session) bool {
+	for _, retained := range PayloadOf(s).sqlRoutines {
+		if retained.plTemplates != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// SetScopeContext replaces the statement's execution context.
+func SetScopeContext(x *StatementScope, ctx context.Context) { x.run.invocation = ctx }

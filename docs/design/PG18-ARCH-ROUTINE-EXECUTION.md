@@ -138,6 +138,31 @@ Retain original SQL/body text, occurrence spans and parameter coordinate/type re
 
 Relevant DDL/type/catalog revisions, resolution/search_path changes and statistics changes cause the shared PREPARE-consistent reanalysis/replan. Merely creating a same-name object earlier in an unchanged search_path does **not**, by itself, promise automatic rebinding of a previously resolved reference. Do not lookup every name afresh each invocation, nor execute stale pointer storage after ALTER/DROP/epoch replacement. Ordinary authorization is reevaluated at execution; namespace USAGE retains AUTH's previously-looked-up statement caveat. Preparation stores no permission token and no persistent data snapshot, although snapshot-requiring semantic analysis can establish TX's higher-isolation pin. Generic/custom physical planning heuristics are not routine architecture obligations.
 
+**Simple PL expressions.** After the first evaluation of an expression that
+`plan.PLSimpleExpression` accepts, the session keeps its bound tree from before
+preflight (`core.plTemplate`). Every lexical input in the tree is a source
+reference (variable, record field by name, CASE search value, assignment target)
+without its value. Each evaluation validates the tree like a prepared statement
+and fills in the current values:
+
+- Trees belong to one compiled program, trigger OID and input collation. They
+  live in the session's routine analysis, which `DISCARD PLANS` and `DISCARD ALL`
+  drop; a DO block holds its own for one run. A replaced program drops them too.
+- They hold no value, frame, resolver, authority or snapshot. Input resolvers
+  are captured again and `EXECUTE` is checked on every evaluation.
+- An input of a new type causes a new analysis. So does a record field that
+  changed its type, is missing or has an unassigned record; the new analysis
+  reports any failure to read it.
+- Immutable expressions over builtin functions and types, without a domain
+  conversion or assignment target, run in the enclosing scope
+  (`core/plpgsql_direct.go`). All others run as a statement over the filled
+  tree, which gives them their snapshot and volatility policy.
+- DDL in the session's own open transaction causes a new analysis.
+- A direct expression and every value conversion read the settings, identity and
+  catalog input resolvers of the scope. A nested command refreshes them on
+  return; `refreshPLPresentation` does so on entry to the body, after an
+  exception rollback and after `COMMIT` or `ROLLBACK`.
+
 For an exact DEFAULT occurrence already prepared by successful protocol Bind,
 the existing accepted binding may retain only its owned immutable typed scalar
 recipe and original occurrence/source/dependency provenance. Authenticated paired

@@ -146,7 +146,10 @@ func (s *StatementScope) rotatePLTransaction(commit, chain bool) error {
 		p.Transaction = s.TxRef
 		p.Retired = false
 	}
-	return drainCursorCleanup(t, s.executionContext(), s)
+	if err := drainCursorCleanup(t, s.executionContext(), s); err != nil {
+		return err
+	}
+	return s.refreshPLPresentation()
 }
 
 // A procedural boundary can restore settings while keeping the same admitted

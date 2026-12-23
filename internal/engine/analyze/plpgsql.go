@@ -32,7 +32,15 @@ func (b *Binder) plLocal(names []string, pos parser.Position) (expr.Expr, bool, 
 		if variable.Record {
 			usage = value.Type().Usage()
 		}
-		var node expr.Expr = plan.PLLocalExpr{Info: b.Info(usage, pos, expr.Properties{ParameterDependent: true}), Value: value}
+		source := plan.PLLocalSource{Kind: plan.PLVariableSource, Slot: slot}
+		if variable.Record && count < len(names) {
+			source.Kind, source.Field = plan.PLRecordFieldSource, names[count]
+		}
+		var node expr.Expr = plan.PLLocalExpr{
+			Info:   b.Info(usage, pos, expr.Properties{ParameterDependent: true}),
+			Value:  value,
+			Source: source,
+		}
 		for _, field := range names[count:] {
 			typ := node.ResultUsage().Type.BaseType()
 			found := false
@@ -92,7 +100,11 @@ func (b *Binder) Column(raw parser.ColumnExpr) (expr.Expr, error) {
 		if !search.Usage.Valid() || search.Value.Type() != search.Usage.Type {
 			return nil, fmt.Errorf("stuntgres: inactive private PL search binding")
 		}
-		return plan.PLLocalExpr{Info: b.Info(search.Usage, raw.Pos, expr.Properties{ParameterDependent: true}), Value: search.Value}, nil
+		return plan.PLLocalExpr{
+			Info:   b.Info(search.Usage, raw.Pos, expr.Properties{ParameterDependent: true}),
+			Value:  search.Value,
+			Source: plan.PLLocalSource{Kind: plan.PLSearchSource, Slot: slot},
+		}, nil
 	}
 	names := make([]string, len(raw.Name.Parts))
 	for i, p := range raw.Name.Parts {

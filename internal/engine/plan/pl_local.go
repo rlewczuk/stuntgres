@@ -6,12 +6,32 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// PLLocalSourceKind names the activation state a PL lexical input reads.
+type PLLocalSourceKind uint8
+
+const (
+	PLDetachedSource    PLLocalSourceKind = iota // A value without a lexical source.
+	PLVariableSource                             // The variable in Slot.
+	PLRecordFieldSource                          // Field of the record variable in Slot.
+	PLSearchSource                               // The CASE search value in Slot.
+	PLAssignmentSource                           // The current value of the assignment target.
+)
+
+// PLLocalSource says where a retained expression finds the input again. It
+// holds no frame pointer and no value.
+type PLLocalSource struct {
+	Kind  PLLocalSourceKind
+	Slot  int
+	Field string
+}
+
 // PLLocalExpr is a reached expression's immutable lexical input. It owns no
 // frame pointer and cannot keep a closed activation alive. Values are immutable;
-// the next reached expression binds against its own current slot/record shape.
+// every reached expression reads its own current slot/record shape.
 type PLLocalExpr struct {
 	expr.Info
-	Value sqltype.Value
+	Value  sqltype.Value
+	Source PLLocalSource
 }
 
 func (e PLLocalExpr) Eval(ctx expr.Context) (sqltype.Value, error) {

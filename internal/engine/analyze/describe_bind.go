@@ -329,6 +329,6 @@ func describe(
 			}
 		}
 	}
-	b.Resolvers = newResolverInputs(binder.Input)
+	b.Resolvers = NewResolverInputs(binder.Input)
 	return b, nil
 }

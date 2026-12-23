@@ -110,8 +110,8 @@ type ResolverInputs struct {
 	EnumMemberSafe     func(sqltype.ID, int64) bool
 }
 
-// newResolverInputs captures every statement input resolver of input.
-func newResolverInputs(input sqltype.InputEnvironment) ResolverInputs {
+// NewResolverInputs captures every statement input resolver of input.
+func NewResolverInputs(input sqltype.InputEnvironment) ResolverInputs {
 	return ResolverInputs{
 		Regclass:           input.Regclass,
 		Regtype:            input.Regtype,

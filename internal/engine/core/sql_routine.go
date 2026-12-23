@@ -36,6 +36,7 @@ type sqlRoutineAnalysis struct {
 	plDiagnostic   string
 	signature      proc.InvocationSignature
 	plSpecialized  *catalog.Procedure
+	plTemplates    *plRetainedTemplates // Simple expressions of the last compiled PL program.
 	activation     *proc.Definition
 }
 

@@ -80,6 +80,9 @@ or mismatched slots as errors. Statement slots on `StatementScope` are typed.
   body, never installed. `BeginPLException` saves pending state through
   `checkpointPending`; `EndPLException` restores it on rollback and
   `resetPLSegment` clears it at a transaction boundary.
+- `plpgsql_template.go`, `plpgsql_retained.go` and `plpgsql_direct.go` reuse the
+  analysis of simple PL expressions; the contract is in
+  [PG18-ARCH-ROUTINE-EXECUTION §5.1](../../../docs/design/PG18-ARCH-ROUTINE-EXECUTION.md).
 - A field belongs to a container exactly when its operations apply to all of it.
   Add a field to `lexicalState` only if a nested routine body must not see the
   caller's value, and to `pendingState` only if exception rollback must undo it

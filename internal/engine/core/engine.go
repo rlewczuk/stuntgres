@@ -712,6 +712,9 @@ func (e *Engine) describeScoped(
 	if routine.binding != nil {
 		return *routine.binding, nil
 	}
+	if routine.plTemplate != nil {
+		return e.describePLTemplateLocked(scope, stmt.(*parser.Select), auth, routine.plTemplate)
+	}
 	if routine.lexical != nil {
 		return analyze.DescribePL(
 			scope.executionContext(),
