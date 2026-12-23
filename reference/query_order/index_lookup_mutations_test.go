@@ -169,6 +169,7 @@ func TestReferenceIndexLookupMutationTransactions(t *testing.T) {
 					defer run(c, "DROP TABLE look", 0)
 					run(c, "INSERT INTO look SELECT i, 'k' || i % 4, i FROM generate_series(1, 40) AS g(i)", 40)
 					run(c, "CREATE INDEX ON look (k)", 0)
+					run(c, "CREATE INDEX ON look (n, id)", 0)
 					run(c, "ANALYZE look", 0)
 					run(c, "BEGIN ISOLATION LEVEL "+isolation, 0)
 					defer run(c, "ROLLBACK", 0)
@@ -187,6 +188,20 @@ func TestReferenceIndexLookupMutationTransactions(t *testing.T) {
 								oracle.mutate(t, p, b, c, fmt.Sprint(isolation, step, key, statement), index, statement, key)
 							}
 						}
+						for _, tc := range []struct{ statement, index string }{
+							{"UPDATE look SET n = -n WHERE id BETWEEN 3 AND 14 RETURNING id || ' ' || n", "look_pkey"},
+							{"UPDATE look SET id = id + 1000 WHERE id > 36 RETURNING id::text", "look_pkey"},
+							{"DELETE FROM look WHERE id = ANY ('{1,2,9,13,100,101,102,200}') RETURNING id || ' ' || n", "look_pkey"},
+							{"UPDATE look SET k = 'k1' WHERE k IN ('k2', 'new', NULL) RETURNING id || k", "look_k_idx"},
+							{"UPDATE look SET k = 'k4' WHERE k > 'k1' RETURNING id || k", "look_k_idx"},
+							{"DELETE FROM look WHERE k IS NULL RETURNING id::text", "look_k_idx"},
+							{"DELETE FROM look WHERE (n, id) > (30, 30) RETURNING id || ' ' || n", "look_n_id_idx"},
+						} {
+							if index == "" {
+								tc.index = ""
+							}
+							oracle.mutate(t, p, b, c, fmt.Sprint(isolation, step, tc.statement), tc.index, tc.statement)
+						}
 					}
 					check("look_k_idx")
 					run(c, "INSERT INTO look VALUES (100, 'k1', 0), (101, 'new', 0)", 2)
@@ -194,6 +209,7 @@ func TestReferenceIndexLookupMutationTransactions(t *testing.T) {
 					run(c, "UPDATE look SET n = n + 1000 WHERE id IN (1, 5, 100)", 3) // The key stays.
 					run(c, "UPDATE look SET k = 'k1' WHERE id IN (2, 6, 101)", 3)
 					run(c, "UPDATE look SET k = 'k2' WHERE id = 9", 1)
+					run(c, "UPDATE look SET k = NULL WHERE id IN (3, 7)", 2)
 					run(c, "DELETE FROM look WHERE id IN (13, 14, 100)", 3)
 					check("look_k_idx")
 					run(c, "SAVEPOINT s", 0)

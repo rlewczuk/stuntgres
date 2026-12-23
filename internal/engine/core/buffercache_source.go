@@ -45,29 +45,42 @@ func (r *logicalBufferRead) Open() {
 	if s.Op == nil || s.Op.Session == nil || s.Engine() != e || EngineOf(s.Op.Session) != e || s.Op.Session.SessionToken != r.owner || s.Active() != nil {
 		return
 	}
-	valid, resident := r.openLocked()
-	if valid {
-		v := statistics.StatementCounters{SharedRead: 1}
-		if resident {
-			v.SharedRead, v.SharedHit = 0, 1
-		}
-		s.stmtStats.recordStatementCounters(v)
+	if valid, hits, reads := r.openLocked(1); valid {
+		s.stmtStats.recordStatementCounters(statistics.StatementCounters{SharedHit: hits, SharedRead: reads})
 	}
 }
 
 // Engine.Mu is held. The cache returns the atomic resident-before-touch outcome;
 // the capture mutex is released before invoking settings or statistics owners.
-func (r *logicalBufferRead) openLocked() (valid, resident bool) {
-	valid, resident = r.openCacheLocked()
+// The page is accessed several times in a row. After the first access it stays
+// resident, unless the cache did not admit it.
+func (r *logicalBufferRead) openLocked(accesses int64) (valid bool, hits, reads int64) {
+	valid, resident := r.openCacheLocked()
 	if !valid {
-		return false, false
+		return false, 0, 0
+	}
+	if resident {
+		hits = 1
+	} else {
+		reads = 1
+	}
+	r.mu.Lock()
+	cached := r.entry != nil
+	for range min(accesses-1, 5) { // Usage saturates.
+		r.cache.touch(r.entry)
+	}
+	r.mu.Unlock()
+	if cached {
+		hits += accesses - 1
+	} else {
+		reads += accesses - 1
 	}
 	// Cache leaf is released before settings or provider authority is entered.
 	if r.op != nil && !r.op.Released {
 		_, _, policy := r.op.EffectiveSettings().StatsConfiguration()
-		PayloadOf(r.op.Session).statsWriter.IndexBlock(&r.engine.Statistics, statistics.Key{Object: r.ref, Category: statistics.Relation}, policy, resident)
+		PayloadOf(r.op.Session).statsWriter.IndexBlocks(&r.engine.Statistics, statistics.Key{Object: r.ref, Category: statistics.Relation}, policy, hits, reads)
 	}
-	return true, resident
+	return true, hits, reads
 }
 
 // Engine.Mu is held. This cache-only half is safe for a qualified worker: no

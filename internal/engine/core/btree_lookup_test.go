@@ -3,6 +3,7 @@ package core_test
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -132,7 +133,29 @@ func TestBtreeLookupProbe(t *testing.T) {
 	e, s := btreeLookupEngine(t, "CREATE TABLE bl(id int, a int, b text)",
 		"INSERT INTO bl SELECT i, nullif(i % 5, 4), nullif('v' || i % 3, 'v2') FROM generate_series(1, 60) i",
 		"DELETE FROM bl WHERE id % 11 = 0", "SET enable_seqscan = off")
-	for _, order := range []string{"a, b", "a DESC, b DESC", "a NULLS FIRST, b DESC NULLS LAST", "a DESC NULLS LAST, b NULLS FIRST"} {
+	wide := "1,2" // Too long for one search for each combination with a second list.
+	for i := range 600 {
+		wide += fmt.Sprint(",", i-590)
+	}
+	predicates := []string{"a = 1", "a = 1 AND b = 'v1'", "a = 3 AND b = 'v0'", "a = 77", "a = NULL",
+		"a IS NULL", "a IS NOT NULL", "a IS NULL AND b IS NULL", "a IS NULL AND b > 'v0'", "a IS NULL AND a = 1",
+		"a = 1 AND b IS NOT NULL", "b = 'v1' AND a IS NOT NULL", "a >= 1 AND b = 'v1'"}
+	for _, end := range []string{"0", "2", "3", "-1", "9", "99999999999", "-99999999999", "NULL"} {
+		for _, operator := range []string{"<", "<=", ">", ">="} {
+			predicates = append(predicates, "a "+operator+" "+end, end+" "+operator+" a", "(a, b) "+operator+" ("+end+", 'v0')")
+		}
+	}
+	for _, operator := range []string{"<", "<=", ">", ">="} {
+		predicates = append(predicates, "a = 1 AND b "+operator+" 'v0'", "(a, b) "+operator+" (1, NULL)", "(1, 'v0') "+operator+" (a, b)",
+			"(a, id) "+operator+" (1, 30)", "a IN (1, 3) AND b "+operator+" 'v0'", "(a, b) "+operator+" (2, 'v0') AND a < 3")
+	}
+	predicates = append(predicates, "a BETWEEN 1 AND 2", "a > 1 AND a < 2", "a > 2 AND a < 1", "a > 0 AND a > 1 AND a >= 0 AND a <= 3 AND a < 3",
+		"a = 1 AND a = 2", "a = 1 AND a > 0 AND a < 5", "a = 1 AND a > 1", "a IN (3, 1, NULL, 1, 77)", "a IN (NULL, NULL)", "a = ANY ('{}')",
+		"a = ANY ('{{3,1},{NULL,0}}')", "a = ANY (NULL::int[])", "a IN (99999999999, 1)", "a IN (99999999999, 88888888888)",
+		"a IN (1, 2, 3) AND b IN ('v1', 'v0')", "a IN (0, 1, 2) AND a IN (2, 1, 5) AND a <> 2", "a IN (0, 1) AND (a, b) > (0, 'v0')",
+		"a = ANY (string_to_array('"+wide+"', ',')::int[]) AND b IN ('v0', 'v1') AND b >= 'v1'",
+		"a = ANY ('{1,2}'::int[] || 7) AND b IS NULL", "a IN (1, 2) AND b IS NULL")
+	for _, order := range []string{"a, b", "a DESC, b DESC", "a NULLS FIRST, b DESC NULLS LAST", "a DESC NULLS LAST, b NULLS FIRST", "a DESC, b DESC NULLS LAST"} {
 		statsFunctionExec(t, s, "DROP INDEX IF EXISTS bl_ab", "CREATE INDEX bl_ab ON bl("+order+")")
 		for _, change := range []string{
 			"SELECT 1",
@@ -148,7 +171,7 @@ func TestBtreeLookupProbe(t *testing.T) {
 				for _, q := range strings.Split(change, ";") {
 					statsFunctionExec(t, s, q)
 				}
-				for _, predicate := range []string{"a = 1", "a = 1 AND b = 'v1'", "a = 3 AND b = 'v0'", "a = 77", "a = NULL"} {
+				for _, predicate := range predicates {
 					t.Run(predicate, func(t *testing.T) {
 						q, source, release := indexStatsCapture(t, e, s, "SELECT id FROM bl WHERE "+predicate)
 						defer release() // An open command would block the ROLLBACK.
@@ -199,6 +222,19 @@ func TestBtreeLookupFilter(t *testing.T) {
 		{"SELECT id FROM bl WHERE id = NULL::int", "bl_pkey", 0, 0, 0, 0},
 		{"SELECT id FROM bl WHERE id = 99999999999", "bl_pkey", 1, 0, 0, 0},
 		{"SELECT id FROM void WHERE id = 1", "void_pkey", 1, 0, 0, 0},
+		{"SELECT id FROM bl WHERE id >= 2", "bl_pkey", 1, 2, 2, 2},
+		{"SELECT id FROM bl WHERE id > 1 AND id < 3", "bl_pkey", 1, 1, 1, 1},
+		{"SELECT id FROM bl WHERE id > 2 AND id < 2", "bl_pkey", 0, 0, 0, 0}, // Proved empty beforehand.
+		{"SELECT id FROM bl WHERE id > 2 AND id < 2 + 0 * length(current_setting('port'))", "bl_pkey", 1, 0, 0, 0},
+		{"SELECT id FROM bl WHERE id > 99999999999", "bl_pkey", 1, 0, 0, 0},
+		{"SELECT id FROM bl WHERE id > NULL::int", "bl_pkey", 0, 0, 0, 0},
+		{"SELECT id FROM bl WHERE id IS NULL", "bl_pkey", 1, 0, 0, 0},
+		{"SELECT id FROM bl WHERE id IS NOT NULL", "bl_pkey", 1, 3, 3, 3},
+		{"SELECT id FROM bl WHERE id IN (3, 1, 3, NULL, 7)", "bl_pkey", 3, 2, 2, 2},
+		{"SELECT id FROM bl WHERE id IN (3, 1) AND b = 1", "bl_pkey", 2, 2, 2, 1},
+		{"SELECT id FROM bl WHERE id = ANY ('{}')", "bl_pkey", 0, 0, 0, 0},
+		{"SELECT id FROM bl WHERE id = ANY ('{NULL}')", "bl_pkey", 0, 0, 0, 0},
+		{"SELECT id FROM bl WHERE id = ANY (NULL::int[])", "bl_pkey", 0, 0, 0, 0},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
 			key := statistics.Key{Object: enginetest.RoleTableRef(t, e, tc.index)}
@@ -228,16 +264,22 @@ func TestBtreeLookupTarget(t *testing.T) {
 	statsFunctionRetire(t, s)
 	for _, tc := range []struct {
 		before, query  string
+		searches       int64
 		count          int64
 		reads, fetches int64
 		heap           int64 // Reads of the table.
 	}{
-		{query: "UPDATE bl SET b = 9 WHERE id = 2", count: 1, reads: 1, fetches: 1, heap: 1},
-		{query: "UPDATE bl SET b = 9 WHERE id = 7"},
-		{query: "DELETE FROM bl WHERE id = 2 AND b = 7", reads: 1, fetches: 1, heap: 1},
+		{query: "UPDATE bl SET b = 9 WHERE id = 2", searches: 1, count: 1, reads: 1, fetches: 1, heap: 1},
+		{query: "UPDATE bl SET b = 9 WHERE id = 7", searches: 1},
+		{query: "DELETE FROM bl WHERE id = 2 AND b = 7", searches: 1, reads: 1, fetches: 1, heap: 1},
 		// The transaction's own rows are considered, but the index does not hold them.
-		{before: "INSERT INTO bl VALUES(4,4),(5,5)", query: "UPDATE bl SET b = 9 WHERE id = 2", count: 1, reads: 1, fetches: 1, heap: 1},
-		{before: "INSERT INTO bl VALUES(4,4),(5,5)", query: "DELETE FROM bl WHERE id = 4", count: 1, heap: 1},
+		{before: "INSERT INTO bl VALUES(4,4),(5,5)", query: "UPDATE bl SET b = 9 WHERE id = 2", searches: 1, count: 1, reads: 1, fetches: 1, heap: 1},
+		{before: "INSERT INTO bl VALUES(4,4),(5,5)", query: "DELETE FROM bl WHERE id = 4", searches: 1, count: 1, heap: 1},
+		{query: "UPDATE bl SET b = 9 WHERE id IN (1, 3, 8)", searches: 3, count: 2, reads: 2, fetches: 2, heap: 1},
+		{query: "DELETE FROM bl WHERE id > 1", searches: 1, count: 2, reads: 2, fetches: 2, heap: 1},
+		{query: "UPDATE bl SET b = 9 WHERE id > 2 AND id < 2", searches: 1},
+		// Own rows that miss the condition are not read.
+		{before: "INSERT INTO bl VALUES(4,4),(5,5)", query: "DELETE FROM bl WHERE id > 5", searches: 1},
 	} {
 		t.Run(tc.before+"/"+tc.query, func(t *testing.T) {
 			s := enginetest.StartSession(t, e, nil)
@@ -254,7 +296,7 @@ func TestBtreeLookupTarget(t *testing.T) {
 			after, heap := e.Statistics.Read(keys[0]), e.Statistics.Read(keys[1])
 			got := [5]int64{after.IndexScans - index.IndexScans, after.IndexEntries - index.IndexEntries, after.IndexFetches - index.IndexFetches,
 				after.BlocksFetched - index.BlocksFetched, heap.BlocksFetched - table.BlocksFetched}
-			if want := [5]int64{1, tc.reads, tc.fetches, 1, tc.heap}; got != want {
+			if want := [5]int64{tc.searches, tc.reads, tc.fetches, tc.searches, tc.heap}; got != want {
 				t.Fatalf("counted %v, want %v", got, want)
 			}
 			if heap.SeqScans != table.SeqScans || heap.SeqTuples != table.SeqTuples {
@@ -280,6 +322,7 @@ func TestBtreeLookupParallel(t *testing.T) {
 		parallel bool
 	}{
 		{"SELECT n FROM bl WHERE id = 7", false},
+		{"SELECT n FROM bl WHERE id > 4990", false},
 		{"SELECT total(n) FROM bl WHERE id = 7", false},
 		{"SELECT n FROM bl WHERE n = 7", true},
 		{"SELECT total(n) FROM bl WHERE n > 7", true},

@@ -24,6 +24,7 @@ func TestReferenceIndexLookupTransactions(t *testing.T) {
 					defer run(c, "DROP TABLE look", 0)
 					run(c, "INSERT INTO look SELECT i, 'k' || i % 4, i, NULL FROM generate_series(1, 40) AS g(i)", 40)
 					run(c, "CREATE INDEX ON look (k)", 0)
+					run(c, "CREATE INDEX ON look (n DESC, id DESC)", 0)
 					run(c, "ANALYZE look", 0)
 
 					run(c, "BEGIN ISOLATION LEVEL "+isolation, 0)
@@ -43,6 +44,12 @@ func TestReferenceIndexLookupTransactions(t *testing.T) {
 						for _, id := range []int{1, 2, 3, 4, 5, 6, 100, 101, 102, 200} {
 							oracle.compare(t, p, b, c, fmt.Sprint(isolation, step, id), "SELECT id || k || n FROM look WHERE id = $1", id)
 						}
+						for _, where := range []string{
+							"id > 90", "id BETWEEN 3 AND 14", "id <= 6 AND id > 1", "k > 'k2'", "k <= 'k1'", "k IS NULL", "k IS NOT NULL AND id < 9",
+							"k IN ('k1', 'new', NULL)", "id = ANY ('{1,2,9,13,100,101,102,200}')", "k = 'k1' AND id >= 6", "(n, id) > (9, 9)", "(n, id) <= (10, 9)",
+						} {
+							oracle.compare(t, p, b, c, fmt.Sprint(isolation, step, where), "SELECT id || ' ' || n || coalesce(k, '-') FROM look WHERE "+where)
+						}
 					}
 					check()
 					run(c, "INSERT INTO look VALUES (100, 'k1', 0, 'own'), (101, 'new', 0, 'own')", 2)
@@ -52,6 +59,7 @@ func TestReferenceIndexLookupTransactions(t *testing.T) {
 					run(c, "UPDATE look SET k = 'k1', note = 'moved' WHERE id IN (2, 6, 101)", 3)
 					check()
 					run(c, "UPDATE look SET k = 'k2' WHERE id = 9", 1)
+					run(c, "UPDATE look SET k = NULL WHERE id IN (7, 11)", 2)
 					run(c, "DELETE FROM look WHERE id IN (13, 14, 100)", 3)
 					check()
 					run(c, "SAVEPOINT s", 0)

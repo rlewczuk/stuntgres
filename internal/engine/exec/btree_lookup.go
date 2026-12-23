@@ -9,11 +9,9 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/settings"
 	"stuntgres/internal/engine/statistics"
 	"stuntgres/internal/engine/storage"
-	"stuntgres/internal/sqltype"
 )
 
 // BtreeLookupCapture is the B-tree indexes of a heap source whose roots cover
@@ -117,6 +115,7 @@ type btreeProbe struct {
 	ordinals []int // Ascending ordinals of the source, its own rows included.
 	access   statistics.IndexAccess
 	ref      ids.ObjectRef
+	searches int
 	lease    SourceReadLease // Nil if the index was not searched.
 }
 
@@ -126,9 +125,7 @@ func btreeLookupCandidates(ctx context.Context, source *Source, lookup plan.Btre
 	if probe == nil {
 		return nil, err
 	}
-	if probe.lease != nil {
-		probe.lease.Open()
-	}
+	probe.openSearches(nil)
 	return &candidateSelection{BtreeRangeName: probe.name, Simple: true, Occurrences: probe.ordinals, Index: probe.ref, Access: probe.access}, err
 }
 
@@ -146,158 +143,22 @@ func probeBtreeLookup(ctx context.Context, source *Source, lookup plan.BtreeLook
 		name: lookup.Index.Name(), ordinals: []int{},
 		ref: source.Ref.Domain().Ref(source.Ref.Epoch, lookup.Index.Address()),
 	}
-	probe := btreeLookupProbe{keys: lookup.Index.SQLIndex.Keys}
-	searchable, absent := true, false
-	for i, condition := range lookup.Conditions {
-		value, err := condition.Probe.Eval(evaluation)
-		if err != nil {
-			return nil, ctx.Err()
-		}
-		if value.IsNull() {
-			searchable = false // PostgreSQL does not start such a search either.
-			continue
-		}
-		value, fits, err := btreeLookupValue(condition.Key.Type, value)
-		if err != nil {
-			return nil, ctx.Err()
-		}
-		absent = absent || !fits
-		ordering, err := routine.BindIndexOrdering(source.View.Catalog(), condition.Key, probe.keys[i].Class)
-		if err != nil {
-			return nil, ctx.Err()
-		}
-		probe.values, probe.orderings = append(probe.values, value), append(probe.orderings, ordering)
-	}
-	entries := 0
-	if searchable && !absent {
-		ordinals, count, err := probe.occurrences(ctx, source, index.Root)
-		if err != nil || ordinals == nil {
-			return nil, ctx.Err()
-		}
-		selected.ordinals, entries = ordinals, count
-	}
-	if searchable {
-		if host := source.LiveHost(); host != nil {
-			selected.access = host.CaptureIndexAccess(selected.ref)
-		}
-		selected.lease = index.ReadLease
-		selected.access.Record(1, int64(entries), 0)
-	}
-	return selected, ctx.Err()
-}
-
-// btreeLookupValue gives value the type of the key. An integer outside the
-// range of the key fits no entry.
-func btreeLookupValue(key *sqltype.Descriptor, value sqltype.Value) (converted sqltype.Value, fits bool, err error) {
-	switch {
-	case value.Type() == key:
-		return value, true, nil
-	case plan.BtreeLookupInteger(key):
-		n, err := value.Integer()
-		if err != nil {
-			return sqltype.Value{}, false, err
-		}
-		converted, err = sqltype.Integer(key, n)
-		return converted, err == nil, nil
-	}
-	text, err := value.Text()
+	search, err := newBtreeSearch(ctx, source, lookup, evaluation)
 	if err != nil {
-		return sqltype.Value{}, false, err
+		return nil, ctx.Err()
 	}
-	return sqltype.String(key, text), true, nil
-}
-
-// btreeLookupProbe is the wanted values of the first keys, none of them NULL.
-type btreeLookupProbe struct {
-	keys      []catalog.IndexKey
-	values    []sqltype.Value
-	orderings []sqltype.IndexComparison
-}
-
-// compare orders entry against the probe; false means an unusable entry.
-func (p *btreeLookupProbe) compare(ctx context.Context, entry *storage.IndexEntry) (int, bool, error) {
-	if len(entry.Keys) != len(p.keys) {
-		return 0, false, nil
+	if search == nil {
+		return selected, ctx.Err()
 	}
-	for i, want := range p.values {
-		key := entry.Keys[i]
-		if key.Type() != want.Type() {
-			return 0, false, nil
-		}
-		if key.IsNull() {
-			if p.keys[i].NullsFirst {
-				return -1, true, nil
-			}
-			return 1, true, nil
-		}
-		c, err := p.orderings[i].Compare(ctx, key, want, sqltype.InputEnvironment{})
-		if err != nil {
-			return 0, false, err
-		}
-		if c != 0 {
-			if p.keys[i].Desc {
-				c = -c
-			}
-			return c, true, nil
-		}
+	if err := search.run(ctx, index.Root); err != nil {
+		return nil, ctx.Err()
 	}
-	return 0, true, nil
-}
-
-// search returns the first entry from lo that is not before the probe, or not
-// equal to it when after is set.
-func (p *btreeLookupProbe) search(ctx context.Context, entries []storage.IndexEntry, lo int, after bool) (int, bool, error) {
-	hi := len(entries)
-	for lo < hi {
-		if err := ctx.Err(); err != nil {
-			return 0, false, err
-		}
-		mid := lo + (hi-lo)/2
-		c, ok, err := p.compare(ctx, &entries[mid])
-		if err != nil || !ok {
-			return 0, false, err
-		}
-		if c < 0 || after && c == 0 {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
+	selected.ordinals, selected.searches, selected.lease = search.ordinals, max(1, search.searches), index.ReadLease
+	if host := source.LiveHost(); host != nil {
+		selected.access = host.CaptureIndexAccess(selected.ref)
 	}
-	return lo, true, nil
-}
-
-// occurrences returns the visible ordinals of the equal entries and all of the
-// statement's own rows, in source order, and the number of equal entries. Nil
-// ordinals mean that the root does not describe the source.
-func (p *btreeLookupProbe) occurrences(ctx context.Context, source *Source, root *storage.IndexRoot) ([]int, int, error) {
-	lo, ok, err := p.search(ctx, root.Entries, 0, false)
-	if err != nil || !ok {
-		return nil, 0, err
-	}
-	hi, ok, err := p.search(ctx, root.Entries, lo, true)
-	if err != nil || !ok {
-		return nil, 0, err
-	}
-	own := source.ownOrdinals()
-	ordinals := make([]int, 0, hi-lo+len(own))
-	for i := lo; i < hi; i++ {
-		if err := ctx.Err(); err != nil {
-			return nil, 0, err
-		}
-		entry := &root.Entries[i]
-		if entry.Position < 0 || entry.Position >= len(source.Heap.Committed) {
-			return nil, 0, nil
-		}
-		if row := &source.Heap.Committed[entry.Position]; row.Row != entry.Row || row.Version != entry.Version {
-			return nil, 0, nil
-		}
-		if ordinal, visible := source.committedOrdinal(entry.Position, own); visible {
-			ordinals = append(ordinals, ordinal)
-		}
-	}
-	ordinals = append(ordinals, own...)
-	slices.Sort(ordinals)
-	return ordinals, hi - lo, nil
+	selected.access.Record(int64(selected.searches), int64(search.entries), 0)
+	return selected, ctx.Err()
 }
 
 // inIndexRoots reports whether published index roots may hold the row. The

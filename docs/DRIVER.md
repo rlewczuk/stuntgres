@@ -925,7 +925,7 @@ nothing. Usage saturation at five does not cap cumulative hits. Counts follow
 effective `track_counts` at the event, independently of timing settings.
 Disabling counts does not disable actual cache touches: an eligible cold access
 with counts off warms the page without a delta; the next counts-on access is a
-hit. A B-tree equality lookup touches its index once for each search, also in an
+hit. A B-tree lookup touches its index once for each search, also in an
 explicit transaction. Native hash/bloom candidate capture currently requires an
 implicit statement with no private catalog; in explicit transactions these methods
 use their existing heap fallback, even with `enable_seqscan=off`. A fallback does

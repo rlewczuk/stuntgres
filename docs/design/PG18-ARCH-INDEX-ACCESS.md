@@ -193,7 +193,7 @@ A REPEATABLE READ or SERIALIZABLE snapshot keeps the rows of its first statement
 
 ### Rows of the transaction itself
 
-Index roots contain committed rows only. All own and staged rows of the table are therefore always proposed and the filter decides. This costs `p` filter evaluations; a transaction that writes many rows and then looks up single ones pays for it. That is accepted until a measurement shows a need; `dml/private_unique_keys.go` is the model for an index over own rows.
+Index roots contain committed rows only. The index conditions are therefore tested on every own and staged row of the table, and the matching ones are proposed. This costs `p` tests; a transaction that writes many rows and then looks up single ones pays for it. That is accepted until a measurement shows a need; `dml/private_unique_keys.go` is the model for an index over own rows.
 
 A committed row that the transaction replaced or deleted is still in the root. The mapping from position to source drops it.
 
@@ -206,8 +206,7 @@ An own replacement takes the place of its predecessor in `Heap.Visible`, with a 
 | the transaction changed the definition of the table or one of its indexes | stays |
 | repaired heaps (`pg_surgery`: a header stamp or additional rows) | stays |
 | the index is not ready, not valid or not live | stays |
-| the filter contains a volatile function | INDEX-SCAN-BTREE |
-| the key is a domain, enum, array, range or composite, `xid8` (the xid path reads it), a network type or any other type that `btreeLookupTypes` (`plan/btree_lookup.go`) does not list; or the two sides have different types that are not both integers, such as `date` and `timestamp` | INDEX-SCAN-BTREE |
+| the key is a domain, enum, array, range or composite, `xid8` (the xid path reads it), a network type or any other type that `btreeLookupTypes` (`plan/btree_lookup.go`) does not list; or the two sides have different types that are not both integers, such as `date` and `timestamp` | INDEX-KEY-TYPES |
 | snapshot older than the last commit to the table | HEAP-LAZY-VISIBILITY |
 | partitioned and inherited tables, row security | INDEX-SCAN-SOURCES |
 
@@ -215,7 +214,7 @@ An own replacement takes the place of its predecessor in `Heap.Visible`, with a 
 
 - **Serializable:** `SerializableReadLocked` registers coverage of the whole relation when the data view is captured, before a path is chosen. This stays, as [PG18-ARCH-SERIALIZABILITY](PG18-ARCH-SERIALIZABILITY.md) § 4 requires. False positives remain as they are.
 - **Row security:** policies are evaluated before user conjuncts. An index condition from the user's filter decides which rows reach the policy, so its operator must be leakproof. Conditions from the policy itself need no such test.
-- **Errors:** conjuncts on rows that the index skips are not evaluated and raise nothing, as in PostgreSQL. On proposed rows the filter is evaluated in its present order. When a probe value raises an error, the full scan evaluates it again, so a function that raises a notice before the error raises that notice twice.
+- **Errors and volatile functions:** a B-tree path proposes only rows that satisfy all its index conditions, also those on later keys that do not narrow the search. Conjuncts on other rows are not evaluated: they raise nothing and have no effects, as in PostgreSQL. On proposed rows the filter is evaluated in its present order. When a probe value raises an error, the full scan evaluates it again, so a function that raises a notice before the error raises that notice twice.
 
 ## 7. Structures
 
@@ -268,10 +267,10 @@ PostgreSQL still reads a B-tree through a bitmap scan when only `enable_indexsca
 
 | Counter | B-tree path |
 |---|---|
-| `idx_scan` | one for each search; also in explicit transactions, also without a match |
+| `idx_scan` | one for each search; also in explicit transactions, also without a match. A list makes one search for each distinct value, and several lists one for each combination, up to 1,000; a NULL bound and a NULL or empty list make none |
 | `idx_tup_read` | entries in the walked span |
 | `idx_tup_fetch` | committed rows read through positions |
-| `idx_blks_read`, `idx_blks_hit` | through the read lease of the index, one access for each search, as the hash and xid paths do |
+| `idx_blks_read`, `idx_blks_hit` | through the read lease of the index, one access for each search, as the hash and xid paths do; all searches of one probe are recorded at once |
 | `seq_scan`, `seq_tup_read` of the table | unchanged |
 
 An empty table is searched like any other and counts one search. PostgreSQL 18.6 does this, measured for B-tree, hash, bloom, scalar GiST and trigram indexes. The hash, scalar GiST and trigram filters skip an empty source today; each keeps that exception until it moves behind the common interface, where it ends.
@@ -326,7 +325,8 @@ Rejected: always return index order. It saves the sort, but changes the output o
 | INDEX-LOOKUP-EQ | the interface, B-tree equality, SELECT | — | rows read do not depend on `n`; same results with the index on and off |
 | INDEX-LOOKUP-DML | UPDATE and DELETE on one table | INDEX-LOOKUP-EQ | the same for writes |
 | INDEX-SCAN-BTREE | ranges, lists, NULL, row comparisons | INDEX-LOOKUP-DML | each operator against the full scan |
-| INDEX-EXPR-PARTIAL | expression and partial indexes; removes the xid path | INDEX-SCAN-BTREE | implied and not implied predicates |
+| INDEX-KEY-TYPES | keys of the other types, and sides of different types | INDEX-SCAN-BTREE | that operators and index order agree for each type |
+| INDEX-EXPR-PARTIAL | expression and partial indexes; removes the xid path | INDEX-KEY-TYPES | implied and not implied predicates |
 | INDEX-LOOKUP-JOIN | outer values as probe values | INDEX-LOOKUP-EQ | inner rows read for each outer row do not depend on `n` |
 | INDEX-LOOKUP-DML-JOIN | FROM, USING, MERGE | INDEX-LOOKUP-DML, INDEX-LOOKUP-JOIN | the same for the target |
 | INDEX-LOOKUP-FK | FK actions and checks on the referencing table | INDEX-LOOKUP-EQ | referencing rows read do not depend on `n` |

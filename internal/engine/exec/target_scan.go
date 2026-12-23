@@ -34,7 +34,11 @@ func OpenTargetScan(ctx context.Context, source *Source, predicate expr.Expr, ev
 		return scan, err
 	}
 	scan.probe = probe
-	source.openLookupRead(probe.lease, len(probe.ordinals) != 0)
+	var heap SourceReadLease
+	if len(probe.ordinals) != 0 {
+		heap = source.Heap.ReadLease
+	}
+	probe.openSearches(heap)
 	return scan, nil
 }
 

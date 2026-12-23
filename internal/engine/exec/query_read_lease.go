@@ -11,24 +11,23 @@ type SourceReadLease interface {
 	Close()
 }
 
-// JointSourceReadLease opens itself and then other in one engine window.
-type JointSourceReadLease interface {
-	OpenWith(other SourceReadLease)
+// IndexSearchLease opens itself once for each search and then heap, unless it
+// is nil, in one engine window.
+type IndexSearchLease interface {
+	OpenSearches(searches int, heap SourceReadLease)
 }
 
-// openLookupRead opens the read of an index and, if the index proposes rows,
-// that of the heap. index is nil if it was not searched.
-func (s *Source) openLookupRead(index SourceReadLease, rows bool) {
-	heap := s.Heap.ReadLease
-	if !rows {
-		heap = nil
-	}
-	if joint, ok := index.(JointSourceReadLease); ok && heap != nil {
-		joint.OpenWith(heap)
+// openSearches opens the read of the searched index, if any, and that of heap,
+// which may be nil.
+func (p *btreeProbe) openSearches(heap SourceReadLease) {
+	if index, ok := p.lease.(IndexSearchLease); ok {
+		index.OpenSearches(p.searches, heap)
 		return
 	}
-	if index != nil {
-		index.Open()
+	if p.lease != nil {
+		for range p.searches {
+			p.lease.Open()
+		}
 	}
 	if heap != nil {
 		heap.Open()

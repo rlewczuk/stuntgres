@@ -131,7 +131,7 @@ func explainAnalyzeDMLRoles(t *testing.T) {
 						{"MERGE INTO ea_roles t USING (VALUES(1,5),(3,30)) s(id,v) ON t.id=s.id WHEN MATCHED THEN UPDATE SET v=t.v+s.v WHEN NOT MATCHED THEN INSERT VALUES(s.id,s.v)", "Join", 2, 4, 2, true},
 						{"MERGE INTO ea_roles t USING (SELECT 1 AS id WHERE false) s ON t.id=s.id WHEN MATCHED THEN DO NOTHING", "Join", 0, 0, 0, true},
 						{"MERGE INTO ea_roles t USING (SELECT 1 AS id WHERE false) s ON t.id=s.id WHEN NOT MATCHED BY SOURCE THEN DO NOTHING", "Join", 5, 5, 1, true},
-						{"UPDATE ea_roles SET v=v+1 WHERE id<0", "Filter", 0, 5, 1, true},
+						{"UPDATE ea_roles SET v=v+1 WHERE id<0", "Filter", 0, 0, 1, true},
 						{"UPDATE ea_roles t SET v=v+1 FROM (SELECT 1 AS id WHERE false) s WHERE t.id=s.id", "Filter", 0, 5, 1, true},
 						{"DELETE FROM ea_roles t USING (SELECT 1 AS id WHERE false) s WHERE t.id=s.id", "Filter", 0, 0, 0, true},
 					} {
@@ -150,7 +150,11 @@ func explainAnalyzeDMLRoles(t *testing.T) {
 						if !b.PG {
 							autoExplainDMLNode(t, root, tc.input, tc.inputRows, 1)
 							if tc.hasTarget {
-								autoExplainDMLNode(t, root, "Logical Scan", tc.targetRows, tc.targetLoops)
+								node := "Logical Scan"
+								if strings.HasSuffix(tc.command, "WHERE id<0") {
+									node = "Index Scan"
+								}
+								autoExplainDMLNode(t, root, node, tc.targetRows, tc.targetLoops)
 							}
 							if tc.input == "Filter" && strings.Contains(tc.command, "SELECT 1 AS id WHERE false") {
 								source := autoExplainDMLNode(t, root, "Derived Scan", 0, 1)

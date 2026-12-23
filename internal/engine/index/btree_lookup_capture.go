@@ -25,8 +25,8 @@ func TableIndexRoots(view catalog.Read, roots map[ids.ObjectAddress]*storage.Ind
 	return own
 }
 
-// CaptureBtreeLookupLocked returns the B-tree indexes that an equality lookup in
-// the rows of leaf in dataView may use. The view may also hold rows of its own
+// CaptureBtreeLookupLocked returns the B-tree indexes that a lookup in the
+// rows of leaf in dataView may use. The view may also hold rows of its own
 // transaction, which no published root covers. The caller holds Engine.mu.
 func CaptureBtreeLookupLocked(in HashCapture, leaf exec.Leaf, dataView *visibility.View, metadata *storage.RelationMetadata) exec.BtreeLookupCapture {
 	if len(in.Roots) == 0 || dataView == nil {

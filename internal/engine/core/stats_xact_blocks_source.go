@@ -35,21 +35,23 @@ type sourceRead struct {
 func (r *sourceRead) Open() {
 	r.engine.Mu.Lock()
 	defer r.engine.Mu.Unlock()
-	r.recordLocked()
+	r.recordLocked(1)
 }
 
-// OpenWith opens both leases under one acquisition of Engine.Mu.
-func (r *sourceRead) OpenWith(other exec.SourceReadLease) {
-	second, ok := other.(*sourceRead)
-	if !ok || second.engine != r.engine {
-		r.Open()
-		other.Open()
-		return
+// OpenSearches opens r for each search, and heap unless it is nil, under one
+// acquisition of Engine.Mu.
+func (r *sourceRead) OpenSearches(searches int, heap exec.SourceReadLease) {
+	second, ok := heap.(*sourceRead)
+	joint := ok && second.engine == r.engine
+	if heap != nil && !joint {
+		defer heap.Open()
 	}
 	r.engine.Mu.Lock()
 	defer r.engine.Mu.Unlock()
-	r.recordLocked()
-	second.recordLocked()
+	r.recordLocked(int64(searches))
+	if joint {
+		second.recordLocked(1)
+	}
 }
 func (r *sourceRead) Close() {
 	// Close has no engine/session authority and never reports or publishes work.
@@ -58,7 +60,7 @@ func (r *sourceRead) Close() {
 		r.buffer.Close()
 	}
 }
-func (r *sourceRead) recordLocked() {
+func (r *sourceRead) recordLocked(accesses int64) {
 	e := r.engine
 	s, read, relation, _ := r.admissionLocked()
 	if s == nil {
@@ -66,19 +68,15 @@ func (r *sourceRead) recordLocked() {
 	}
 	counters := statistics.StatementCounters{}
 	if r.hasBuffer {
-		valid, resident := r.buffer.openLocked()
+		valid, hits, reads := r.buffer.openLocked(accesses)
 		if !valid {
 			return
 		}
-		if resident {
-			counters.SharedHit = 1
-		} else {
-			counters.SharedRead = 1
-		}
+		counters.SharedHit, counters.SharedRead = hits, reads
 	} else if table.EffectivePersistence(read, relation) == "temporary" {
-		counters.LocalHit = 1
+		counters.LocalHit = accesses
 	} else {
-		counters.SharedHit = 1
+		counters.SharedHit = accesses
 	}
 	s.stmtStats.recordStatementCounters(counters)
 	_, _, policy := s.Op.EffectiveSettings().StatsConfiguration()
@@ -89,7 +87,7 @@ func (r *sourceRead) recordLocked() {
 	if payload == nil {
 		return
 	}
-	payload.statsWriter.Add(&e.Statistics, statistics.Key{Object: r.ref, Category: statistics.Relation}, statistics.Fact{BlocksFetched: 1, BlocksHit: 1})
+	payload.statsWriter.Add(&e.Statistics, statistics.Key{Object: r.ref, Category: statistics.Relation}, statistics.Fact{BlocksFetched: accesses, BlocksHit: accesses})
 }
 
 // Coordinator-only admission: lexical scope, settings and private journal are

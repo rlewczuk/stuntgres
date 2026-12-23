@@ -96,10 +96,11 @@ successful installation or its committed result.
 
 An index root holds the entries of the current committed rows. SELECT, UPDATE
 without FROM and DELETE without USING use the root of an ordinary B-tree index to
-find rows by equality on a prefix of its keys
+find rows by equality, lists of values and `IS NULL` on a prefix of its keys, then
+a range or row comparison on the next key
 ([PG18-ARCH-INDEX-ACCESS](PG18-ARCH-INDEX-ACCESS.md)). The root only proposes
 rows: the MVCC view decides which are visible, the transaction's own rows are
-always proposed, and the whole filter is evaluated again. A snapshot that does
+tested against the same conditions, and the whole filter is evaluated again. A snapshot that does
 not match the root, such as an older RR snapshot, reads the whole table. The
 result and its order are those of the full scan; no other order is guaranteed.
 UPDATE and DELETE propose their rows once, before the first row wait, and recheck

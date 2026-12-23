@@ -58,6 +58,7 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 - DISTINCT: `RUN='^TestReferenceQueryDistinct'`
 - Grouped dependencies: `RUN='^TestReferenceQueryGroupDependency'`
 - EXPLAIN: `RUN='^TestReferenceExplain'`
+- B-tree lookups: `RUN='^TestReferenceIndex(Lookup|Scan)'`
 - Debug formats: `RUN='^TestReferenceOverexplain'`
 - Automatic explanation: `RUN='^TestReferenceAutoExplain'`
 - ANALYZE: `RUN='^TestReferenceAnalyze'`

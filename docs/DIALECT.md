@@ -279,11 +279,15 @@ before residual recheck. Reached logical B-tree range probes count searches
 (including misses), entries in the selected span or examined in a trailing-key
 walk (including nonmatching trailing keys and entries for invisible versions),
 and live heap candidates fetched before the residual filter.
-A B-tree equality lookup counts the same way: one search, also in an explicit
-transaction, without a match and in an empty table; the entries equal to the
-probe values; and the committed rows it fetches. The transaction's own rows are
-in no published index and count only for the table. A NULL probe value starts no
-search. Each search is one access in `pg_statio_all_indexes`.
+A B-tree lookup by equality, range, list or NULL test counts the same way: one
+search, also in an explicit transaction, without a match and in an empty table;
+the entries of the span that the leading keys select; and the committed rows it
+fetches, which satisfy all conditions on the keys. A list (`IN`, `= ANY`) makes
+one search for each distinct non-NULL value; PostgreSQL may join neighbouring
+ones. The transaction's own rows are in no published index and count only for the
+table. A NULL probe value and a NULL or empty list start no search. A range whose
+ends contradict each other counts one search, unless a query with literal ends is
+proved empty before it reaches the index. Each search is one access in `pg_statio_all_indexes`.
 Logical bulk bloom counts searches/lossy candidates,
 but per-index fetches stay zero (bitmap-style ownership, not physical bitmap
 execution). Retained output replay, mere capture/Prepare, full scans, unsupported

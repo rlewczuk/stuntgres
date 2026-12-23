@@ -138,9 +138,8 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, trigram exec.TrigramQuer
 	return decision, nil
 }
 
-// btreeLookupIndex names the index that execution chooses for an equality in
-// filter, which sits directly on a source, or is empty. Unlike explainScan it
-// holds in any transaction, at any depth, with row marks and for the target of
+// btreeLookupIndex names the index that execution chooses for filter,
+// which sits directly on a source, or is empty. Unlike explainScan it holds in any transaction, at any depth, with row marks and for the target of
 // UPDATE and DELETE.
 func (r *Renderer) btreeLookupIndex(filter *plan.FilterNode) string {
 	leaf, ok := filter.Child.(*plan.SourceNode)

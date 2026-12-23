@@ -89,6 +89,7 @@ func TestReferenceIndexLookupRows(t *testing.T) {
 			} {
 				fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec(q, 0))
 			}
+			defer fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("DROP SCHEMA own CASCADE", 0))
 			fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec(`INSERT INTO look SELECT i, m, m, m, k, k, k, k, m / 2.0, date '2000-01-01' + m
 FROM (SELECT i, nullif(i % 7, 6) AS m, (ARRAY['a', 'A', 'a ', 'b', '', NULL])[i % 6 + 1] AS k FROM generate_series(1, 200) AS g(i)) AS r`, 200))
 			for _, keys := range []string{"s", "i DESC", "b NULLS FIRST", "v", "x DESC NULLS LAST", "y", `x COLLATE "C"`, "c", "n", "d", "i, x DESC, b"} {
