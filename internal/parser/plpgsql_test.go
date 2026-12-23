@@ -63,3 +63,32 @@ func TestPLpgSQLParserFullConsumption(t *testing.T) {
 		t.Fatal("PL result-placeholder admission leaked into ordinary SQL")
 	}
 }
+
+// A further DECLARE is an element of the declaration list, not a new list.
+func TestPLpgSQLParserDeclareSections(t *testing.T) {
+	const source = "DECLARE a int; DECLARE DECLARE b int; c int; DECLARE BEGIN END"
+	block, err := ParsePLpgSQL(source, PLReturnPolicy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		name      string
+		character int
+	}{{"a", 9}, {"b", 32}, {"c", 39}}
+	if len(block.Declarations) != len(want) {
+		t.Fatalf("got %d declarations, want %d", len(block.Declarations), len(want))
+	}
+	for i, w := range want {
+		if name := block.Declarations[i].Name; name.Text != w.name || name.Pos.Character != w.character {
+			t.Errorf("declaration %d: got %q at %d, want %q at %d", i, name.Text, name.Pos.Character, w.name, w.character)
+		}
+	}
+	for _, c := range []struct{ source, message string }{
+		{"DECLARE <<l>> BEGIN END", "stuntgres: block label must be placed before DECLARE, not after"},
+		{"DECLARE a int; <<l BEGIN END", `stuntgres: syntax error at or near "BEGIN"`},
+	} {
+		if _, err := ParsePLpgSQL(c.source, PLReturnPolicy{}); err == nil || err.Error() != c.message {
+			t.Errorf("%q: got %v, want %q", c.source, err, c.message)
+		}
+	}
+}

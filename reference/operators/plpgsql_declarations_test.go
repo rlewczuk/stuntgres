@@ -336,3 +336,69 @@ END $$`)
 		})
 	})
 }
+
+// A further DECLARE is an element of the declaration list: all sections of a
+// block form one list and one scope.
+func TestReferencePLpgSQLDeclareSections(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		value      int64
+	}{
+		{"several", "DECLARE a int := 1; DECLARE b int := a + 1; DECLARE DECLARE c constant int := 3; BEGIN RETURN a * 100 + b * 10 + c; END", 123},
+		{"labelled_nested", "<<l>> DECLARE a int; DECLARE b int := 2; BEGIN DECLARE x int := 5; DECLARE y int := x + l.b; BEGIN RETURN y; END; END l", 7},
+		{"empty_only", "DECLARE DECLARE BEGIN RETURN 4; END", 4},
+		{"quoted_name", `DECLARE a int; DECLARE "declare" int := 7; BEGIN RETURN "declare"; END`, 7},
+		{"nested_single", "DECLARE a int := 1; BEGIN DECLARE b int := 6; BEGIN RETURN a + b; END; END", 7},
+		{"product", "DECLARE x int := 4; DECLARE y int := 5; BEGIN RETURN x * y; END", 20},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plpgsqlScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
+				userOperatorExec(t, p, b, c, "CREATE FUNCTION df() RETURNS integer LANGUAGE plpgsql AS $$"+tc.body+"$$")
+				plpgsqlValue(t, p, b, c, "SELECT df() AS v", "INT4", tc.value)
+			})
+		})
+	}
+	t.Run("body_kinds", func(t *testing.T) {
+		plpgsqlScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
+			block := fixture.Exec("DO $$ DECLARE a int := 1; DECLARE b int := a + 1; BEGIN INSERT INTO pl_sections_log VALUES (a * 10 + b); END $$", 0)
+			userOperatorExec(t, p, b, c, "CREATE TABLE pl_sections_log (n integer)")
+			fixture.RunStep(t, p.Ctx, c, b.Recorder, block)
+			fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Prepared(block))
+			userOperatorExec(t, p, b, c,
+				"CREATE PROCEDURE pl_sections_proc() LANGUAGE plpgsql AS $$DECLARE a int := 3; DECLARE b int := a + 1; BEGIN INSERT INTO pl_sections_log VALUES (a * 10 + b); END$$",
+				"CALL pl_sections_proc()",
+				"CREATE TABLE pl_sections_row (n integer)",
+				"CREATE FUNCTION pl_sections_trigger() RETURNS trigger LANGUAGE plpgsql AS $$DECLARE a int := NEW.n; DECLARE b int := a + 1; BEGIN NEW.n := a * 10 + b; RETURN NEW; END$$",
+				"CREATE TRIGGER pl_sections_before BEFORE INSERT ON pl_sections_row FOR EACH ROW EXECUTE FUNCTION pl_sections_trigger()")
+			fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("INSERT INTO pl_sections_row VALUES (5)", 1))
+			plpgsqlValue(t, p, b, c, "SELECT string_agg(n::text, ',' ORDER BY n) AS v FROM pl_sections_log", "TEXT", "12,12,34")
+			plpgsqlValue(t, p, b, c, "SELECT n AS v FROM pl_sections_row", "INT4", int64(56))
+		})
+	})
+	const labelAfter = "block label must be placed before DECLARE, not after"
+	for _, tc := range []struct {
+		name, body, marker, message string
+	}{
+		{"duplicate", "DECLARE a int; DECLARE a int; BEGIN NULL; END", "a int; BEGIN", `duplicate declaration at or near "a"`},
+		{"label_before_begin", "DECLARE a int; <<l>> BEGIN NULL; END", "<<", labelAfter},
+		{"label_before_declare", "DECLARE a int; <<l>> DECLARE b int; BEGIN NULL; END", "<<", labelAfter},
+		{"label_unclosed", "DECLARE a int; <<l BEGIN NULL; END", "BEGIN", `syntax error at or near "BEGIN"`},
+		{"missing_semicolon", "DECLARE a int DECLARE b int; BEGIN NULL; END", "DECLARE b", `syntax error at or near "DECLARE"`},
+		{"missing_begin", "DECLARE a int; END", "END", `syntax error at or near "END"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plpgsqlScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
+				q := "DO $$ " + tc.body + " $$"
+				want := fixture.ControlsReferenceDiagnostic("42601", tc.message)
+				want.Position = fixture.Position(strings.Index(q, tc.marker) + 1)
+				if tc.name == "missing_semicolon" && b.PG {
+					// PostgreSQL reads the unterminated type as SQL text and names
+					// it; native PL/pgSQL type syntax errors carry no context.
+					want.Context = `invalid type name "int DECLARE b int"`
+				}
+				plpgsqlError(t, p, c, q, false, want)
+				plpgsqlValue(t, p, b, c, "SELECT 9 AS v", "INT4", int64(9))
+			})
+		})
+	}
+}

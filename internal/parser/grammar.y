@@ -2329,7 +2329,9 @@ pl_condition: pl_name {$$=PLCondition{Name:Identifier{Text:$1.text,Pos:$1.pos},P
 pl_declarations: /* empty */ {$$=nil}
  | DECLARE pl_declaration_list {$$=$2} ;
 pl_declaration_list: /* empty */ {$$=nil}
- | pl_declaration_list pl_declaration ';' {$$=append($1,*$2)} ;
+ | pl_declaration_list pl_declaration ';' {$$=append($1,*$2)}
+ | pl_declaration_list DECLARE {$$=$1}
+ | pl_declaration_list PL_LABEL_OPEN pl_name PL_LABEL_CLOSE {sqllex.(*lexer).failAt("42601","block label must be placed before DECLARE, not after",$2.pos.Offset);return 1} ;
 pl_declaration: PL_NAME pl_constant pl_type column_collation pl_not_null pl_default {$$=&PLDeclaration{Name:Identifier{Text:$1.text,Pos:$1.pos},Constant:$2,Type:*$3,Collation:$4,NotNull:$5.text!="",NotNullPos:$5.pos,Default:$6.Expression,DefaultStart:$6.Start,DefaultEnd:$6.End,DefaultDelimiter:$6.Delimiter}}
  | PL_NAME PL_ALIAS pl_for_target_head pl_target {$$=&PLDeclaration{Name:Identifier{Text:$1.text,Pos:$1.pos},Alias:$4}}
  | PL_NAME cursor_scroll CURSOR pl_cursor_arguments pl_cursor_for pl_cursor_query {query:=sqllex.(*lexer).plBoundCursorQuery($6,$5);$$=&PLDeclaration{Name:Identifier{Text:$1.text,Pos:$1.pos},Cursor:&PLCursorDeclaration{Scroll:CursorScroll($2),Arguments:$4,Query:query.Query,QueryStart:query.Start,QueryEnd:query.End,QueryDelimiter:query.Delimiter}}} ;
