@@ -129,7 +129,7 @@ func TestPGStatioUserIndexesSourceSelection(t *testing.T) {
 					t.Fatal("excluded row demanded Reader", r.fetched)
 				}
 				var writer statistics.Writer
-				writer.IndexBlock(&e.Statistics, x, statistics.Policy{Counts: true}, false)
+				writer.IndexBlocks(&e.Statistics, x, statistics.Policy{Counts: true}, 0, 1)
 				writer.Flush(&e.Statistics, time.Now(), true)
 				in.Keep = pgcatalog.Keep{}
 				oid := pgcatalog.StatioUserIndexesOID
@@ -172,7 +172,7 @@ func TestPGStatioUserIndexesReaderConsistency(t *testing.T) {
 					x, y := statioKey(t, e, "user_reader_x_i"), statioKey(t, e, "user_reader_y_i")
 					parent := enginetest.RoleTableRef(t, e, "user_reader_x")
 					var writer statistics.Writer
-					writer.IndexBlock(&e.Statistics, x, statistics.Policy{Counts: true}, false)
+					writer.IndexBlocks(&e.Statistics, x, statistics.Policy{Counts: true}, 0, 1)
 					writer.Flush(&e.Statistics, time.Now(), true)
 					in.Keep = pgcatalog.Keep{Column: column, Test: func(v sqltype.Value) bool {
 						if column == 0 || column == 1 {
@@ -199,9 +199,9 @@ func TestPGStatioUserIndexesReaderConsistency(t *testing.T) {
 						t.Fatal("Keep read rejected Y", r.fetched, old)
 					}
 					for range 2 {
-						writer.IndexBlock(&e.Statistics, x, statistics.Policy{Counts: true}, true)
+						writer.IndexBlocks(&e.Statistics, x, statistics.Policy{Counts: true}, 1, 0)
 					}
-					writer.IndexBlock(&e.Statistics, y, statistics.Policy{Counts: true}, false)
+					writer.IndexBlocks(&e.Statistics, y, statistics.Policy{Counts: true}, 0, 1)
 					writer.Add(&e.Statistics, statistics.Key{Object: parent}, statistics.Fact{Inserts: 7})
 					writer.Flush(&e.Statistics, time.Now(), true)
 					second := pgcatalog.StatioUserIndexesOID
@@ -250,7 +250,7 @@ func TestPGStatioUserIndexesReaderConsistency(t *testing.T) {
 		enginetest.Run(t, e, "CREATE INDEX user_capture_i ON user_capture(k)")
 		key := statioKey(t, e, "user_capture_i")
 		var writer statistics.Writer
-		writer.IndexBlock(&e.Statistics, key, statistics.Policy{Counts: true}, false)
+		writer.IndexBlocks(&e.Statistics, key, statistics.Policy{Counts: true}, 0, 1)
 		writer.Flush(&e.Statistics, time.Now(), true)
 		s, peer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
 		configureStats(s, "snapshot")
@@ -293,7 +293,7 @@ func TestPGStatioUserIndexesReaderConsistency(t *testing.T) {
 		old := capture(scope)
 		statioUserWantPair(t, old, "user_capture_i", 1, 0)
 		for range 2 {
-			writer.IndexBlock(&e.Statistics, key, statistics.Policy{Counts: true}, true)
+			writer.IndexBlocks(&e.Statistics, key, statistics.Policy{Counts: true}, 1, 0)
 		}
 		writer.Flush(&e.Statistics, time.Now(), true)
 		statioUserWantPair(t, capture(scope), "user_capture_i", 1, 0)
@@ -313,7 +313,7 @@ func TestPGStatioUserIndexesReaderConsistency(t *testing.T) {
 			t.Fatal(err)
 		}
 		terminal.Done()
-		writer.IndexBlock(&e.Statistics, key, statistics.Policy{Counts: true}, true)
+		writer.IndexBlocks(&e.Statistics, key, statistics.Policy{Counts: true}, 1, 0)
 		writer.Flush(&e.Statistics, time.Now(), true)
 		for _, actor := range []*session.Session{s, peer} {
 			op := enginetest.TransactionOperation(t, actor)

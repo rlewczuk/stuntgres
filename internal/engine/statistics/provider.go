@@ -449,17 +449,9 @@ func (w *Writer) Tuple(p *Provider, k Key, policy Policy, inserts, updates, dele
 	}
 }
 
-// IndexBlock accepts one actual representative-page access. Timing settings do
-// not gate counts, and cache admission failure is still a nonresident read.
-func (w *Writer) IndexBlock(p *Provider, k Key, policy Policy, resident bool) {
-	if resident {
-		w.IndexBlocks(p, k, policy, 1, 0)
-	} else {
-		w.IndexBlocks(p, k, policy, 0, 1)
-	}
-}
-
-// IndexBlocks accepts several accesses at once.
+// IndexBlocks accepts actual representative-page accesses, several at once.
+// Timing settings do not gate counts, and cache admission failure is still a
+// nonresident read.
 func (w *Writer) IndexBlocks(p *Provider, k Key, policy Policy, hits, reads int64) {
 	if policy.Counts {
 		w.Add(p, k, Fact{IndexBlocksHit: hits, IndexBlocksRead: reads})

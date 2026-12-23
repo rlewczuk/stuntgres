@@ -14,7 +14,7 @@ func TestStatioAllIndexesProvider(t *testing.T) {
 	other := statistics.Key{Object: domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 17001}), Category: statistics.Relation}
 	var w statistics.Writer
 	on := statistics.Policy{Counts: true}
-	w.IndexBlock(&p, key, statistics.Policy{IOTiming: true}, false)
+	w.IndexBlocks(&p, key, statistics.Policy{IOTiming: true}, 0, 1)
 	if w.Pending() {
 		t.Fatal("disabled count allocated pending fact")
 	}
@@ -27,9 +27,9 @@ func TestStatioAllIndexesProvider(t *testing.T) {
 	if f := p.Read(key); f.IndexBlocksRead != 0 || f.IndexBlocksHit != 0 || f.BlocksFetched != 5 || f.BlocksHit != 4 {
 		t.Fatal("generic requests leaked into index cache counters", f)
 	}
-	w.IndexBlock(&p, key, on, false)
-	w.IndexBlock(&p, key, on, true)
-	w.IndexBlock(&p, key, statistics.Policy{Counts: true, IOTiming: true}, true)
+	w.IndexBlocks(&p, key, on, 0, 1)
+	w.IndexBlocks(&p, key, on, 1, 0)
+	w.IndexBlocks(&p, key, statistics.Policy{Counts: true, IOTiming: true}, 1, 0)
 	w.Flush(&p, time.Unix(1, 0), true)
 	f := p.Read(key)
 	if f.IndexBlocksRead != 1 || f.IndexBlocksHit != 2 || f.Inserts != 3 || f.BlocksFetched != 5 || f.BlocksHit != 4 {
@@ -38,7 +38,7 @@ func TestStatioAllIndexesProvider(t *testing.T) {
 	var reader statistics.Reader
 	reader.Configure("snapshot", 1)
 	retained := reader.Read(&p, key, time.Unix(2, 0))
-	w.IndexBlock(&p, key, on, true)
+	w.IndexBlocks(&p, key, on, 1, 0)
 	w.Flush(&p, time.Unix(3, 0), true)
 	if retained.IndexBlocksHit != 2 || reader.Read(&p, key, time.Time{}).IndexBlocksHit != 2 {
 		t.Fatal("reader borrowed mutable fact")
@@ -50,17 +50,17 @@ func TestStatioAllIndexesProvider(t *testing.T) {
 	if f := p.Read(key); f.BlocksFetched != 5 || f.BlocksHit != 4 {
 		t.Fatal("index cache outcomes changed generic requests", f)
 	}
-	w.IndexBlock(&p, key, on, false)
+	w.IndexBlocks(&p, key, on, 0, 1)
 	p.Reset(time.Unix(5, 0))
 	w.Flush(&p, time.Unix(6, 0), true)
 	if f := p.Read(key); f.IndexBlocksRead != 0 || f.IndexBlocksHit != 0 {
 		t.Fatal("old generation resurrected", f)
 	}
-	w.IndexBlock(&p, key, on, false)
-	w.IndexBlock(&p, other, on, true)
+	w.IndexBlocks(&p, key, on, 0, 1)
+	w.IndexBlocks(&p, other, on, 1, 0)
 	p.Retire(key)
 	w.Flush(&p, time.Unix(7, 0), true)
-	w.IndexBlock(&p, key, on, true)
+	w.IndexBlocks(&p, key, on, 1, 0)
 	w.Flush(&p, time.Unix(8, 0), true)
 	if f := p.Read(key); f.IndexBlocksRead != 0 || f.IndexBlocksHit != 0 {
 		t.Fatal("late retired key resurrected", f)

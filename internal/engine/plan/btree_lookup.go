@@ -21,6 +21,7 @@ var btreeStrategies = [...]sqltype.ComparisonOperator{
 
 const (
 	btreeEqualStrategy = 3
+	btreeUnequal       = 0 // No strategy; only Implies knows <>.
 	// BtreeSearchLimit is the most searches that several lists together, not
 	// one alone, may ask for.
 	BtreeSearchLimit = 1000
@@ -43,6 +44,7 @@ type BtreeLookupTable struct {
 	Fraction   float64 // The cursor fraction; zero means all rows.
 	Costs      settings.PlannerCosts
 	Methods    settings.PlannerMethods
+	Same       SameIndexExpression // If nil, no expression key is used.
 }
 
 // BtreeLookup finds rows by conditions on the keys of one index. It may propose
@@ -73,6 +75,7 @@ type BtreeCondition struct {
 	Kind             BtreeConditionKind
 	Key              int             // Position in the index.
 	Usages           []sqltype.Usage // Of the key and, for a row comparison, of the next ones.
+	Operands         []expr.Expr     // The filter's own columns or expressions that are these keys.
 	Probes           []expr.Expr
 	Array            bool // The only probe is an array of the wanted values.
 	Upper, Inclusive bool // Of a range.
@@ -87,18 +90,11 @@ type btreeTerm struct {
 }
 
 type btreeOperand struct {
-	column      ColumnExpr
+	key         expr.Expr           // The side that reads the table.
 	left, right *sqltype.Descriptor // In written order; nil in a NULL test.
 	strategy    int16               // Of the operator as written.
-	reversed    bool                // The key is on the right.
 	collation   sqltype.CollationRef
 	routine     expr.RoutineReference
-}
-
-// btreeTermBinder names the table whose columns may be keys.
-type btreeTermBinder struct {
-	ref          ids.ObjectRef
-	scope, frame uint32
 }
 
 // Conjuncts appends the operands of an AND chain to out. The result queries
@@ -113,37 +109,30 @@ func Conjuncts(out []expr.Expr, e expr.Expr) (conjuncts []expr.Expr, queries boo
 	return out, left || right || logical.QueryRight
 }
 
-// RelabelsText reports a conversion from varchar to text that keeps the bytes
-// and the collation. A domain, citext or char(n) source does not qualify.
-func RelabelsText(c CoercionExpr) bool {
-	to, from := c.ResultUsage(), c.Child.ResultUsage()
-	return to.Type.IsBuiltin() && from.Type.IsBuiltin() && to.Type.ID() == sqltype.Text && from.Type.ID() == sqltype.VarChar &&
-		to.Collation.ID == from.Collation.ID && !c.Plan.ChecksDomain()
-}
-
 // Choose returns the cheapest lookup for predicate, or false for a full scan.
 func (t *BtreeLookupTable) Choose(predicate expr.Expr, ref ids.ObjectRef, scope, frame uint32) (BtreeLookup, bool) {
 	if len(t.Indexes) == 0 || t.Methods.NoIndexScan {
 		return BtreeLookup{}, false
 	}
 	conjuncts, _ := Conjuncts(nil, predicate) // An operand that owns a query stays in the filter.
-	binder := btreeTermBinder{ref: ref, scope: scope, frame: frame}
+	matcher := IndexMatcher{Catalog: t.Catalog, Relation: t.Relation, Ref: ref, Scope: scope, Frame: frame, Same: t.Same}
 	var terms []btreeTerm
 	for _, conjunct := range conjuncts {
-		if term, ok := binder.bind(conjunct); ok {
+		if term, ok := bindBtreeTerm(conjunct); ok {
 			terms = append(terms, term)
 		}
 	}
 	var best BtreeLookup
 	var bestScore float64
 	for _, index := range t.Indexes {
-		lookup, ok := t.match(index, terms)
-		if !ok {
+		lookup, ok := t.match(&matcher, index, terms)
+		if !ok || index.SQLIndex.Predicate != nil && !matcher.Implies(conjuncts, index.SQLIndex.Predicate) {
 			continue
 		}
 		rows := int(min(t.Rows, 1<<40))
-		searches, span := t.span(lookup)
-		probes := int(min(searches*float64(2*bits.Len(uint(rows))), 1<<40))
+		entries := t.entries(index.SQLIndex)
+		searches, span := t.span(lookup, entries)
+		probes := int(min(searches*float64(2*bits.Len(uint(min(entries, 1<<40)))), 1<<40))
 		score, cheaper := BtreeRangeScanScore(t.Costs, t.Fraction, rows, probes, int(min(span, 1<<40)))
 		if !cheaper && !t.Methods.NoSeqScan {
 			continue
@@ -157,6 +146,9 @@ func (t *BtreeLookupTable) Choose(predicate expr.Expr, ref ids.ObjectRef, scope,
 
 // preferred orders lookups of equal cost, for a stable plan.
 func (l BtreeLookup) preferred(other BtreeLookup) bool {
+	if partial := l.Index.SQLIndex.Predicate != nil; partial != (other.Index.SQLIndex.Predicate != nil) {
+		return partial // It has fewer entries, even if no statistics say so.
+	}
 	if l.Equal != other.Equal {
 		return l.Equal > other.Equal
 	}
@@ -166,32 +158,32 @@ func (l BtreeLookup) preferred(other BtreeLookup) bool {
 	return l.Index.Address().ObjectID < other.Index.Address().ObjectID
 }
 
-func (b btreeTermBinder) bind(e expr.Expr) (btreeTerm, bool) {
+// bindBtreeTerm finds what e asks of the side that reads the table; matchKey
+// decides whether that side is a key.
+func bindBtreeTerm(e expr.Expr) (btreeTerm, bool) {
 	switch n := e.(type) {
 	case NullTestExpr:
-		column, ok := b.column(n.Child)
-		term := btreeTerm{BtreeCondition{Kind: BtreeIsNull}, []btreeOperand{{column: column}}}
+		term := btreeTerm{BtreeCondition{Kind: BtreeIsNull}, []btreeOperand{{key: n.Child}}}
 		if n.Not {
 			term.Kind = BtreeIsNotNull
 		}
-		return term, ok
+		return term, true
 	case ComparisonExpr:
-		return b.comparison([]ComparisonExpr{n})
+		return bindBtreeComparison([]ComparisonExpr{n})
 	case RowComparisonExpr:
 		if len(n.Ordering) == 0 { // Not one of <, <=, > and >=.
 			return btreeTerm{}, false
 		}
-		return b.comparison(n.Comparisons)
+		return bindBtreeComparison(n.Comparisons)
 	case ScalarArrayComparisonExpr:
-		column, ok := b.column(n.Left)
-		if !ok || n.All {
+		if n.All {
 			return btreeTerm{}, false
 		}
 		operand, ok := newBtreeOperand(n.Info, n.RoutineRef, n.Predicate, n.Left.ResultUsage().Type, n.ElementType())
 		if !ok || operand.strategy != btreeEqualStrategy {
 			return btreeTerm{}, false
 		}
-		operand.column = column
+		operand.key = n.Left
 		term := btreeTerm{BtreeCondition{Kind: BtreeList, Probes: n.Items}, []btreeOperand{operand}}
 		if n.Array != nil {
 			term.Probes, term.Array = []expr.Expr{n.Array}, true
@@ -201,10 +193,10 @@ func (b btreeTermBinder) bind(e expr.Expr) (btreeTerm, bool) {
 	return btreeTerm{}, false
 }
 
-// comparison binds a comparison or the pairs of a row comparison. From the
-// first unsuitable pair on, a row comparison is left to the filter; what
+// bindBtreeComparison binds a comparison or the pairs of a row comparison. From
+// the first unsuitable pair on, a row comparison is left to the filter; what
 // precedes it then includes equal keys.
-func (b btreeTermBinder) comparison(pairs []ComparisonExpr) (btreeTerm, bool) {
+func bindBtreeComparison(pairs []ComparisonExpr) (btreeTerm, bool) {
 	var term btreeTerm
 	var strategy int16
 	for _, pair := range pairs {
@@ -213,13 +205,15 @@ func (b btreeTermBinder) comparison(pairs []ComparisonExpr) (btreeTerm, bool) {
 			break
 		}
 		probe, effective := pair.Right, operand.strategy
-		if operand.column, ok = b.column(pair.Left); !ok {
-			if operand.column, ok = b.column(pair.Right); !ok {
+		operand.key = pair.Left
+		if !btreeProbe(probe) {
+			probe, effective = pair.Left, 6-operand.strategy
+			operand.key = pair.Right
+			if !btreeProbe(probe) {
 				break
 			}
-			probe, effective, operand.reversed = pair.Left, 6-operand.strategy, true
 		}
-		if !btreeProbe(probe) || len(term.operands) != 0 && effective != strategy {
+		if len(term.operands) != 0 && effective != strategy {
 			break
 		}
 		strategy = effective
@@ -239,44 +233,23 @@ func (b btreeTermBinder) comparison(pairs []ComparisonExpr) (btreeTerm, bool) {
 // newBtreeOperand identifies a builtin comparison by what it computes; matchKey
 // checks that its routine belongs to the family of the key.
 func newBtreeOperand(info expr.Info, named ids.ObjectRef, predicate sqltype.ComparisonPredicate, left, right *sqltype.Descriptor) (btreeOperand, bool) {
-	collation, indeterminate := predicate.InputCollation()
-	if named != (ids.ObjectRef{}) || info.RoutineReference == nil || info.RoutineRecipeReference != nil || indeterminate {
-		return btreeOperand{}, false
-	}
 	for i, operator := range btreeStrategies {
-		if bound, err := sqltype.BindComparisonPredicate(operator, left, right, info.Usage.Type, collation, false); err == nil && predicate.Equal(bound) {
-			return btreeOperand{left: left, right: right, strategy: int16(i + 1), collation: collation, routine: info.RoutineReference}, true
+		if operand, ok := newComparisonOperand(operator, info, named, predicate, left, right); ok {
+			operand.strategy = int16(i + 1)
+			return operand, true
 		}
 	}
 	return btreeOperand{}, false
 }
 
-// column returns the stored column of the table that e reads, if it is one.
-func (b btreeTermBinder) column(e expr.Expr) (ColumnExpr, bool) {
-	column, ok := btreeKeyColumn(e)
-	origin := column.Origin
-	origin.Address.SubID = 0
-	return column, ok && column.Virtual == nil && !column.MergeSource && column.Scope == b.scope && column.Frame == b.frame && origin == b.ref
-}
-
-// btreeKeyColumn removes what changes only the declared type or collation. The
-// collation that the comparison uses is checked against the key.
-func btreeKeyColumn(e expr.Expr) (ColumnExpr, bool) {
-	for {
-		switch n := e.(type) {
-		case ColumnExpr:
-			return n, true
-		case CollationExpr:
-			e = n.Child
-		case CoercionExpr:
-			if !RelabelsText(n) {
-				return ColumnExpr{}, false
-			}
-			e = n.Child
-		default:
-			return ColumnExpr{}, false
-		}
+// newComparisonOperand reports whether a comparison is the builtin operator.
+func newComparisonOperand(operator sqltype.ComparisonOperator, info expr.Info, named ids.ObjectRef, predicate sqltype.ComparisonPredicate, left, right *sqltype.Descriptor) (btreeOperand, bool) {
+	collation, indeterminate := predicate.InputCollation()
+	if named != (ids.ObjectRef{}) || info.RoutineReference == nil || info.RoutineRecipeReference != nil || indeterminate {
+		return btreeOperand{}, false
 	}
+	bound, err := sqltype.BindComparisonPredicate(operator, left, right, info.Usage.Type, collation, false)
+	return btreeOperand{left: left, right: right, collation: collation, routine: info.RoutineReference}, err == nil && predicate.Equal(bound)
 }
 
 // btreeProbe admits an operand that has one value during the whole scan.
@@ -296,12 +269,12 @@ func btreeProbe(e expr.Expr) bool {
 }
 
 // match collects the conditions on all keys of index. The first key needs one.
-func (t *BtreeLookupTable) match(index *catalog.Relation, terms []btreeTerm) (BtreeLookup, bool) {
+func (t *BtreeLookupTable) match(matcher *IndexMatcher, index *catalog.Relation, terms []btreeTerm) (BtreeLookup, bool) {
 	lookup := BtreeLookup{Index: index}
 	for i := range index.SQLIndex.Keys {
 		first := len(lookup.Conditions)
 		for _, term := range terms {
-			if condition, ok := t.matchTerm(index.SQLIndex.Keys, i, term); ok {
+			if condition, ok := t.matchTerm(matcher, index.SQLIndex.Keys, i, term); ok {
 				lookup.Conditions = append(lookup.Conditions, condition)
 			}
 		}
@@ -332,18 +305,18 @@ func (c *BtreeCondition) rank() int {
 
 // matchTerm fits term to the keys from at on. A row comparison may fit with its
 // first members only, and then includes equal keys.
-func (t *BtreeLookupTable) matchTerm(keys []catalog.IndexKey, at int, term btreeTerm) (BtreeCondition, bool) {
+func (t *BtreeLookupTable) matchTerm(matcher *IndexMatcher, keys []catalog.IndexKey, at int, term btreeTerm) (BtreeCondition, bool) {
 	condition := term.BtreeCondition
 	condition.Key = at
 	for i, operand := range term.operands {
 		if at+i == len(keys) {
 			break
 		}
-		usage, ok := t.matchKey(&keys[at+i], operand)
+		usage, ok := t.matchKey(matcher, &keys[at+i], operand)
 		if !ok {
 			break
 		}
-		condition.Usages = append(condition.Usages, usage)
+		condition.Usages, condition.Operands = append(condition.Usages, usage), append(condition.Operands, operand.key)
 	}
 	if n := len(condition.Usages); n < len(term.operands) {
 		if n == 0 {
@@ -354,15 +327,13 @@ func (t *BtreeLookupTable) matchTerm(keys []catalog.IndexKey, at int, term btree
 	return condition, true
 }
 
-func (t *BtreeLookupTable) matchKey(key *catalog.IndexKey, operand btreeOperand) (sqltype.Usage, bool) {
-	slot, attribute := operand.column.Slot, operand.column.Origin.Address.SubID
-	if key.Derived != nil || attribute <= 0 || key.Attribute != attribute ||
-		slot < 0 || slot >= len(t.Relation.Columns) || t.Relation.Attributes[slot] != attribute {
+func (t *BtreeLookupTable) matchKey(matcher *IndexMatcher, key *catalog.IndexKey, operand btreeOperand) (sqltype.Usage, bool) {
+	if !matcher.Key(operand.key, key) {
 		return sqltype.Usage{}, false
 	}
-	usage := key.Usage(t.Relation.Columns[slot].Usage)
+	usage := matcher.KeyUsage(key)
 	native, ok := sqltype.LookupIndexClass(key.Class.Name)
-	if !ok || !key.Class.SameIdentity(native) || operand.column.ResultUsage().Type != usage.Type {
+	if !ok || !key.Class.SameIdentity(native) {
 		return sqltype.Usage{}, false // The support routine is not known to agree with the operators.
 	}
 	if operand.left == nil {
@@ -372,17 +343,29 @@ func (t *BtreeLookupTable) matchKey(key *catalog.IndexKey, operand btreeOperand)
 		collation.ID != 0 && (!collation.Valid() || !usage.Collation.Valid()) {
 		return sqltype.Usage{}, false
 	}
-	// The operator is what the key's family says it is, not what it is called.
-	member, ok := t.Catalog.FamilyOperator(ids.OID(key.Class.FamilyOID()), ids.OID(operand.left.ID()), ids.OID(operand.right.ID()), operand.strategy, 's')
-	if !ok {
-		return sqltype.Usage{}, false
+	return usage, familyComparison(t.Catalog, key.Class, operand)
+}
+
+// familyComparison reports whether the operator is what the family of class
+// says it is, not what it is called. The family knows <> as the negator of =.
+func familyComparison(view catalog.Read, class sqltype.IndexClass, operand btreeOperand) bool {
+	strategy := operand.strategy
+	if strategy == btreeUnequal {
+		strategy = btreeEqualStrategy
 	}
-	operator, ok := t.Catalog.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: member.Operator})
+	member, ok := view.FamilyOperator(ids.OID(class.FamilyOID()), ids.OID(operand.left.ID()), ids.OID(operand.right.ID()), strategy, 's')
 	if !ok {
-		return sqltype.Usage{}, false
+		return false
 	}
-	procedure, ok := t.Catalog.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: operator.Function})
-	return usage, ok && procedure == operand.routine
+	operator, ok := view.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: member.Operator})
+	if ok && operand.strategy == btreeUnequal {
+		operator, ok = view.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: operator.Negator})
+	}
+	if !ok {
+		return false
+	}
+	procedure, ok := view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: operator.Function})
+	return ok && procedure == operand.routine
 }
 
 // btreeLookupTypes admits operand types whose comparison surely agrees with the
@@ -410,10 +393,30 @@ func BtreeLookupInteger(t *sqltype.Descriptor) bool {
 	return t.ID() == sqltype.Int2 || t.ID() == sqltype.Int4 || t.ID() == sqltype.Int8
 }
 
-// span estimates the searches of a lookup and the entries that they read.
-func (t *BtreeLookupTable) span(l BtreeLookup) (searches, rows float64) {
+// entries estimates the entries of an index: all rows of the table, or those
+// that satisfy its predicate.
+func (t *BtreeLookupTable) entries(index *catalog.IndexDefinition) float64 {
+	if index.Predicate == nil || t.Statistics == nil {
+		return t.Rows
+	}
+	var inputs []ColumnStatisticInput
+	WalkExpression(index.Predicate.Execution, func(e expr.Expr) {
+		if column, ok := e.(ColumnExpr); ok {
+			fact := t.Statistics.Columns[storage.StatisticsKey{Attribute: column.Origin.Address.SubID}]
+			inputs = append(inputs, ColumnStatisticInput{Column: column, Statistics: fact, SourceRows: t.Rows})
+		}
+	})
+	rows, known, err := EstimateSelectivityRows(context.Background(), index.Predicate.Execution, inputs, t.Rows)
+	if !known || err != nil {
+		return t.Rows
+	}
+	return max(1, min(rows, t.Rows))
+}
+
+// span estimates the searches of a lookup and which of the entries they read.
+func (t *BtreeLookupTable) span(l BtreeLookup, entries float64) (searches, rows float64) {
 	index := l.Index.SQLIndex
-	searches, rows = 1, t.Rows
+	searches, rows = 1, entries
 	unique := index.Unique && l.Equal == len(index.Keys)
 	next := 0 // The first key without a list.
 	for _, condition := range l.Conditions {
@@ -465,7 +468,7 @@ func (c *BtreeCondition) length() float64 {
 }
 
 func (t *BtreeLookupTable) fact(key catalog.IndexKey) *storage.ColumnStatistics {
-	if t.Statistics == nil {
+	if t.Statistics == nil || key.Derived != nil {
 		return nil
 	}
 	return t.Statistics.Columns[storage.StatisticsKey{Attribute: key.Attribute}]

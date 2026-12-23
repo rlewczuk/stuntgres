@@ -220,7 +220,7 @@ func TestStatioAllIndexesLifetime(t *testing.T) {
 			statsFunctionExec(t, actor, "DROP INDEX statio_events_i")
 			statioFact(t, e, key, 1, 0)
 			var late statistics.Writer
-			late.IndexBlock(&e.Statistics, key, statistics.Policy{Counts: true}, true)
+			late.IndexBlocks(&e.Statistics, key, statistics.Policy{Counts: true}, 1, 0)
 			switch finish {
 			case "prepared_commit", "prepared_rollback":
 				statsFunctionExec(t, actor, "PREPARE TRANSACTION 'statio_drop'")

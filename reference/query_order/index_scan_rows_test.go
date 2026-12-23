@@ -237,6 +237,19 @@ func TestReferenceIndexScanTypes(t *testing.T) {
 					for _, order := range []string{"k, n", "k DESC NULLS LAST, n DESC"} {
 						run("CREATE INDEX look_keys ON look ("+order+")", 0)
 						oracle.scan(t, p, b, c, column+operand, "look_keys", cases)
+						// Rows alone cannot tell an index from a silent full scan.
+						for _, where := range []string{"k > " + literals[0], "k IN (" + literals[0] + ", " + literals[1] + ")"} {
+							if b.PG {
+								break
+							}
+							rows, err := indexLookupStrings(p, c, "SELECT id::text FROM look WHERE "+where)
+							if err != nil {
+								t.Fatal(err)
+							}
+							indexLookupPrefer(t, p, b, c, true)
+							indexScanActual(t, p, c, "look_keys", "look", fmt.Sprint(len(rows)), "SELECT id FROM look WHERE "+where)
+							indexLookupPrefer(t, p, b, c, false)
+						}
 						run("DROP INDEX look_keys", 0)
 					}
 					if tc.collate == "" {

@@ -32,10 +32,10 @@ func TestStatioAllIndexesMembership(t *testing.T) {
 	key := statioKey(t, e, "statio_member_i")
 	var w statistics.Writer
 	for range 3 {
-		w.IndexBlock(&e.Statistics, key, statistics.Policy{Counts: true}, false)
+		w.IndexBlocks(&e.Statistics, key, statistics.Policy{Counts: true}, 0, 1)
 	}
 	for range 4 {
-		w.IndexBlock(&e.Statistics, key, statistics.Policy{Counts: true}, true)
+		w.IndexBlocks(&e.Statistics, key, statistics.Policy{Counts: true}, 1, 0)
 	}
 	w.Flush(&e.Statistics, time.Now(), true)
 	s := enginetest.StartSession(t, e, nil)

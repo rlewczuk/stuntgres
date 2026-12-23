@@ -152,13 +152,8 @@ func (r *Renderer) btreeLookupIndex(filter *plan.FilterNode) string {
 	if !ok || store == nil || len(store.RepairedVersions()) != 0 || store.Headers != nil && store.Headers.Stamp != 0 {
 		return ""
 	}
-	capture := exec.BtreeLookupCapture{
-		Relation: relation,
-		Indexes:  index.BtreeLookupIndexes(view, r.host.PublishedCatalogLocked(), relation, index.TableIndexRoots(view, engineStore.IndexRoots, address)),
-	}
-	if metadata := engineStore.RelationMetadata[address]; metadata != nil {
-		capture.Statistics = metadata.Statistics
-	}
+	capture := index.BtreeLookupCaptureOf(view, r.host.PublishedCatalogLocked(), relation, index.TableIndexRoots(view, engineStore.IndexRoots, address),
+		engineStore.RelationMetadata[address])
 	planner := exec.SourcePlanner{Costs: r.host.Operation().PlannerCosts, Rows: PlannerSourceRows(store), ScanFraction: 1}
 	table := capture.Table(view, planner, r.host.AdmittedPlannerMethods())
 	lookup, ok := table.Choose(filter.Predicate, leaf.Ref, 1, r.scope.frame)

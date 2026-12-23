@@ -39,8 +39,8 @@ Each method has its own matcher, capture, fields in `plan.ScanDecision` and `can
 
 | Method | Matcher and probe | Capture | Decision |
 |---|---|---|---|
-| xid range | `plan/btree_xid_range.go`, `exec/btree_xid_range.go` | `index/btree_xid_capture.go` | Replaced by the B-tree family and removed in INDEX-EXPR-PARTIAL, because it also serves partial indexes |
-| partial index mask | `PartialCandidate` (`analyze/select_bind_run.go`), `PartialMaskContains` | `core/index_predicate_query.go` | Removed in INDEX-EXPR-PARTIAL. It visits every row and only skips the filter for rows outside a partial index with an equal predicate. Until then it may stay active below a B-tree path |
+| xid range | `plan/btree_xid_range.go`, `exec/btree_xid_range.go` | `index/btree_xid_capture.go` | Replaced by the B-tree family and removed in INDEX-XID-PATH. It keeps priority for the queries that it takes |
+| partial index mask | `PartialCandidate` (`analyze/select_bind_run.go`), `PartialMaskContains` | `core/index_predicate_query.go` | Removed in INDEX-PARTIAL-WALK. It visits every row and only skips the filter for rows outside a partial index with an equal predicate. Until then it may stay active below a B-tree path |
 | hash | `plan/hash_filter.go`, `hashFilterCandidates` | `index/hash_capture.go` | Moves in INDEX-METHODS-UNIFY |
 | bloom | `exec/bloom.go` | `index/bloom_capture.go` | Moves in INDEX-METHODS-UNIFY |
 | GiST scalar | `exec/btree_gist.go` | `index/btree_gist_capture.go` | Moves in INDEX-METHODS-UNIFY |
@@ -91,7 +91,7 @@ type AccessPath struct {
 }
 
 // plan: implemented once for each index method.
-type IndexMatcher interface {
+type MethodMatcher interface {
 	Match(index *IndexShape, conjuncts []expr.Expr) ([]IndexCondition, bool)
 	Cost(index *IndexShape, conditions []IndexCondition, rows float64, costs settings.PlannerCosts) ScanCost
 }
@@ -142,7 +142,9 @@ The filter is split at AND only. A conjunct that no index can answer stays in th
 |---|---|
 | INDEX-LOOKUP-EQ | `key = probe` and `probe = key` on the leading plain columns of an ordinary B-tree index |
 | INDEX-SCAN-BTREE | `<`, `<=`, `>`, `>=`, BETWEEN, `IN (...)`, `= ANY (array)`, IS NULL, row comparisons such as `(a, b) >= ($1, $2)`, DESC and NULLS FIRST keys, nondeterministic collations |
-| INDEX-EXPR-PARTIAL | expression keys, partial indexes whose predicate the filter implies; with `enable_seqscan` off also a condition on a later key only, as the xid path does |
+| INDEX-EXPR-PARTIAL | expression keys, partial indexes whose predicate the filter implies, with a condition on the first key |
+| INDEX-PARTIAL-WALK | partial indexes whose predicate the filter implies, without a condition on the first key |
+| INDEX-XID-PATH | with `enable_seqscan` off also a condition on a later key only, as the xid path does; predicates implied by the value of a parameter |
 | INDEX-SCAN-GIN | operators of `jsonb_ops`, `jsonb_path_ops`, `array_ops`, `tsvector_ops`, `gin_trgm_ops`, and of the hstore, intarray and btree_gin classes |
 
 **Conversions of the key** belong to the first step, because both waiting projects use them:
@@ -150,6 +152,12 @@ The filter is split at AND only. A conjunct that no index can answer stays in th
 - `varchar` keys: the analyzer compares `(id)::text = 'x'::text`. The conversion from `varchar` to `text` only relabels, so the key matches. JOIN-VARCHAR-KEYS needs the same test for joins; whoever lands second uses the function of the first. `char(n)` to `text` strips blanks and does not match.
 - Integer keys compared with another integer type (`bigint_column = 77`): the probe value is converted to the key's type. A value outside its range matches no row.
 - The collation of the comparison must be the collation of the key.
+
+**Expression keys and predicates.** `plan.IndexMatcher` answers both questions for any index method; it knows no operator class of a key.
+
+- `Key`: an expression of the filter is a key if the bound trees are equal (`analyze.SameIndexExpression`), apart from relabels around the whole expression. An index keeps its definition as analyzed and with constants folded; the filter of EXPLAIN and of some subqueries is not folded, so both forms are compared.
+- `Implies`: each conjunct of the predicate must follow from one conjunct of the filter. The rules are listed at the function. Operators must belong to the default B-tree family of the type, or be the negator `<>` of its equality, with the same collation, and constants must not depend on a setting. A parameter proves only the same expression and IS NOT NULL. What is not known to be implied is not implied.
+- An index whose predicate is not implied is dropped before costs are compared, so no setting can force it.
 
 **Probe values** may be any expression that reads no column of the table, contains no subquery and is not volatile: literals, parameters, stable functions such as `now()`. They are evaluated once for each scan.
 
@@ -193,7 +201,7 @@ A REPEATABLE READ or SERIALIZABLE snapshot keeps the rows of its first statement
 
 ### Rows of the transaction itself
 
-Index roots contain committed rows only. The index conditions are therefore tested on every own and staged row of the table, and the matching ones are proposed. This costs `p` tests; a transaction that writes many rows and then looks up single ones pays for it. That is accepted until a measurement shows a need; `dml/private_unique_keys.go` is the model for an index over own rows.
+Index roots contain committed rows only. The index conditions are therefore tested on every own and staged row of the table, and the matching ones are proposed. An expression key is computed for each of them; a row for which that fails is proposed, and the filter raises the error or does not. The predicate of a partial index is not tested. This costs `p` tests; a transaction that writes many rows and then looks up single ones pays for it. That is accepted until a measurement shows a need; `dml/private_unique_keys.go` is the model for an index over own rows.
 
 A committed row that the transaction replaced or deleted is still in the root. The mapping from position to source drops it.
 
@@ -207,8 +215,13 @@ An own replacement takes the place of its predecessor in `Heap.Visible`, with a 
 | repaired heaps (`pg_surgery`: a header stamp or additional rows) | stays |
 | the index is not ready, not valid or not live | stays |
 | the key is a domain, enum, array, range or composite, `xid8` (the xid path reads it), a network type or any other type that `btreeLookupTypes` (`plan/btree_lookup.go`) does not list; or the two sides have different types that are not both integers, such as `date` and `timestamp` | INDEX-KEY-TYPES |
+| a key or predicate calls a function that is not builtin, or depends on another object than the table, types and collations. PostgreSQL trusts `IMMUTABLE`; but such a function can call another one that is replaced, or read data, and then index and full scan disagree | stays |
+| a key or predicate has a value of a domain type, also inside an array, range or composite: its CHECK can change or call such a function, and then the full scan fails where the index does not | stays |
+| the predicate follows from the filter only by the value of a parameter | INDEX-XID-PATH |
 | snapshot older than the last commit to the table | HEAP-LAZY-VISIBILITY |
 | partitioned and inherited tables, row security | INDEX-SCAN-SOURCES |
+
+A constant that appears only when a function is folded, as in `n > abs(-7)` for the predicate `n > 5`, proves the predicate at execution but not in EXPLAIN, which then shows a full scan.
 
 ### Serializable, row security, errors
 
@@ -298,7 +311,7 @@ Only Go tests pin a scan. Those with a B-tree index or a key were compared with 
 | `internal/engine/core/autoexplain_ownership_test.go` (`UPDATE ae_role ... WHERE id=1`, `DELETE ... WHERE id=2`) | target scan of 2 rows, 2 accesses | INDEX-LOOKUP-DML |
 | the same, `UPDATE ae_role ... WHERE id<0`; `reference/query_order/explain_analyze_dml_test.go` (`UPDATE ea_roles ... WHERE id<0`) | target scan of 2 and 5 rows | INDEX-SCAN-BTREE |
 | the same two files, MERGE with a VALUES source; in the second also UPDATE FROM an empty source; `reference/query_order/autoexplain_mutations_test.go` (MERGE into `ae_merge`) | every target row read for each source row | INDEX-LOOKUP-DML-JOIN |
-| `internal/engine/core/btree_xid_range_test.go` | internals of the xid path | INDEX-EXPR-PARTIAL |
+| `internal/engine/core/btree_xid_range_test.go` | internals of the xid path | INDEX-XID-PATH |
 | `pg_stat_all_indexes_paths_test.go` (hash in the cases above, and `TestPGStatAllIndexesTransactionStop`), `reference/statistics/pg_stat_all_indexes_test.go` (`n = $1 AND payload = 'a'`), `reference/session_state/planner_costs_choices_test.go` | hash not used with a further conjunct or in explicit transactions; cost figures | INDEX-METHODS-UNIFY |
 | `pg_stat_all_indexes_paths_test.go` (`TestPGStatAllIndexesActualPaths`: `empty`), `internal/engine/core/statio_indexes_test.go` (`no_probe_no_event`: `statio_empty_i`) | hash not searched on an empty table | INDEX-METHODS-UNIFY |
 
@@ -326,7 +339,9 @@ Rejected: always return index order. It saves the sort, but changes the output o
 | INDEX-LOOKUP-DML | UPDATE and DELETE on one table | INDEX-LOOKUP-EQ | the same for writes |
 | INDEX-SCAN-BTREE | ranges, lists, NULL, row comparisons | INDEX-LOOKUP-DML | each operator against the full scan |
 | INDEX-KEY-TYPES | keys of the other types, and sides of different types | INDEX-SCAN-BTREE | that operators and index order agree for each type |
-| INDEX-EXPR-PARTIAL | expression and partial indexes; removes the xid path | INDEX-KEY-TYPES | implied and not implied predicates |
+| INDEX-EXPR-PARTIAL | expression keys, partial indexes with a condition on the first key | INDEX-SCAN-BTREE | implied and not implied predicates |
+| INDEX-PARTIAL-WALK | partial indexes without such a condition; removes the mask | INDEX-EXPR-PARTIAL | the same results as the mask |
+| INDEX-XID-PATH | implication by parameter values; removes the xid path | INDEX-EXPR-PARTIAL, INDEX-KEY-TYPES | `xid_range_test.go` |
 | INDEX-LOOKUP-JOIN | outer values as probe values | INDEX-LOOKUP-EQ | inner rows read for each outer row do not depend on `n` |
 | INDEX-LOOKUP-DML-JOIN | FROM, USING, MERGE | INDEX-LOOKUP-DML, INDEX-LOOKUP-JOIN | the same for the target |
 | INDEX-LOOKUP-FK | FK actions and checks on the referencing table | INDEX-LOOKUP-EQ | referencing rows read do not depend on `n` |

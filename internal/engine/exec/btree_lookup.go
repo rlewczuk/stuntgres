@@ -20,6 +20,7 @@ type BtreeLookupCapture struct {
 	Relation   *catalog.Relation
 	Statistics *storage.RelationStatistics
 	Indexes    []CapturedBtreeLookupIndex
+	Same       plan.SameIndexExpression
 }
 
 type CapturedBtreeLookupIndex struct {
@@ -32,7 +33,7 @@ type CapturedBtreeLookupIndex struct {
 func (c *BtreeLookupCapture) Table(view catalog.Read, planner SourcePlanner, methods settings.PlannerMethods) plan.BtreeLookupTable {
 	table := plan.BtreeLookupTable{
 		Catalog: view, Relation: c.Relation, Statistics: c.Statistics,
-		Rows: planner.Rows, Fraction: planner.ScanFraction, Costs: planner.Costs, Methods: methods,
+		Rows: planner.Rows, Fraction: planner.ScanFraction, Costs: planner.Costs, Methods: methods, Same: c.Same,
 	}
 	for _, index := range c.Indexes {
 		table.Indexes = append(table.Indexes, index.Relation)
@@ -150,7 +151,7 @@ func probeBtreeLookup(ctx context.Context, source *Source, lookup plan.BtreeLook
 	if search == nil {
 		return selected, ctx.Err()
 	}
-	if err := search.run(ctx, index.Root); err != nil {
+	if err := search.run(ctx, index.Root, lookup, evaluation); err != nil {
 		return nil, ctx.Err()
 	}
 	selected.ordinals, selected.searches, selected.lease = search.ordinals, max(1, search.searches), index.ReadLease

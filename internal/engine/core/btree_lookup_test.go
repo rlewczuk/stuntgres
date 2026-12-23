@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -37,16 +38,16 @@ func TestBtreeLookupCapture(t *testing.T) {
 		before, other string // other runs in a second session.
 		want          int
 	}{
-		{name: "plain", table: "bl", want: 2},
-		{name: "own rows", table: "bl", before: "INSERT INTO bl VALUES(3,3)", want: 2},
-		{name: "own delete", table: "bl", before: "DELETE FROM bl WHERE id = 1", want: 2},
-		{name: "own index", table: "bl", before: "CREATE INDEX bl_own ON bl(n, id)", want: 2},
-		{name: "own dropped index", table: "bl", before: "DROP INDEX bl_n", want: 1},
+		{name: "plain", table: "bl", want: 3},
+		{name: "own rows", table: "bl", before: "INSERT INTO bl VALUES(3,3)", want: 3},
+		{name: "own delete", table: "bl", before: "DELETE FROM bl WHERE id = 1", want: 3},
+		{name: "own index", table: "bl", before: "CREATE INDEX bl_own ON bl(n, id)", want: 3},
+		{name: "own dropped index", table: "bl", before: "DROP INDEX bl_n", want: 2},
 		{name: "own table change", table: "bl", before: "ALTER TABLE bl ADD COLUMN more int", want: 0},
 		{name: "own truncate", table: "bl", before: "TRUNCATE bl", want: 0},
 		{name: "old snapshot", table: "bl", before: "SELECT 1 FROM bl", other: "INSERT INTO bl VALUES(9,9)", want: 0},
-		{name: "commit to another table", table: "bl", before: "SELECT 1 FROM bl", other: "INSERT INTO other VALUES(9)", want: 2},
-		{name: "new snapshot", table: "bl", isolation: "READ COMMITTED", before: "SELECT 1 FROM bl", other: "INSERT INTO bl VALUES(10,10)", want: 2},
+		{name: "commit to another table", table: "bl", before: "SELECT 1 FROM bl", other: "INSERT INTO other VALUES(9)", want: 3},
+		{name: "new snapshot", table: "bl", isolation: "READ COMMITTED", before: "SELECT 1 FROM bl", other: "INSERT INTO bl VALUES(10,10)", want: 3},
 		{name: "inheritance parent", table: "parent", want: 0},
 		{name: "row security", table: "secured", want: 0},
 		{name: "disabled", table: "bl", before: "SET LOCAL enable_indexscan = off", want: 0},
@@ -155,8 +156,18 @@ func TestBtreeLookupProbe(t *testing.T) {
 		"a IN (1, 2, 3) AND b IN ('v1', 'v0')", "a IN (0, 1, 2) AND a IN (2, 1, 5) AND a <> 2", "a IN (0, 1) AND (a, b) > (0, 'v0')",
 		"a = ANY (string_to_array('"+wide+"', ',')::int[]) AND b IN ('v0', 'v1') AND b >= 'v1'",
 		"a = ANY ('{1,2}'::int[] || 7) AND b IS NULL", "a IN (1, 2) AND b IS NULL")
-	for _, order := range []string{"a, b", "a DESC, b DESC", "a NULLS FIRST, b DESC NULLS LAST", "a DESC NULLS LAST, b NULLS FIRST", "a DESC, b DESC NULLS LAST"} {
-		statsFunctionExec(t, s, "DROP INDEX IF EXISTS bl_ab", "CREATE INDEX bl_ab ON bl("+order+")")
+	columnA, columnB := regexp.MustCompile(`\ba\b`), regexp.MustCompile(`\bb\b`)
+	for _, index := range []struct{ order, a, b, where string }{
+		{"a, b", "a", "b", ""}, {"a DESC, b DESC", "a", "b", ""}, {"a NULLS FIRST, b DESC NULLS LAST", "a", "b", ""},
+		{"a DESC NULLS LAST, b NULLS FIRST", "a", "b", ""}, {"a DESC, b DESC NULLS LAST", "a", "b", ""},
+		{"(a - 7), lower(b)", "a - 7", "lower(b)", ""}, {"(a - 7) DESC, b", "a - 7", "b", ""}, {"a NULLS FIRST, lower(b) DESC", "a", "lower(b)", ""},
+		{"a, b", "a", "b", "id > 7"}, {"(a - 7) DESC, lower(b)", "a - 7", "lower(b)", "id > 7 AND b IS NOT NULL"},
+	} {
+		order, create := index.order, "CREATE INDEX bl_ab ON bl("+index.order+")"
+		if index.where != "" {
+			order, create = order+" WHERE "+index.where, create+" WHERE "+index.where
+		}
+		statsFunctionExec(t, s, "DROP INDEX IF EXISTS bl_ab", create)
 		for _, change := range []string{
 			"SELECT 1",
 			"INSERT INTO bl VALUES(100, 1, 'v1'), (101, NULL, NULL)",
@@ -164,6 +175,7 @@ func TestBtreeLookupProbe(t *testing.T) {
 			"UPDATE bl SET a = 1 WHERE id IN (2, 30, 31); INSERT INTO bl VALUES(102, 1, 'v1')",
 			"DELETE FROM bl WHERE id IN (1, 16)",
 			"UPDATE bl SET b = 'v1' WHERE a = 1; DELETE FROM bl WHERE id = 21",
+			"UPDATE bl SET id = 1 WHERE id IN (16, 31); UPDATE bl SET id = 70 WHERE id = 3; UPDATE bl SET b = NULL WHERE id = 41",
 		} {
 			t.Run(order+"/"+change, func(t *testing.T) {
 				statsFunctionExec(t, s, "BEGIN")
@@ -173,6 +185,10 @@ func TestBtreeLookupProbe(t *testing.T) {
 				}
 				for _, predicate := range predicates {
 					t.Run(predicate, func(t *testing.T) {
+						predicate = columnB.ReplaceAllLiteralString(columnA.ReplaceAllLiteralString(predicate, index.a), index.b)
+						if index.where != "" {
+							predicate += " AND id > 9 AND b >= 'v0'" // Implies both predicates.
+						}
 						q, source, release := indexStatsCapture(t, e, s, "SELECT id FROM bl WHERE "+predicate)
 						defer release() // An open command would block the ROLLBACK.
 						indexed := hashFilterStage(t, q, source, nil)

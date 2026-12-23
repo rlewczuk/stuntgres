@@ -95,10 +95,11 @@ roots before that final observation. No later context check may retract a
 successful installation or its committed result.
 
 An index root holds the entries of the current committed rows. SELECT, UPDATE
-without FROM and DELETE without USING use the root of an ordinary B-tree index to
-find rows by equality, lists of values and `IS NULL` on a prefix of its keys, then
-a range or row comparison on the next key
-([PG18-ARCH-INDEX-ACCESS](PG18-ARCH-INDEX-ACCESS.md)). The root only proposes
+without FROM and DELETE without USING use the root of a B-tree index to find rows
+by equality, lists of values and `IS NULL` on a prefix of its keys, columns or
+expressions, then a range or row comparison on the next key
+([PG18-ARCH-INDEX-ACCESS](PG18-ARCH-INDEX-ACCESS.md)). A partial index serves only
+filters that imply its predicate. The root only proposes
 rows: the MVCC view decides which are visible, the transaction's own rows are
 tested against the same conditions, and the whole filter is evaluated again. A snapshot that does
 not match the root, such as an older RR snapshot, reads the whole table. The

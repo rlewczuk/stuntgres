@@ -50,7 +50,7 @@ func statioPrivateLifetime(t *testing.T) {
 			statsFunctionExec(t, s, "SELECT k FROM statio_private WHERE k=1")
 			statioFact(t, e, key, 0, 0)
 			var late statistics.Writer
-			late.IndexBlock(&e.Statistics, key, statistics.Policy{Counts: true}, false)
+			late.IndexBlocks(&e.Statistics, key, statistics.Policy{Counts: true}, 0, 1)
 			switch finish {
 			case "commit":
 				statsFunctionExec(t, s, "COMMIT")

@@ -18,16 +18,12 @@ type IndexSearchLease interface {
 }
 
 // openSearches opens the read of the searched index, if any, and that of heap,
-// which may be nil.
+// which may be nil. The capture gives every index of a stored table a lease of
+// this kind.
 func (p *btreeProbe) openSearches(heap SourceReadLease) {
 	if index, ok := p.lease.(IndexSearchLease); ok {
 		index.OpenSearches(p.searches, heap)
 		return
-	}
-	if p.lease != nil {
-		for range p.searches {
-			p.lease.Open()
-		}
 	}
 	if heap != nil {
 		heap.Open()

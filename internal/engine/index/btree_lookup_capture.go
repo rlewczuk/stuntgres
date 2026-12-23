@@ -3,11 +3,13 @@ package index
 import (
 	"slices"
 
+	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
+	"stuntgres/internal/sqltype"
 )
 
 // TableIndexRoots returns the roots of the indexes that view has on table, so
@@ -39,20 +41,29 @@ func CaptureBtreeLookupLocked(in HashCapture, leaf exec.Leaf, dataView *visibili
 		data.Ends[address] != store.Ends || store.Headers != nil && store.Headers.Stamp != 0 {
 		return exec.BtreeLookupCapture{}
 	}
-	indexes := BtreeLookupIndexes(data.Catalog, in.Live, leaf.Relation, in.Roots)
-	if len(indexes) == 0 || leaf.FrozenAttributes != nil && !slices.Equal(leaf.FrozenAttributes, leaf.Relation.Attributes) {
+	if leaf.FrozenAttributes != nil && !slices.Equal(leaf.FrozenAttributes, leaf.Relation.Attributes) {
 		return exec.BtreeLookupCapture{}
 	}
-	capture := exec.BtreeLookupCapture{Relation: leaf.Relation, Indexes: indexes}
+	return BtreeLookupCaptureOf(data.Catalog, in.Live, leaf.Relation, in.Roots, metadata)
+}
+
+// BtreeLookupCaptureOf describes the usable ones among roots, which belong to
+// table, for a lookup or for EXPLAIN.
+func BtreeLookupCaptureOf(view catalog.Read, live *catalog.State, table *catalog.Relation, roots map[ids.ObjectAddress]*storage.IndexRoot, metadata *storage.RelationMetadata) exec.BtreeLookupCapture {
+	indexes := btreeLookupIndexes(view, live, table, roots)
+	if len(indexes) == 0 {
+		return exec.BtreeLookupCapture{}
+	}
+	capture := exec.BtreeLookupCapture{Relation: table, Indexes: indexes, Same: analyze.SameIndexExpression}
 	if metadata != nil {
 		capture.Statistics = metadata.Statistics
 	}
 	return capture
 }
 
-// BtreeLookupIndexes selects from roots, which belong to table, the ordinary
-// B-tree indexes that view and the published catalog describe alike.
-func BtreeLookupIndexes(view catalog.Read, live *catalog.State, table *catalog.Relation, roots map[ids.ObjectAddress]*storage.IndexRoot) []exec.CapturedBtreeLookupIndex {
+// btreeLookupIndexes selects the B-tree indexes that view and the
+// published catalog describe alike.
+func btreeLookupIndexes(view catalog.Read, live *catalog.State, table *catalog.Relation, roots map[ids.ObjectAddress]*storage.IndexRoot) []exec.CapturedBtreeLookupIndex {
 	address := table.Address()
 	if len(roots) == 0 || table.RelationKind != catalog.TableRelation || table.Partition != nil || table.Membership != nil || table.Inheritance != nil ||
 		table.Security.RLSEnabled || view.CatalogOwner() == nil || view.CatalogOwner().Sepgsql != nil || catalog.InheritanceHasChildren(view, address) {
@@ -76,11 +87,11 @@ func BtreeLookupIndexes(view catalog.Read, live *catalog.State, table *catalog.R
 		}
 		d := idx.SQLIndex
 		if d.Method != catalog.BtreeMethod || d.MethodIdentity() != catalog.BtreeMethod.OID() || !d.Ready || !d.Valid || !d.Live ||
-			d.Predicate != nil || len(d.Keys) == 0 || d.Keys[0].Derived != nil || d.Keys[0].Attribute <= 0 {
+			len(d.Keys) == 0 || !callsBuiltinsOnly(view, d) {
 			continue
 		}
 		if root == nil || root.Hash != nil || root.Brin != nil || root.Bloom != nil || root.Gin != nil ||
-			root.Membership != nil || root.MembershipVersions != nil || !ConstructionMatches(root, idx) {
+			(d.Predicate != nil) != (root.Membership != nil) || d.Predicate == nil && root.MembershipVersions != nil || !ConstructionMatches(root, idx) {
 			continue
 		}
 		if published, ok := live.Relation(indexAddress); !ok || published != idx {
@@ -89,4 +100,53 @@ func BtreeLookupIndexes(view catalog.Read, live *catalog.State, table *catalog.R
 		indexes = append(indexes, exec.CapturedBtreeLookupIndex{Relation: idx, Root: root})
 	}
 	return indexes
+}
+
+// callsBuiltinsOnly reports whether the expressions of d depend on nothing but
+// the table, types without a domain, collations and builtin functions. Others
+// may call what has changed or reads data, whatever their volatility says: then
+// the index and a full scan could disagree. A domain, also one without a
+// constraint, can get a CHECK that rejects what the index holds.
+func callsBuiltinsOnly(view catalog.Read, d *catalog.IndexDefinition) bool {
+	const firstUserOID = 16384
+	other := func(ref ids.ObjectRef) bool {
+		switch ref.Address.ClassID {
+		case ids.RelationClassID, ids.CollationClassID:
+			return false
+		case ids.TypeClassID:
+			t, ok := view.Type(ref.Address)
+			return !ok || containsDomain(t.SQLType)
+		case ids.ProcedureClassID:
+			return ref.Address.ObjectID >= firstUserOID
+		}
+		return true
+	}
+	for i := range d.Keys {
+		if key := d.Keys[i].Derived; key != nil && slices.ContainsFunc(key.Dependencies, other) {
+			return false
+		}
+	}
+	return d.Predicate == nil || !slices.ContainsFunc(d.Predicate.Dependencies, other)
+}
+
+// containsDomain reports whether a value of t is or can hold one of a domain.
+func containsDomain(t *sqltype.Descriptor) bool {
+	switch {
+	case t.IsBuiltin():
+		return false
+	case t.IsDomain():
+		return true
+	case t.IsArray():
+		return containsDomain(t.Element())
+	case t.IsRange() || t.IsMultirange():
+		definition, ok := t.RangeType().RangeDefinition()
+		return !ok || containsDomain(definition.Subtype.Type)
+	case t.IsComposite():
+		for i := range t.CompositeLen() {
+			if containsDomain(t.CompositeMember(i).Usage.Type) {
+				return true
+			}
+		}
+	}
+	return false
 }

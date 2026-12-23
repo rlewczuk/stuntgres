@@ -37,7 +37,7 @@ func TestStatioAllIndexesReaderConsistency(t *testing.T) {
 				}
 				x, y := statioKey(t, e, "statio_x_i"), statioKey(t, e, "statio_y_i")
 				var w statistics.Writer
-				w.IndexBlock(&e.Statistics, x, statistics.Policy{Counts: true}, false)
+				w.IndexBlocks(&e.Statistics, x, statistics.Policy{Counts: true}, 0, 1)
 				w.Flush(&e.Statistics, time.Now(), true)
 				s := enginetest.StartSession(t, e, nil)
 				configureStats(s, mode)
@@ -103,9 +103,9 @@ func TestStatioAllIndexesReaderConsistency(t *testing.T) {
 					t.Fatal("lazy shared timestamp")
 				}
 				for range 2 {
-					w.IndexBlock(&e.Statistics, x, statistics.Policy{Counts: true}, true)
+					w.IndexBlocks(&e.Statistics, x, statistics.Policy{Counts: true}, 1, 0)
 				}
-				w.IndexBlock(&e.Statistics, y, statistics.Policy{Counts: true}, false)
+				w.IndexBlocks(&e.Statistics, y, statistics.Policy{Counts: true}, 0, 1)
 				w.Flush(&e.Statistics, time.Now(), true)
 				wantX := pgcatalog.IndexBlockFact{Read: 1, Hit: 2}
 				if mode != "none" {
@@ -188,7 +188,7 @@ func TestStatioAllIndexesReaderConsistency(t *testing.T) {
 			}
 			var w statistics.Writer
 			w.Add(&e.Statistics, statistics.Key{Object: parent}, statistics.Fact{Inserts: 7})
-			w.IndexBlock(&e.Statistics, key, statistics.Policy{Counts: true}, false)
+			w.IndexBlocks(&e.Statistics, key, statistics.Policy{Counts: true}, 0, 1)
 			w.Flush(&e.Statistics, time.Now(), true)
 			if runtime.TableStatistics(parent.Address).Inserts != 2 {
 				t.Fatal("index-first snapshot did not capture table facts")

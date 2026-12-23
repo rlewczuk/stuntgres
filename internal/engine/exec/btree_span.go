@@ -3,9 +3,11 @@ package exec
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/storage"
@@ -289,11 +291,11 @@ func (s *btreeSearch) seek(ctx context.Context, entries []storage.IndexEntry, lo
 
 // run collects the visible ordinals of the matching entries and own rows, in
 // source order.
-func (s *btreeSearch) run(ctx context.Context, root *storage.IndexRoot) error {
+func (s *btreeSearch) run(ctx context.Context, root *storage.IndexRoot, lookup plan.BtreeLookup, evaluation *Context) error {
 	if err := s.visit(ctx, root.Entries, nil); err != nil {
 		return err
 	}
-	if err := s.addOwn(ctx); err != nil {
+	if err := s.addOwn(ctx, lookup, evaluation); err != nil {
 		return err
 	}
 	slices.Sort(s.ordinals)
@@ -392,30 +394,85 @@ func (s *btreeSearch) addEntry(ctx context.Context, entry *storage.IndexEntry) e
 	return nil
 }
 
+// btreeOwnKeys computes the keys of the statement's own rows.
+type btreeOwnKeys struct {
+	slots  []int // By key; -1 if exprs has it, or no condition asks for it.
+	exprs  []expr.Expr
+	values []sqltype.Value
+	local  Context
+}
+
+// ownKeys prepares the keys that lookup has conditions on. An expression key
+// is computed from the filter's own expression, which reads the same frame.
+func (s *btreeSearch) ownKeys(lookup plan.BtreeLookup, evaluation *Context) *btreeOwnKeys {
+	attributes := s.source.Heap.BtreeLookup.Relation.Attributes
+	own := &btreeOwnKeys{slots: make([]int, len(s.keys)), exprs: make([]expr.Expr, len(s.keys)), values: make([]sqltype.Value, len(s.keys)), local: *evaluation}
+	for i := range own.slots {
+		own.slots[i] = -1
+	}
+	for _, condition := range lookup.Conditions {
+		for i, e := range condition.Operands {
+			key := condition.Key + i
+			if s.keys[key].Derived == nil {
+				if own.slots[key] = slices.Index(attributes, s.keys[key].Attribute); own.slots[key] < 0 {
+					own.slots[key] = math.MaxInt // In no row, so the key is not known.
+				}
+				continue
+			}
+			if e.ResultUsage().Type != condition.Usages[i].Type {
+				e = plan.WithoutRelabels(e)
+			}
+			own.exprs[key] = e
+		}
+	}
+	return own
+}
+
+// compute fills the values for a row. It reports false if one is not known.
+func (k *btreeOwnKeys) compute(source *Source, ordinal int) bool {
+	row, bound := source.Row(ordinal), false
+	for i, e := range k.exprs {
+		if e == nil {
+			if slot := k.slots[i]; slot >= len(row) {
+				return false
+			} else if slot >= 0 {
+				k.values[i] = row[slot]
+			}
+			continue
+		}
+		if !bound {
+			k.local.BindQueryRow(source, ordinal)
+			bound = true
+		}
+		var err error
+		if k.values[i], err = e.Eval(&k.local); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
 // addOwn tests the statement's own rows, which no root holds. In doubt a row is
-// proposed.
-func (s *btreeSearch) addOwn(ctx context.Context) error {
+// proposed: the filter then raises the error of a key, or does not.
+func (s *btreeSearch) addOwn(ctx context.Context, lookup plan.BtreeLookup, evaluation *Context) error {
 	if len(s.own) == 0 {
 		return nil
 	}
-	attributes := s.source.Heap.BtreeLookup.Relation.Attributes
-	slots := make([]int, len(s.keys))
-	for i := range s.keys {
-		slots[i] = slices.Index(attributes, s.keys[i].Attribute)
-	}
-	keys := make([]sqltype.Value, len(s.keys))
+	keys := s.ownKeys(lookup, evaluation)
 	for _, ordinal := range s.own {
-		row := s.source.Row(ordinal)
-		for i, slot := range slots {
-			if keys[i] = (sqltype.Value{}); slot >= 0 && slot < len(row) {
-				keys[i] = row[slot]
-			}
-		}
-		matches, err := s.matches(ctx, keys)
-		if err != nil && !errors.Is(err, errBtreeRoot) {
+		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if matches || err != nil {
+		matches := true
+		if keys.compute(s.source, ordinal) {
+			var err error
+			if matches, err = s.matches(ctx, keys.values); errors.Is(err, errBtreeRoot) {
+				matches = true
+			} else if err != nil {
+				return err
+			}
+		}
+		if matches {
 			s.ordinals = append(s.ordinals, ordinal)
 		}
 	}
