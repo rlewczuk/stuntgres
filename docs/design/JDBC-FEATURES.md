@@ -733,8 +733,9 @@ exception, generated expectation, duplicate fixture or runtime conversion adapte
 Require all four observed setter failures **per selected reference, oracle and
 server mode** (native later), retaining whole unit/reference/oracle/server suites,
 tags/gates, strict JDK 17/21 compilation, JDK 17 acceptance and whole unit again
-under JDK 21, 16G/no-swap/900s JDBC run caps, Go build and 48G/no-swap/1800s
-quickcheck. A missing/Docker-failed harness, absent invocation or mismatch fails
+under JDK 21, 16G/no-swap/900s JDBC run caps, Go build and the quickcheck as run by
+the command in [docs/DEVELOPMENT.md](../DEVELOPMENT.md). A missing/Docker-failed
+harness, absent invocation or mismatch fails
 LOB-03C; SET-05's existing nonunit baseline exception does not apply. Earlier
 SET-05 structural assignment is **real-runtime observation pending**, never a
 runtime pass, skip, waiver or substitute for these actual observations. All new

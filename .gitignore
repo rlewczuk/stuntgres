@@ -4,3 +4,4 @@ _*.sh
 .claude
 CLAUDE.md
 /build/
+__pycache__/

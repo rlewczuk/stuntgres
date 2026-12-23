@@ -83,6 +83,13 @@ $SB exec SLUG CLONE -n internal -e DATABASE_URL=postgres://app:secret@postgres:5
 $SB clean SLUG                              # remove the run's containers and network
 ```
 
+`GRIND_MEMORY` is the total memory of a container, swap included: no sandbox
+container may swap. It limits each `exec`, `deps`, `gonet` and `pg up` container
+separately. It starts at 16g and goes to 24g, then 32g, only when a measurement
+shows that the run needs more. A service gets 2g; give one that needs more its own
+limit with `svc up SLUG NAME IMAGE -m SIZE`. Files on a container's tmpfs mounts
+(`/tmp`, and a service's `/data`) count against its limit.
+
 Only `deps` and `gonet` reach the internet, and neither executes project code.
 `deps` may add `go.sum` lines; commit them on the reference branch so the clone
 stays clean and branch switches work.

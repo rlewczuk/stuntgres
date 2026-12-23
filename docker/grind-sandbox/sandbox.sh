@@ -4,7 +4,7 @@
 #
 #   sandbox.sh net up|down SLUG
 #   sandbox.sh pg up|down SLUG [-u USER] [-w PASSWORD] [-d DB] [-a ALIAS]
-#   sandbox.sh svc up SLUG NAME IMAGE [-e K=V]... [-- ARG...]
+#   sandbox.sh svc up SLUG NAME IMAGE [-m SIZE] [-e K=V]... [-- ARG...]
 #   sandbox.sh svc down SLUG NAME
 #   sandbox.sh deps SLUG CLONE
 #   sandbox.sh gonet SLUG CLONE GOARGS...
@@ -22,6 +22,10 @@
 # Environment: GRIND_SANDBOX_IMAGE (a Debian-based image with gcc and git; the
 # host Go toolchain is mounted over it), GRIND_ORACLE_IMAGE, GRIND_MEMORY,
 # GRIND_CPUS, GRIND_PIDS, STUNTGRES_ROOT (default: this checkout).
+#
+# A memory limit is the total per container: none of them may swap. GRIND_MEMORY
+# (16g) limits `exec`, `deps`, `gonet` and `pg up`; a service gets 2g, or the
+# SIZE of `svc up -m`.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -72,6 +76,7 @@ cmd_pg() {
 			--network "$(net_name "$s")" --network-alias "$alias" \
 			-e POSTGRES_USER="$user" -e POSTGRES_PASSWORD="$password" \
 			-e POSTGRES_DB="${db:-$user}" -e POSTGRES_INITDB_ARGS="--locale=C --encoding=UTF8" \
+			--memory "$MEMORY" --memory-swap "$MEMORY" \
 			"$ORACLE" -c max_prepared_transactions=100 -c fsync=off >/dev/null
 		local i
 		for i in $(seq 1 120); do
@@ -102,10 +107,11 @@ cmd_svc() {
 		local image=${4:-}
 		[[ -n $image ]] || die "svc up SLUG NAME IMAGE"
 		shift 4
-		local envs=()
+		local envs=() memory=2g
 		while [[ $# -gt 0 && $1 != -- ]]; do
 			case $1 in
 			-e) envs+=(-e "$2"); shift 2 ;;
+			-m) memory=$2; shift 2 ;;
 			*) die "svc: unknown option '$1'" ;;
 			esac
 		done
@@ -115,7 +121,7 @@ cmd_svc() {
 		docker run -d --name "$cname" --label "$(label "$s")" \
 			--network "$(net_name "$s")" --network-alias "$name" \
 			--cap-drop ALL --security-opt no-new-privileges \
-			--memory 2g --pids-limit 1024 --tmpfs /data --tmpfs /tmp \
+			--memory "$memory" --memory-swap "$memory" --pids-limit 1024 --tmpfs /data --tmpfs /tmp \
 			"${envs[@]}" "$image" "$@" >/dev/null
 		;;
 	down) docker rm -f "$cname" >/dev/null 2>&1 || true ;;
@@ -142,7 +148,7 @@ run_box() {
 		--network "$network" \
 		--user "$(id -u):$(id -g)" \
 		--cap-drop ALL --security-opt no-new-privileges \
-		--memory "$MEMORY" --cpus "$CPUS" --pids-limit "$PIDS" \
+		--memory "$MEMORY" --memory-swap "$MEMORY" --cpus "$CPUS" --pids-limit "$PIDS" \
 		--tmpfs /tmp:exec,size=8g \
 		-v "$GOROOT_HOST:$GOROOT_HOST:ro" \
 		-v "$ROOT:$ROOT:ro" \
@@ -218,5 +224,5 @@ deps) shift; cmd_deps "$@" ;;
 gonet) shift; cmd_gonet "$@" ;;
 exec) shift; cmd_exec "$@" ;;
 clean) shift; cmd_clean "$@" ;;
-*) sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
+*) sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

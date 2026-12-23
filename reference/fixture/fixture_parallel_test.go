@@ -52,27 +52,26 @@ func TestReferenceFixtureQuickModeReleasesFinishedTest(t *testing.T) {
 	SerialQuickMode(t)
 	const cleanups = 20 // more than one growth step of the cleanup list
 	var connector weak.Pointer[stuntgres.Connector]
-	finished := make(chan struct{})
-	// Both subtests are parallel, so their parent keeps the finished one while
-	// the other runs, as the package does with top-level tests.
+	// Registered before the parallel subtest, so it runs after that test has
+	// finished, while this test still keeps it, as the package keeps its
+	// finished top-level tests. A sibling subtest that waited for it instead
+	// would hang with -parallel=1.
+	t.Cleanup(func() {
+		// A closed pool ends its own goroutine a moment after Close returns.
+		for deadline := time.Now().Add(Liveness); connector.Value() != nil; runtime.GC() {
+			if time.Now().After(deadline) {
+				// Fatal would end this cleanup before the test is reported.
+				t.Error("a finished test still holds its native connector")
+				return
+			}
+		}
+	})
 	t.Run("scenario", func(t *testing.T) {
-		// Registered first, so it runs after the release.
-		t.Cleanup(func() { close(finished) })
 		holdQuickModeSlot(t)
 		pair := NewScenario(t)
 		connector = weak.Make(pair.NativeConnector)
 		for range cleanups {
 			t.Cleanup(func() { runtime.KeepAlive(pair) })
-		}
-	})
-	t.Run("observer", func(t *testing.T) {
-		t.Parallel()
-		<-finished
-		// A closed pool ends its own goroutine a moment after Close returns.
-		for deadline := time.Now().Add(Liveness); connector.Value() != nil; runtime.GC() {
-			if time.Now().After(deadline) {
-				t.Fatal("a finished test still holds its native connector")
-			}
 		}
 	})
 }

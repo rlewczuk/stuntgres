@@ -12944,11 +12944,10 @@ starting each deadline, release per command, never remove it; keep normal Go def
 ```sh
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 flock "$common/verification.lock" timeout -k 10s 900s \
-    systemd-run --user --scope -p MemoryMax=48G -p MemorySwapMax=0 go build ./...
-flock "$common/verification.lock" timeout -k 10s 1800s \
-    systemd-run --user --scope -p MemoryMax=48G -p MemorySwapMax=0 make quickcheck
+    systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 go build ./...
 ```
 
+Run the Quickcheck with the locked command in [docs/DEVELOPMENT.md](../DEVELOPMENT.md).
 Build exits 0; quickcheck shows no new failure against the captured starting baseline.
 The single-package CLI build inside mode_start stays plain Go without a new runtime
 lock/systemd dependency. Do not run racecheck/refcheck/make race/finalcheck; instructed
