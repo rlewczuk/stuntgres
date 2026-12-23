@@ -192,6 +192,7 @@ func (s *StatementScope) latestMergeRowLocked(r dml.MergeRowRequest) (latestRowR
 func (s *StatementScope) latestRowSourceLocked(address ids.ObjectAddress) dml.LatestRowSource {
 	e := s.Engine()
 	return dml.LatestRowSource{
+		Command:       s.triggers.effectCommand,
 		Store:         e.PrivateStorageLocked(s.PendingCatalog(), address),
 		OwnWrites:     s.OwnWrites[address],
 		OwnDeletes:    s.OwnDeletes[address],

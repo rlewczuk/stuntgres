@@ -109,6 +109,9 @@ type HeapPredecessor struct {
 	Version    RowVersion
 	End        ids.CommitSeq
 	EndFullXID uint64
+	// EndCommand is the SQL command that privately ended Version; zero is the
+	// client statement's own.
+	EndCommand uint64
 	Next       *HeapPredecessor
 }
 

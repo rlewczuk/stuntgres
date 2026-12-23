@@ -15,6 +15,9 @@ import (
 func deleteUsingSource(h Host, b analyze.Binding, source *exec.Source, evaluation *exec.Context, positioned MutationRowIdentity) (outcome Outcome, err error) {
 	ctx := evaluation.Context
 	evaluation.Query.IdentityReads = mutationReadsIdentity(&b)
+	// PostgreSQL's plan decides whether a function in the query runs before or
+	// after a target row is deleted: commands of the selection are followed.
+	selection := CommandWindow{After: h.LastCommand()}
 	stage, err := exec.OpenNode(ctx, evaluation.Query, b.Delete.Using)
 	if err != nil {
 		return Outcome{}, err
@@ -121,6 +124,7 @@ func deleteUsingSource(h Host, b analyze.Binding, source *exec.Source, evaluatio
 		}()
 	}
 	physicalReturning := returningHasPhysicalHeaders(b.Returning)
+	selection.Until = h.LastCommand()
 	var count int64
 usingCandidate:
 	for _, pair := range candidates {
@@ -137,7 +141,7 @@ usingCandidate:
 			return Outcome{}, err
 		}
 		request := NewDeleteRowRequest(candidate)
-		request.WaitOp = operation
+		request.WaitOp, request.Selection = operation, selection
 		beforeDone, late := false, false
 	retryUsing:
 		for {
@@ -145,6 +149,9 @@ usingCandidate:
 			current, live := latest.Version, latest.Live
 			if err != nil {
 				return Outcome{}, err
+			}
+			if latest.Triggered {
+				return Outcome{}, TriggeredDeleteError(operation, beforeDone)
 			}
 			if !live {
 				continue usingCandidate

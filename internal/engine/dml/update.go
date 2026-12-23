@@ -94,6 +94,7 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 			eval.Update.OutputScratch = make([]sqltype.Value, b.Update.OutputWidth)
 		}
 	}
+	started := h.LastCommand()
 	var stage exec.Stage
 	pairs := updateFromPairs{rows: 1, columns: len(b.Relation.Columns)}
 	var updated map[MutationRowIdentity]bool
@@ -128,12 +129,12 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 			}
 		}()
 	}
-	candidates, err := collectUpdateCandidates(ctx, h, b, source, &eval, pairs, positioned)
+	candidates, err := collectUpdateCandidates(ctx, h, b, source, &eval, pairs, positioned, started)
 	if err != nil {
 		return Outcome{}, err
 	}
 	rows := updateRows{
-		ctx: ctx, h: h, b: b, schema: in.Schema, eval: &eval, pairs: pairs, rawDemand: rawDemand,
+		ctx: ctx, h: h, b: b, schema: in.Schema, eval: &eval, pairs: pairs, rawDemand: rawDemand, selected: h.LastCommand(),
 		batches: newUpdateBatches(b.Ref, source, len(candidates)), output: output,
 	}
 	if returningHasPhysicalHeaders(b.Returning) {
@@ -240,6 +241,10 @@ func (p updateFromPairs) bind(eval *exec.Context, target []sqltype.Value, j int)
 // wait: every target row the snapshot shows that row security admits, paired
 // with each FROM row, that satisfies the predicate. Rechecks can remove
 // candidates but never discover rows that did not qualify in this snapshot.
+// Without FROM a candidate is Selected after its own predicate, as in
+// PostgreSQL. With FROM PostgreSQL's plan decides whether a function in the
+// query runs before or after a target row changes, so every command since
+// started counts as run after it.
 func collectUpdateCandidates(
 	ctx context.Context,
 	h Host,
@@ -248,6 +253,7 @@ func collectUpdateCandidates(
 	eval *exec.Context,
 	pairs updateFromPairs,
 	positioned MutationRowIdentity,
+	started uint64,
 ) ([]UpdateCandidate, error) {
 	roles := exec.DMLObservationOf(ctx)
 	targetActual := roles.Role(exec.DMLTargetScan)
@@ -315,7 +321,11 @@ func collectUpdateCandidates(
 			}
 			if matches {
 				predicateActual.Emit()
-				candidates = append(candidates, UpdateCandidate{RowVersion: old, Slot: physical.Hint, SourceIndex: j, Physical: physical})
+				selected := started
+				if pairs.stage == nil {
+					selected = h.LastCommand()
+				}
+				candidates = append(candidates, UpdateCandidate{RowVersion: old, Slot: physical.Hint, SourceIndex: j, Selected: selected, Physical: physical})
 			}
 		}
 	}
@@ -376,6 +386,7 @@ type updateRows struct {
 	eval      *exec.Context
 	pairs     updateFromPairs
 	rawDemand bool
+	selected  uint64 // The last command that selecting the candidates ran.
 	batches   updateBatches
 	accepted  []storage.RowVersion
 	output    *exec.FinalRows
@@ -502,6 +513,7 @@ func (u *updateRows) prepareAttempt(candidate *UpdateCandidate) (updateAttempt, 
 		}
 	}
 	a.request = NewUpdateRowRequest(ref, *candidate)
+	a.request.Selection = CommandWindow{After: candidate.Selected, Until: u.selected}
 	a.request.GrantMode, a.request.WaitOp = a.mode, a.operation
 	return a, nil
 }
@@ -519,7 +531,7 @@ func (u *updateRows) recheckLatest(a *updateAttempt) (updateRow, bool, error) {
 		return updateRow{}, false, err
 	}
 	if !live {
-		return updateRow{}, false, nil
+		return updateRow{}, false, u.ended(a, latest)
 	}
 	externalChange := old.Version != c.Version && (old.Born != 0 || old.ForcedFrozen)
 	r := updateRow{old: old, hint: latest.Hint, oldValues: c.Physical.Values(c.RowVersion)}
@@ -569,6 +581,19 @@ func (u *updateRows) recheckLatest(a *updateAttempt) (updateRow, bool, error) {
 	return r, true, nil
 }
 
+// ended is the outcome for a candidate that is not live: nil skips it. A row
+// that another command of the transaction ended is an error.
+func (u *updateRows) ended(a *updateAttempt, latest LatestRow) error {
+	if !latest.Triggered {
+		return nil
+	}
+	// The move of a partition key has locked the row for deletion by then.
+	if a.beforeDeleteDone {
+		return triggeredChangeError("deleted")
+	}
+	return triggeredChangeError("updated")
+}
+
 // stage validates the locked replacement and stages it. A changed unique or
 // partition key first takes the stronger row lock; a row whose partition key
 // moves it to another partition is deleted and reinserted there, any other
@@ -586,6 +611,17 @@ func (u *updateRows) stage(a *updateAttempt, r *updateRow) (updateStep, error) {
 	}
 	if err != nil {
 		return updateSkipped, err
+	}
+	// A BEFORE trigger can have ended this row itself; the unique probe below
+	// must not be the one to notice.
+	if a.prelock && !keyChanged {
+		latest, err := u.h.LatestUpdateRow(a.request)
+		if err != nil {
+			return updateSkipped, err
+		}
+		if !latest.Live {
+			return updateSkipped, u.ended(a, latest)
+		}
 	}
 	if keyChanged {
 		operation := TupleUpdate
@@ -606,7 +642,7 @@ func (u *updateRows) stage(a *updateAttempt, r *updateRow) (updateStep, error) {
 			return updateSkipped, err
 		}
 		if !latest.Live {
-			return updateSkipped, nil
+			return updateSkipped, u.ended(a, latest)
 		}
 		if latest.Version.Version != r.old.Version {
 			return updateRetry, nil

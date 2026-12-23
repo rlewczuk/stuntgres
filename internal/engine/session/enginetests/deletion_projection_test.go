@@ -1,6 +1,7 @@
 package enginetests_test
 
 import (
+	"context"
 	"testing"
 
 	"stuntgres/internal/engine/ids"
@@ -52,5 +53,18 @@ func TestPrivateDeletionProjectionCollisions(t *testing.T) {
 	}
 	if projectedSecond, ok := projected.Lookup(second.Row, second.Version); !ok || !projectedSecond.Moved || projectedSecond.EndFullXID != 100 {
 		t.Fatal("cloned collision deletion altered earlier projection")
+	}
+}
+
+func TestPredecessorProjectionKeepsEndFacts(t *testing.T) {
+	root := &storage.HeapPredecessor{Version: storage.RowVersion{Row: 1, Version: 11}, End: 2, EndFullXID: 7, EndCommand: 5}
+	root.Next = &storage.HeapPredecessor{Version: storage.RowVersion{Row: 1, Version: 9}, EndCommand: 4}
+	projected, err := (session.ColumnProjection{}).Predecessors(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if projected == root || projected.End != 2 || projected.EndFullXID != 7 || projected.EndCommand != 5 ||
+		projected.Next == nil || projected.Next.EndCommand != 4 || projected.Next.Next != nil {
+		t.Fatalf("projection lost end facts: %+v", projected)
 	}
 }

@@ -168,6 +168,7 @@ func (w *WriteStage) stageDeletionLocked(e *Engine, candidate visibility.DeleteC
 		return err
 	}
 	candidate.EndFullXID = e.Visibility.FullXIDLocked(s.TxRef)
+	candidate.EndCommand = s.triggers.effectCommand
 	physical := original
 	physical.RepairStamp = candidate.RepairStamp
 	candidate.Storage.Headers = storage.EndHeapHeaders(candidate.Storage.Headers, []storage.RowVersion{physical}, candidate.EndFullXID)

@@ -304,6 +304,9 @@ func (l ReplaceLane) TupleOperation() TupleOperation {
 
 // rowLocks is row acquisition and the latest-row reads.
 type rowLocks interface {
+	// LastCommand is the identity of the latest nested SQL command this
+	// statement started, zero before the first; identities only grow. Never locks.
+	LastCommand() uint64
 	// AcquireRow takes c's row FOR UPDATE after checking the candidate's
 	// authority. Waits with the caller holding nothing, releasing the
 	// replacement read across the wait; then locks once to revalidate.
@@ -348,6 +351,28 @@ type RowLookup struct {
 	WaitDiagnosticVersion ids.VersionID // Overrides the CTID only on exact WaitVersion readmission.
 	Own                   bool
 	Hint                  int
+	// Snapshot marks a candidate from the command's own snapshot, as opposed to
+	// a caller that follows the row whoever changed it.
+	Snapshot bool
+	// Selection are the nested commands whose changes of a Snapshot candidate
+	// are followed instead of reported as Triggered.
+	Selection CommandWindow
+}
+
+// CommandWindow is the nested SQL commands after After up to Until. An executor
+// that freezes its candidates before it changes the first one uses it for the
+// commands that its selection ran after it had qualified a candidate: PostgreSQL
+// changes a row as soon as it qualifies, so there they ran after that change.
+type CommandWindow struct{ After, Until uint64 }
+
+func (w CommandWindow) contains(command uint64) bool {
+	return w.After < command && command <= w.Until
+}
+
+// triggered reports whether command, which ended the candidate, is an error
+// for the running command.
+func (r RowLookup) triggered(command, running uint64) bool {
+	return r.Snapshot && command != running && !r.Selection.contains(command)
 }
 
 // UpdateRowRequest is an UPDATE candidate's latest-row read.
@@ -372,11 +397,14 @@ type ConflictUpdateRowRequest struct {
 
 // LatestRow is the current version of a requested row and whether it is
 // live. Hint is its validated vector ordinal, or -1 for a historical/additional
-// tuple; every later lookup must validate its exact VersionID again.
+// tuple; every later lookup must validate its exact VersionID again. Triggered
+// reports that another command of this transaction ended a Snapshot candidate
+// outside its Selection; such a row is not Live.
 type LatestRow struct {
-	Version storage.RowVersion
-	Hint    int
-	Live    bool
+	Version   storage.RowVersion
+	Hint      int
+	Live      bool
+	Triggered bool
 }
 
 // ConflictLatestRow is a conflict update's latest row with its resolved parent
@@ -390,7 +418,7 @@ type ConflictLatestRow struct {
 // NewUpdateRowRequest is the update request of an UPDATE candidate.
 func NewUpdateRowRequest(ref ids.ObjectRef, c UpdateCandidate) UpdateRowRequest {
 	lookup := RowLookup{Ref: ref, Row: c.Row, Own: c.Born == 0 && !c.ForcedFrozen, Hint: c.Slot, GrantMode: lock.ForNoKeyUpdate, WaitOp: TupleUpdate}
-	lookup.Physical = c.Version
+	lookup.Physical, lookup.Snapshot = c.Version, true
 	return UpdateRowRequest{RowLookup: lookup}
 }
 
@@ -404,7 +432,7 @@ func NewMergeRowRequest(ref ids.ObjectRef, c UpdateCandidate) MergeRowRequest {
 // NewDeleteRowRequest is the delete request of a deletion candidate.
 func NewDeleteRowRequest(c visibility.DeleteCandidate) DeleteRowRequest {
 	lookup := RowLookup{Ref: c.Ref, Row: c.Row, Own: c.Own, Hint: c.Ordinal, GrantMode: lock.ForUpdate, WaitOp: TupleDelete}
-	lookup.Physical = c.Version
+	lookup.Physical, lookup.Snapshot = c.Version, true
 	return DeleteRowRequest{RowLookup: lookup, Storage: c.Storage}
 }
 

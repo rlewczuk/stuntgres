@@ -11,6 +11,7 @@ type UpdateCandidate struct {
 	storage.RowVersion
 	Slot        int
 	SourceIndex int
+	Selected    uint64 // CommandWindow.After of this candidate.
 	Physical    exec.QueryPhysicalRow
 }
 

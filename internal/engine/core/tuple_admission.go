@@ -281,10 +281,18 @@ func (s *StatementScope) deletionStageAndLock(candidate visibility.DeleteCandida
 	if root := s.Stage.Deletes[candidate.Ref.Address]; root != nil {
 		if prior, ok := root.Lookup(expected.Row, expected.Version); ok && prior.RepairStamp == candidate.Storage.Headers.Header(expected.Version).RepairStamp {
 			unlock()
+			// The row's own BEFORE trigger deleted it through a nested command.
+			if prior.EndCommand != s.triggers.effectCommand {
+				return storage.RowVersion{}, -1, dml.TriggeredDeleteError(dml.TupleDelete, true)
+			}
 			return storage.RowVersion{}, -1, errors.New("stuntgres: duplicate staged deletion")
 		}
 	}
-	latest, err := dml.LatestDeleteRow(s.latestRowSourceLocked(candidate.Ref.Address), dml.NewDeleteRowRequest(candidate))
+	// Only ask whether expected is still the latest version: MERGE follows
+	// nested commands to it, and DELETE rereads and judges on a recheck.
+	request := dml.NewDeleteRowRequest(candidate)
+	request.Snapshot = false
+	latest, err := dml.LatestDeleteRow(s.latestRowSourceLocked(candidate.Ref.Address), request)
 	if err == nil && (!latest.Live || latest.Version.Version != expected.Version) {
 		err = dml.ErrTupleRecheck
 	}

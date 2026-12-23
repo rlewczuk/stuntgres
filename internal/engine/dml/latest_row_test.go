@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/sqltype"
 )
 
@@ -80,6 +81,128 @@ func TestLatestRowPhysicalHints(t *testing.T) {
 			})
 			if allocations != 0 {
 				t.Fatal("known latest lookup allocated", allocations)
+			}
+		})
+	}
+}
+
+// A rolled-back UPDATE leaves a successor link that no version answers to. It
+// must not be followed, neither from the live row nor once it is deleted.
+func TestLatestRowDeadSuccessor(t *testing.T) {
+	const running, nested = uint64(3), uint64(4)
+	original := storage.RowVersion{Row: 7, Version: 11, Born: 1}
+	dead := storage.RowVersion{Row: 7, Version: 12, PrivateHistory: storage.RetainHeapPredecessor(original)}
+	store := &storage.Relation{Versions: []storage.RowVersion{original}}
+	store.Headers = storage.ReplaceHeapHeaders(nil, []storage.RowVersion{dead}, 40)
+	deletes := &visibility.PrivateDeletes{}
+	deletes.Set(visibility.DeleteCandidate{Row: 7, Version: original.Version, EndCommand: nested})
+	for _, deleted := range []bool{false, true} {
+		source := dml.LatestRowSource{Store: store, CommitSeq: 1, Command: running}
+		if deleted {
+			source.StagedDeletes = deletes
+		}
+		lookup := dml.RowLookup{Row: 7, Physical: original.Version, Snapshot: true}
+		update, err := dml.LatestUpdateRow(source, dml.UpdateRowRequest{RowLookup: lookup})
+		if err != nil {
+			t.Fatal(err)
+		}
+		deletion, err := dml.LatestDeleteRow(source, dml.DeleteRowRequest{RowLookup: lookup, Storage: store})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for reader, latest := range map[string]dml.LatestRow{"update": update, "delete": deletion} {
+			if latest.Version.Version != original.Version || latest.Live == deleted || latest.Triggered != deleted {
+				t.Errorf("%s deleted=%v: %+v", reader, deleted, latest)
+			}
+		}
+	}
+}
+
+// A command of the candidate selection that ran after the candidate qualified
+// is followed; one that ran before that, or after the selection, is an error.
+func TestLatestRowSelection(t *testing.T) {
+	const nested = uint64(4)
+	original := storage.RowVersion{Row: 7, Version: 11, Born: 1}
+	store := &storage.Relation{Versions: []storage.RowVersion{original}}
+	deletes := &visibility.PrivateDeletes{}
+	deletes.Set(visibility.DeleteCandidate{Row: 7, Version: original.Version, EndCommand: nested})
+	source := dml.LatestRowSource{Store: store, CommitSeq: 1, StagedDeletes: deletes}
+	for _, tc := range []struct {
+		selection dml.CommandWindow
+		triggered bool
+	}{
+		{dml.CommandWindow{}, true},
+		{dml.CommandWindow{After: 4, Until: 5}, true},
+		{dml.CommandWindow{After: 3, Until: 4}, false},
+		{dml.CommandWindow{After: 2, Until: 3}, true},
+	} {
+		lookup := dml.RowLookup{Row: 7, Physical: original.Version, Snapshot: true, Selection: tc.selection}
+		latest, err := dml.LatestUpdateRow(source, dml.UpdateRowRequest{RowLookup: lookup})
+		if err != nil || latest.Live || latest.Triggered != tc.triggered {
+			t.Errorf("%+v: %+v %v, want triggered=%v", tc.selection, latest, err, tc.triggered)
+		}
+	}
+}
+
+// A candidate from the command's snapshot whose version this transaction has
+// ended since is Triggered when another command ended it.
+func TestLatestRowEndedBySameTransaction(t *testing.T) {
+	const running, nested = uint64(3), uint64(4)
+	original := storage.RowVersion{Row: 7, Version: 11, Born: 1}
+	store := &storage.Relation{Versions: []storage.RowVersion{original}}
+	replace := func(commands ...uint64) dml.LatestRowSource {
+		head := original
+		headers := store.Headers
+		for i, command := range commands {
+			next := storage.RowVersion{Row: 7, Version: original.Version + ids.VersionID(i) + 1, PrivateHistory: storage.RetainHeapPredecessor(head)}
+			next.PrivateHistory.EndCommand = command
+			headers = storage.ReplaceHeapHeaders(headers, []storage.RowVersion{next}, 40)
+			head = next
+		}
+		relation := *store
+		relation.Headers = headers
+		return dml.LatestRowSource{Store: &relation, StagedWrites: []storage.RowVersion{head}}
+	}
+	remove := func(command uint64) dml.LatestRowSource {
+		deletes := &visibility.PrivateDeletes{}
+		deletes.Set(visibility.DeleteCandidate{Row: 7, Version: original.Version, EndCommand: command})
+		return dml.LatestRowSource{Store: store, StagedDeletes: deletes}
+	}
+	for _, tc := range []struct {
+		name            string
+		source          dml.LatestRowSource
+		live, triggered bool
+		version         ids.VersionID // Of a live row.
+	}{
+		{"replaced by the command", replace(running), true, false, 12},
+		{"replaced by a nested command", replace(nested), false, true, 0},
+		{"replaced again by a nested command", replace(running, nested), false, true, 0},
+		{"deleted by the command", remove(running), false, false, 0},
+		{"deleted by a nested command", remove(nested), false, true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := tc.source
+			source.Command = running
+			for _, snapshot := range []bool{true, false} {
+				lookup := dml.RowLookup{Row: 7, Physical: original.Version, Snapshot: snapshot}
+				update, err := dml.LatestUpdateRow(source, dml.UpdateRowRequest{RowLookup: lookup})
+				if err != nil {
+					t.Fatal(err)
+				}
+				deletion, err := dml.LatestDeleteRow(source, dml.DeleteRowRequest{RowLookup: lookup, Storage: source.Store})
+				if err != nil {
+					t.Fatal(err)
+				}
+				live, triggered := tc.live, tc.triggered
+				if !snapshot {
+					// A caller following its own successor sees it, whoever wrote it.
+					live, triggered = len(source.StagedWrites) != 0, false
+				}
+				for reader, latest := range map[string]dml.LatestRow{"update": update, "delete": deletion} {
+					if latest.Live != live || latest.Triggered != triggered || snapshot && live && latest.Version.Version != tc.version {
+						t.Errorf("%s snapshot=%v: %+v, want live=%v triggered=%v", reader, snapshot, latest, live, triggered)
+					}
+				}
 			}
 		})
 	}

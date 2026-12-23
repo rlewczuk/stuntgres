@@ -111,7 +111,9 @@ func (p ColumnProjection) Predecessors(ctx context.Context, root *storage.HeapPr
 		if err != nil {
 			return nil, err
 		}
-		*tail = &storage.HeapPredecessor{Version: row, End: prior.End, EndFullXID: prior.EndFullXID}
+		end := *prior
+		end.Version, end.Next = row, nil
+		*tail = &end
 		tail = &(*tail).Next
 	}
 	return next, nil

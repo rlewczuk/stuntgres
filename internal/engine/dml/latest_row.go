@@ -12,10 +12,10 @@ import (
 
 // LatestRowSource is the locked state a latest-row read decides over: the
 // relation's storage as the transaction sees it (nil once replaced), the
-// transaction's own writes and deletions of that relation, the commit
-// sequence, and whether the snapshot is stable with its frontier. The caller
-// captures it under Engine.mu after its catalog epoch checks; the readers take
-// no lock and never wait.
+// transaction's own writes and deletions of that relation, the running SQL
+// command, the commit sequence, and whether the snapshot is stable with its
+// frontier. The caller captures it under Engine.mu after its catalog epoch
+// checks; the readers take no lock and never wait.
 type LatestRowSource struct {
 	Store         *storage.Relation
 	OwnWrites     []storage.RowVersion
@@ -25,6 +25,7 @@ type LatestRowSource struct {
 	CommitSeq     ids.CommitSeq
 	Stable        bool
 	Frontier      ids.CommitSeq
+	Command       uint64
 }
 
 func (src LatestRowSource) privateVersion(row ids.RowID, version ids.VersionID, hint int) (storage.RowVersion, int, bool) {
@@ -44,6 +45,41 @@ func (src LatestRowSource) privateVersion(row ids.RowID, version ids.VersionID, 
 		}
 	}
 	return storage.RowVersion{}, -1, false
+}
+
+// supersededBy is the command that privately replaced version.
+func (src LatestRowSource) supersededBy(row ids.RowID, version ids.VersionID) (uint64, bool) {
+	for _, rows := range [2][]storage.RowVersion{src.StagedWrites, src.OwnWrites} {
+		for _, candidate := range rows {
+			if candidate.Row != row {
+				continue
+			}
+			for prior := candidate.PrivateHistory; prior != nil; prior = prior.Next {
+				if prior.Version.Version == version {
+					return prior.EndCommand, true
+				}
+			}
+		}
+	}
+	return 0, false
+}
+
+// endedBy is the command of this transaction that replaced or deleted row.
+// Only a row with a successor can have been replaced, which spares the scan of
+// the private rows for every other candidate.
+func (src LatestRowSource) endedBy(row storage.RowVersion) (uint64, bool) {
+	if src.Store.Headers.Header(row.Version).Successor > row.Version {
+		if command, ok := src.supersededBy(row.Row, row.Version); ok {
+			return command, true
+		}
+	}
+	for _, deletes := range [2]*visibility.PrivateDeletes{src.StagedDeletes, src.OwnDeletes} {
+		if deletes.Ends(row) {
+			end, _ := deletes.Lookup(row.Row, row.Version)
+			return end.EndCommand, true
+		}
+	}
+	return 0, false
 }
 
 func (src LatestRowSource) requested(rows []storage.RowVersion, r RowLookup) (storage.RowVersion, int, bool) {
@@ -70,7 +106,17 @@ func (src LatestRowSource) requested(rows []storage.RowVersion, r RowLookup) (st
 			return row, slot, true
 		}
 		_, _, ownSuccessor := src.privateVersion(r.Row, next, -1)
-		if src.live(row) && !ownSuccessor {
+		if r.Snapshot && ownSuccessor {
+			// The command follows only its own replacements: the first version
+			// that another command replaced is the answer.
+			if command, ended := src.supersededBy(r.Row, version); ended && r.triggered(command, src.Command) {
+				return row, slot, true
+			}
+		}
+		// A successor that is not our own replaced the row only if it committed.
+		// A rolled-back UPDATE leaves its dead link behind, also on a row that
+		// this transaction deletes later.
+		if !ownSuccessor && storage.RowLive(row, src.CommitSeq, src.Store.Ends) {
 			return row, slot, true
 		}
 		version = next
@@ -122,7 +168,13 @@ func (src LatestRowSource) latestRow(r RowLookup, p latestRowPolicy) (LatestRow,
 	if err := src.movementConflict(row); err != nil {
 		return LatestRow{}, err
 	}
-	return LatestRow{Version: row, Hint: hint, Live: src.live(row)}, nil
+	latest := LatestRow{Version: row, Hint: hint, Live: src.live(row)}
+	if r.Snapshot {
+		if command, ended := src.endedBy(row); ended && r.triggered(command, src.Command) {
+			latest.Live, latest.Triggered = false, true
+		}
+	}
+	return latest, nil
 }
 
 // LatestUpdateRow reads an UPDATE predecessor; it conflicts under a retained

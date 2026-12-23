@@ -93,6 +93,8 @@ func (h *statementHost) CommandError(err error) error     { return h.Op.CommandE
 func (h *statementHost) CopyCommandError(err error) error { return h.scope().copyCommandError(err) }
 func (h *statementHost) Operation() *session.Operation    { return h.Op }
 
+func (h *statementHost) LastCommand() uint64 { return h.scope().triggers.effectSerial }
+
 func (h *statementHost) AcquireRow(c visibility.DeleteCandidate, operation dml.TupleOperation) error {
 	return h.scope().acquireRow(c, operation)
 }

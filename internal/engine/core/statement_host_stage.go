@@ -220,6 +220,7 @@ func (h *statementHost) StageReplacement(
 			reserved.KeyChangedAt, reserved.PendingKeyChange = predecessor.KeyChangedAt, predecessor.PendingKeyChange
 			reserved.IndexAdmission = admission
 			reserved.PrivateHistory = storage.RetainHeapPredecessor(predecessor)
+			reserved.PrivateHistory.EndCommand = s.triggers.effectCommand
 			if predecessor.ForcedFrozen {
 				reserved.Base = predecessor.Version
 			}
@@ -241,6 +242,7 @@ func (h *statementHost) StageReplacement(
 			IndexAdmission:   admission,
 			PrivateHistory:   storage.RetainHeapPredecessor(predecessor),
 		}
+		versions[i].PrivateHistory.EndCommand = s.triggers.effectCommand
 	}
 	for i := range versions {
 		versions[i].InsertFullXID = writingXID

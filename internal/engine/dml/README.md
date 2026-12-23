@@ -52,6 +52,14 @@ savepoint/exception rollback restore private roots through core's checkpoint.
 - Unique/exclusion/FK checks use actual private writes and exact physical
   versions. Source capture and later checked current versions remain distinct;
   fresh same-RowID siblings are not inferred successors.
+- Private row ends record the ending SQL command. An UPDATE or DELETE candidate
+  of the command's snapshot that another command ended raises 27000; only
+  `RowLookup.Snapshot` reads apply this, so callers that follow a row do not.
+  UPDATE and DELETE USING select every candidate before they change the first
+  one; `RowLookup.Selection` names the commands of that selection that
+  PostgreSQL may run after the candidate's own change, and these raise nothing.
+- A header's successor link survives the rollback of its UPDATE. A latest-row
+  read follows it only when the successor is private or the row's end committed.
 - Unique probes find private rows through `PrivateUniqueKeys`, one per
   transaction, owned by core. Nothing invalidates it: each probe synchronises it
   with the statement's `PrivateRows` by version identity, so a rollback or a

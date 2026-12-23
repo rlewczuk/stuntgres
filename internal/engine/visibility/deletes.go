@@ -21,6 +21,7 @@ type DeleteCandidate struct {
 	EndFullXID      uint64
 	RepairStamp     uint64
 	BaseRepairStamp uint64
+	EndCommand      uint64 // The SQL command that deleted Version.
 }
 
 // PrivateDeletes owns immutable private deletion facts. Rows is the ordinary

@@ -171,6 +171,9 @@ deleteCandidate:
 			if err != nil {
 				return Outcome{}, err
 			}
+			if latest.Triggered {
+				return Outcome{}, TriggeredDeleteError(operation, beforeDone)
+			}
 			if !live {
 				continue deleteCandidate
 			}
