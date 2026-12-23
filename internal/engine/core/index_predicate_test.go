@@ -23,7 +23,6 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
-	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -207,20 +206,6 @@ func TestPartialIndexConcurrentRootMembership(t *testing.T) {
 		" ON eventstore.fields (object_id) INCLUDE (instance_id)" + where
 	parent := e.CatalogRead().MustRelation(enginetest.RoleTableRef(t, e, "eventstore.fields").Address)
 
-	// A genuine computed key on the same table and with the same predicate
-	// remains outside the admitted subset, without reserving the name.
-	op, err := builder.Acquire(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = e.Execute(op, enginetest.Statement(t, "CREATE INDEX CONCURRENTLY "+name+
-		" ON eventstore.fields ((object_id || instance_id))"+where), 0, nil)
-	op.Done()
-	enginetest.Diagnostic(t, err, sqlstate.Error{Code: "0A000", Message: "partial concurrent indexes are unsupported"})
-	if _, ok := e.CatalogRead().LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: parent.Namespace(), Name: name}); ok {
-		t.Fatal("rejected computed index published a descriptor")
-	}
-
 	// Resolve identities from the committed heap by the stable SQL fixture ID,
 	// not from the index under test or from assumed allocation sequences.
 	heapRow := func(instance string) storage.RowVersion {
@@ -279,6 +264,11 @@ func TestPartialIndexConcurrentRootMembership(t *testing.T) {
 	}
 
 	a, b, c, d := heapRow("i1"), heapRow("i2"), heapRow("i3"), heapRow("i4")
+	// A computed unique key under the same predicate holds only qualifying rows.
+	run("CREATE UNIQUE INDEX CONCURRENTLY fields_computed ON eventstore.fields ((object_id || instance_id))"+where, 0)
+	_, computed := btreeRoot(t, e, "eventstore.fields_computed")
+	check(computed, []string{"ai1", "di4"}, a, d)
+	run("DROP INDEX eventstore.fields_computed", 0)
 	enginetest.SessionSQL(t, reader, "BEGIN ISOLATION LEVEL REPEATABLE READ")
 	rows := enginetest.TransactionRows(t, reader, "SELECT n FROM snapshot_anchor", 1)
 	if err := rows.Close(); err != nil {

@@ -32,11 +32,7 @@ func SimpleConcurrentIndex(parent *catalog.Relation, definition *catalog.IndexDe
 	if definition.Predicate != nil {
 		return false, nil
 	}
-	return catalogSimpleIndexKeys(parent, definition.Keys)
-}
-
-func catalogSimpleIndexKeys(parent *catalog.Relation, keys []catalog.IndexKey) (bool, error) {
-	for _, key := range keys {
+	for _, key := range definition.Keys {
 		_, node, err := CatalogKey(parent, key)
 		if err != nil {
 			return false, err

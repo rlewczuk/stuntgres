@@ -108,6 +108,10 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 	message := ""
 	switch s := statement.(type) {
 	case *parser.CreateIndex:
+		// Refused for every partitioned table, before uniqueness and method.
+		if d.Partition != nil && s.Concurrent.Character != 0 {
+			return sqlstate.New("0A000", fmt.Sprintf(`cannot create index on partitioned table "%s" concurrently`, d.Name()))
+		}
 		if d.Partition != nil && !s.Unique {
 			method, ok := read.LookupAccessMethod(s.Method)
 			if !ok {
@@ -115,9 +119,6 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 			} else {
 				switch method.Native {
 				case catalog.BtreeAccessMethod, catalog.HashAccessMethod, catalog.GinAccessMethod:
-					if s.Concurrent.Character != 0 {
-						return sqlstate.New("0A000", fmt.Sprintf(`cannot create index on partitioned table "%s" concurrently`, d.Name()))
-					}
 					// GIN, like GiST below, admits ON ONLY outside replay.
 					if method.Native != catalog.GinAccessMethod && s.Only && (replayAllowed == nil || !replayAllowed(s, d)) {
 						message = "partitioned indexes are unsupported"

@@ -9,17 +9,17 @@ import (
 
 func TestReferencePartialIndexConcurrentTargets(t *testing.T) {
 	targets := []struct {
-		name             string
-		setup            []string
-		table            string
-		temp             bool
-		checkUnsupported bool
+		name   string
+		setup  []string
+		table  string
+		temp   bool
+		unique bool // also build the computed and unique forms
 	}{
 		{
-			name:             "unlogged",
-			setup:            []string{"CREATE UNLOGGED TABLE t (id INT, a INT)"},
-			table:            "t",
-			checkUnsupported: true,
+			name:   "unlogged",
+			setup:  []string{"CREATE UNLOGGED TABLE t (id INT, a INT)"},
+			table:  "t",
+			unique: true,
 		},
 		{
 			name: "logged-leaf",
@@ -27,8 +27,8 @@ func TestReferencePartialIndexConcurrentTargets(t *testing.T) {
 				"CREATE TABLE p (id INT, a INT) PARTITION BY RANGE (id)",
 				"CREATE TABLE leaf PARTITION OF p FOR VALUES FROM (0) TO (100)",
 			},
-			table:            "leaf",
-			checkUnsupported: true,
+			table:  "leaf",
+			unique: true,
 		},
 		{
 			name: "unlogged-leaf",
@@ -108,8 +108,8 @@ func TestReferencePartialIndexConcurrentTargets(t *testing.T) {
 						[]string{"id", "a"}, []string{"INT4", "INT4"},
 						[][]any{{int64(1), nil}, {int64(2), int64(40)}, {int64(4), int64(50)}}))
 
-					if target.checkUnsupported {
-						checkPartialConcurrentUnsupported(t, p, b, c, route.held, target.table)
+					if target.unique {
+						checkPartialConcurrentUniqueForms(t, p, b, c, route.held, target.table)
 					}
 				})
 			})
@@ -117,32 +117,28 @@ func TestReferencePartialIndexConcurrentTargets(t *testing.T) {
 	}
 }
 
-func checkPartialConcurrentUnsupported(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, held bool, table string) {
+func checkPartialConcurrentUniqueForms(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, held bool, table string) {
 	t.Helper()
-	statements := []string{
-		"CREATE INDEX CONCURRENTLY ix_expr ON " + table + " ((a + 1)) WHERE a IS NOT NULL",
-		"CREATE UNIQUE INDEX CONCURRENTLY ix_uniq ON " + table + " (a) WHERE a IS NOT NULL",
-	}
-	if b.PG {
-		// PostgreSQL admits expression and unique partial concurrent builds;
-		// stuntgres keeps its narrower 0A000 boundary for them.
-		for _, q := range statements {
-			s := fixture.Exec(q, 0)
-			if held {
-				s = fixture.Prepared(s)
-			}
-			fixture.RunStep(t, p.Ctx, c, b.Recorder, s)
-		}
-		fixture.ConcurrentIndexExec(t, p, b, c, "DROP INDEX ix_expr", 0)
-		fixture.ConcurrentIndexExec(t, p, b, c, "DROP INDEX ix_uniq", 0)
-		return
-	}
-	for _, q := range statements {
-		s := fixture.ErrorDiagnostic(q, fixture.ControlsReferenceDiagnostic("0A000", "partial concurrent indexes are unsupported"))
-		s.Prepared, s.ErrorStage = held, "execute"
+	run := func(s fixture.Step) {
+		t.Helper()
 		fixture.RunStep(t, p.Ctx, c, b.Recorder, s)
 	}
-	fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Select(
-		"SELECT relname FROM pg_class WHERE relname IN ('ix_expr','ix_uniq')",
-		[]string{"relname"}, []string{"NAME"}, nil))
+	for _, q := range []string{
+		"CREATE INDEX CONCURRENTLY ix_expr ON " + table + " ((a + 1)) WHERE a IS NOT NULL",
+		"CREATE UNIQUE INDEX CONCURRENTLY ix_uniq ON " + table + " (a) WHERE a IS NOT NULL",
+	} {
+		s := fixture.Exec(q, 0)
+		if held {
+			s = fixture.Prepared(s)
+		}
+		run(s)
+	}
+	// Rows outside the predicate may repeat; qualifying ones may not.
+	run(fixture.Exec("INSERT INTO "+table+" VALUES (5,NULL),(6,NULL)", 2))
+	duplicate := fixture.ErrorDiagnostic("INSERT INTO "+table+" VALUES (7,50)",
+		fixture.UniqueReferenceDuplicate(table, "ix_uniq", "Key (a)=(50) already exists."))
+	duplicate.Prepared, duplicate.ErrorStage = held, "execute"
+	run(duplicate)
+	fixture.ConcurrentIndexExec(t, p, b, c, "DROP INDEX ix_expr", 0)
+	fixture.ConcurrentIndexExec(t, p, b, c, "DROP INDEX ix_uniq", 0)
 }

@@ -146,6 +146,24 @@ func TestConsumerBoundaryGinPartitionedIndex(t *testing.T) {
 	}
 }
 
+func TestConsumerBoundaryRefusesConcurrentPartitionedIndex(t *testing.T) {
+	state := catalog.NewState(1)
+	catalog.InstallBuiltinAccessMethods(state)
+	read := catalog.NewRead(nil, state)
+	parent := &catalog.Relation{ObjectRevision: 1, RelationKind: catalog.PartitionedRelation, Partition: &catalog.PartitionDefinition{}}
+	for _, statement := range []*parser.CreateIndex{
+		{Method: "btree", Unique: true},
+		{Method: "brin"},
+		{Method: "nosuch"},
+	} {
+		statement.Concurrent = parser.Position{Character: 7}
+		err := ConsumerBoundary(read, statement, parent, nil)
+		if diagnostic, ok := err.(*sqlstate.Error); !ok || diagnostic.Code != "0A000" || diagnostic.Message != `cannot create index on partitioned table "" concurrently` {
+			t.Fatalf("concurrent %s (unique=%t) boundary = %#v", statement.Method, statement.Unique, err)
+		}
+	}
+}
+
 func TestConsumerBoundaryLeavesGiSTOptionValidationToBinder(t *testing.T) {
 	state := catalog.NewState(1)
 	catalog.InstallBuiltinAccessMethods(state)

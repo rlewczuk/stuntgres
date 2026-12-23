@@ -114,11 +114,6 @@ func PrepareCreate(
 	if err := validateIndexMethod(s, physical, method.Name()); err != nil {
 		return CreatePlan{}, err
 	}
-	partialConcurrent := s.Concurrent.Character != 0 && s.Predicate != nil
-	if partialConcurrent && (s.Unique || physical != catalog.BtreeMethod ||
-		parent.RelationKind != catalog.TableRelation) {
-		return CreatePlan{}, sqlstate.New("0A000", "partial concurrent indexes are unsupported")
-	}
 	if len(s.Options) != 0 {
 		if err := validateIndexReloptions(s.Options, physical, false); err != nil {
 			return CreatePlan{}, err
@@ -137,15 +132,6 @@ func PrepareCreate(
 	definition, columns, attributes, lookup, err := bindAttributes(h, auth, input, parent, s, method, physical, keyTransforms, nil)
 	if err != nil {
 		return CreatePlan{}, err
-	}
-	if partialConcurrent {
-		simple, err := catalogSimpleIndexKeys(parent, definition.Keys)
-		if err != nil {
-			return CreatePlan{}, err
-		}
-		if !simple {
-			return CreatePlan{}, sqlstate.New("0A000", "partial concurrent indexes are unsupported")
-		}
 	}
 	definition.Predicate = predicate
 	name := s.Name.Text

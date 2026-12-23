@@ -22,10 +22,14 @@ intent. Hash phases dispatch through the existing `index.BuildIndexRoot` and has
 merge implementation; there is no B-tree ordering substitute or second hash
 implementation. UNIQUE hash remains `0A000` before descriptor publication.
 Concurrent partial creation uses the same predicate binding, qualifying-root
-construction and write admission as ordinary partial creation. The admitted
-combination is nonunique B-tree with catalog-simple keys on ordinary permanent
-tables outside partition and inheritance hierarchies. INCLUDE does not affect
-admission. Other combinations retain their existing method and capability checks.
+construction and write admission as ordinary partial creation and has no limits
+of its own: whatever method, uniqueness, key and relation kind allow separately
+for concurrent and for partial indexes is allowed together. Partial hash indexes
+are unsupported with or without `CONCURRENTLY`. CONCURRENTLY on a partitioned
+table fails before uniqueness and method admission. The first build, the
+validation pass and the writers between them evaluate the predicate before the
+keys, and uniqueness covers qualifying rows only, so a row that an update moves
+into or out of the predicate is added to or left out of the index accordingly.
 `TestReferenceConcurrentIndexHash` covers both direct and held creation, actual
 first and later writer barriers, permitted writes before either release,
 healthy flags, duplicate-preserving equality reads, and actual emitted Dump SQL
