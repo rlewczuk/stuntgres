@@ -110,6 +110,14 @@ func describe(
 	initial ...[]sqltype.Usage,
 ) (Binding, error) {
 	b := Binding{}
+	// A stored definition is bound on a tree of its own: stmt is never written.
+	storing := rule != nil || definition != nil && definition.Standard || StoresDefinition(stmt)
+	if storing {
+		var err error
+		if stmt, err = definitionSyntax(stmt, admission); err != nil {
+			return b, err
+		}
+	}
 	binder := NewBinder(ctx, host, input, expected)
 	binder.Query.Auth = auth
 	binder.PL = lexical
@@ -330,5 +338,8 @@ func describe(
 		}
 	}
 	b.Resolvers = NewResolverInputs(binder.Input)
+	if storing {
+		b.Syntax = stmt
+	}
 	return b, nil
 }

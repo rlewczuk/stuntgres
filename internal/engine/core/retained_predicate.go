@@ -33,6 +33,7 @@ func bindRetainedPredicate(b *analyze.Binder, auth AuthorizationView, d *catalog
 	if raw == nil {
 		return nil, nil
 	}
+	raw = parser.CopyExpr(raw) // Binding writes the queries the condition holds.
 	ref := auth.Catalog.Domain().Ref(auth.Catalog.Epoch(), d.Address())
 	ns := analyze.RelationNamespace(auth.Catalog, d, ref, 0)
 	b.Consumer.PolicyConsumer = construct == "POLICY"

@@ -100,7 +100,7 @@ func TestInheritanceQueryStoredViewAdmission(t *testing.T) {
 						Allocator:   core.DDLHost{E: e},
 						CatalogView: auth.Catalog,
 						Owner:       core.CatalogSourceTemporaryOwner(auth),
-						Syntax:      raw.Query,
+						Syntax:      b.Syntax.(*parser.Select),
 						Binding:     b,
 						Barrier:     false,
 						Invoker:     false,

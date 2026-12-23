@@ -85,8 +85,7 @@ func TestQueryDistinctSecondOutputOccurrence(t *testing.T) {
 			if sorted.Keys[0].Slot != 1 || sorted.Keys[0].OutputOrdinal != 2 {
 				t.Fatal("view output occurrence lost", sorted.Keys)
 			}
-			view := ast.(*parser.CreateView)
-			frozen, ok := view.Query.Order.Keys[0].Expr.(parser.LiteralExpr)
+			frozen, ok := b.Syntax.(*parser.Select).Order.Keys[0].Expr.(parser.LiteralExpr)
 			if !ok || frozen.Value.Integer != 2 {
 				t.Fatal("view froze wrong output ordinal", frozen, ok)
 			}

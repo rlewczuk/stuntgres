@@ -24,6 +24,7 @@ func BindPseudoRowCondition(binder *analyze.Binder, auth *AuthorizationView, ns 
 }
 
 func bindPseudoRowCondition(binder *analyze.Binder, auth *AuthorizationView, ns *analyze.RuleNamespace, raw parser.Expr, clause string, captureAction bool) (expr.Expr, *parser.Select, analyze.Binding, error) {
+	raw = parser.CopyExpr(raw) // Binding writes the queries the condition holds.
 	binder.Target.RuleNamespace = ns
 	binder.Params.NoParameters = true
 	binder.Query.Auth = auth

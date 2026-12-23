@@ -85,7 +85,7 @@ func CheckCreate(catalogView catalog.Read, s *parser.CreateView, b analyze.Bindi
 	// CREATE checks local declaration shape before options and replacement prefix.
 	for _, option := range s.Options {
 		if option.Name.Text == "check_option" {
-			if err := stored.ValidateViewCheckDeclaration(stored.NewView(stored.ViewParts{Syntax: s.Query, Query: b.Query})); err != nil {
+			if err := stored.ValidateViewCheckDeclaration(stored.NewView(stored.ViewParts{Syntax: b.Syntax.(*parser.Select), Query: b.Query})); err != nil {
 				return CreateOptions{}, err
 			}
 			break
@@ -190,7 +190,7 @@ func StageCreate(
 		Allocator:   h,
 		CatalogView: catalogAccess.Catalog,
 		Owner:       h.TemporaryOwner(auth),
-		Syntax:      s.Query,
+		Syntax:      b.Syntax.(*parser.Select),
 		Binding:     b,
 		Barrier:     options.Barrier,
 		Invoker:     options.Invoker,

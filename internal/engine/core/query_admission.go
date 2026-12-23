@@ -41,6 +41,7 @@ func (s *StatementScope) acquireAdmittedQueryRelations(
 	authorityStmt parser.Statement,
 	execute bool,
 ) error {
+	admission.Definition = s.QueryLockAdmission.Definition
 	s.QueryLockAdmission = admission
 	for i, table := range tables {
 		if admission.NamedRelations[table] {

@@ -70,6 +70,7 @@ func (p *RulePlan) BindAction(h Host, auth ddl.Authority, ordinal int, input sql
 	if err != nil {
 		return b, err
 	}
+	action = b.Syntax // The tree the captures match and the rule keeps.
 	if p.parts.Condition != nil && ruleSetAction(b, action) {
 		return b, sqlstate.New("0A000", "conditional UNION/INTERSECT/EXCEPT statements are not implemented")
 	}

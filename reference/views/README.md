@@ -49,6 +49,8 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 - WITH CHECK OPTION: `RUN='^TestReferenceViewCheck'`
 - Recursive views: `RUN='^TestReferenceRecursiveView'`
 - Temporary views: `RUN='^TestReferenceTemporaryView'`
+- Stored definitions bound on a copy of the syntax: `RUN='^TestReferenceStoredBind'`;
+  add `RACE=1` for `Concurrent`, which needs the race detector to see the write.
 - DROP VIEW/INDEX wrong kind: `RUN='^TestReferenceDropView'`
 - Rewrite rules: `RUN='^TestReferenceRule'`
 - Rewrite-rule enable modes: `RUN='^TestReferenceRuleMode'`

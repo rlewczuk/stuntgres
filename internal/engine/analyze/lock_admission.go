@@ -44,6 +44,7 @@ type LockAdmission struct {
 	VirtualCTE      map[*parser.TableReference]bool
 	NamedRelations  map[*parser.TableReference]bool
 	MutationTargets []MutationTarget
+	Definition      DefinitionCopy // Set when a stored definition is admitted.
 }
 
 // RowLockDiagnostic is the mode a diagnostic names for mark.

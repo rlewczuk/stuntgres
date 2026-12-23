@@ -52,6 +52,12 @@ func (s *StatementScope) AcquireRelation(stmt parser.Statement, execute bool) (e
 		}
 		return s.AcquireRelation(explanation.Statement, childExecute)
 	}
+	// A stored definition is bound on a copy (analyze.Describe). Admission is
+	// keyed by syntax, so the copy is what gets admitted.
+	if analyze.StoresDefinition(stmt) {
+		copied := analyze.DefinitionCopy{Written: stmt, Bound: parser.CopyStatement(stmt)}
+		s.QueryLockAdmission.Definition, stmt = copied, copied.Bound
+	}
 	if detach, ok := stmt.(*parser.AlterTableDetachPartition); execute && ok && detach.Mode == parser.DetachConcurrent {
 		if err := s.concurrentUtilityEligibility("ALTER TABLE ... DETACH CONCURRENTLY", "transaction block"); err != nil {
 			return err

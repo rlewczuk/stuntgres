@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
 
@@ -53,6 +54,11 @@ type Binding struct {
 	Dependencies        []catalog.ExpressionDependency
 	Parameters          ParameterInfo
 	Expressions         [][]expr.Expr
+	// Syntax is the tree a stored definition was bound on, which its captures
+	// match and its frozen clauses are written into: the SELECT of a view or
+	// materialized view, the action of a rule or SQL-standard body. It is nil
+	// for every other statement.
+	Syntax parser.Statement
 	// Statement kind payloads.
 	Update *UpdateBinding
 	Merge  *MergeBinding

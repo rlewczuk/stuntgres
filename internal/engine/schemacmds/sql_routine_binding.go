@@ -39,8 +39,10 @@ func BindSQLRoutineLocked(
 		return last, resultPlan, nil
 	}
 	var actions []stored.RuleAction
+	var bound []parser.Statement // The trees actions were frozen from.
 	if d.SQL.Standard {
 		actions = make([]stored.RuleAction, 0, len(d.SQL.Statements))
+		bound = make([]parser.Statement, 0, len(d.SQL.Statements))
 	}
 	for i, statement := range d.SQL.Statements {
 		_, calling := statement.(*parser.Call)
@@ -88,11 +90,11 @@ func BindSQLRoutineLocked(
 				return last, resultPlan, exec.SQLRoutineContext(err, d.Name(), false)
 			}
 			if d.SQL.Standard {
-				action, freezeErr := view.FreezeRoutineAction(auth.Catalog, op.Session.SessionToken, statement, last)
+				action, freezeErr := view.FreezeRoutineAction(auth.Catalog, op.Session.SessionToken, last.Syntax, last)
 				if freezeErr != nil {
 					return last, resultPlan, freezeErr
 				}
-				actions = append(actions, action)
+				actions, bound = append(actions, action), append(bound, last.Syntax)
 			}
 		}
 		if validateBody && i == len(d.SQL.Statements)-1 && !d.SQL.Void() {
@@ -114,6 +116,8 @@ func BindSQLRoutineLocked(
 		if err != nil {
 			return last, resultPlan, err
 		}
+		// A new slice: the parsed CREATE FUNCTION owns the written one.
+		d.SQL.Statements = bound
 	}
 	return last, resultPlan, nil
 }

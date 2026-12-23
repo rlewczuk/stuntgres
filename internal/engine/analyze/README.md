@@ -49,6 +49,11 @@ from `routine`.
 - Describe is effect-free: no producers, defaults, sequences, writes or application
   workload callbacks. Binding keeps execution-pause requests dormant while
   preserving cancellation and the caller's request for later unlocked activation.
+- Describe never writes the statement it is given. A stored definition (view,
+  materialized view, rule, policy, SQL-standard body) is bound on a copy of its
+  query syntax, which binding freezes clauses into, and `Binding.Syntax` is the
+  tree its captures match. Lock admission is keyed by syntax, so admission
+  copies a view statement before it locks its relations.
 - Parameter types derive from SQL destinations, not Go argument kinds. Published
   analyzed trees and dependency manifests are immutable. Execution pruning never
   removes analysis-time dependencies or authorization requirements.

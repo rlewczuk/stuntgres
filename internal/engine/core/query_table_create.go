@@ -143,7 +143,7 @@ func (e *Engine) prepareQueryTableLocked(
 			Allocator:   DDLHost{E: e},
 			CatalogView: auth.Catalog,
 			Owner:       CatalogSourceTemporaryOwner(auth),
-			Syntax:      s.Query,
+			Syntax:      b.Syntax.(*parser.Select),
 			Binding:     b,
 			Barrier:     false,
 			Invoker:     false,

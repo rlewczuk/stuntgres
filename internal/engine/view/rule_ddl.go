@@ -247,7 +247,7 @@ func (p *RulePlan) bindSelectAction(h Host, auth ddl.Authority, input sqltype.In
 		Allocator:   h,
 		CatalogView: h.AccessView(auth).Catalog,
 		Owner:       h.TemporaryOwner(auth),
-		Syntax:      query,
+		Syntax:      b.Syntax.(*parser.Select),
 		Binding:     b,
 		Barrier:     current.Barrier(),
 		Invoker:     current.Invoker(),
