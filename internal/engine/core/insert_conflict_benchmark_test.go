@@ -67,7 +67,7 @@ func BenchmarkInsertConflictCommittedOmissions(b *testing.B) {
 				}
 				scope.Owner.Isolation, scope.Owner.Frontier = isolation, 1
 				ref := f.e.Catalog.Domain.Ref(f.e.Catalog.State.Epoch(), f.parent.Address())
-				action := dml.NewInsertConflictState(&analyze.InsertConflict{Keys: []analyze.ConflictKey{{Attribute: 10}}, Predicate: f.predicate, Reads: []int{0, 1}, Targets: []int{0, 1}})
+				action := dml.NewInsertConflictState(&analyze.InsertConflict{Keys: []analyze.ConflictKey{{Attribute: 10}}, Predicate: f.predicate, Reads: []int{0, 1}, Targets: []int{0, 1}}, 0)
 				evaluation := exec.Context{EvalStatement: exec.EvalStatement{Catalog: operatorFamilyTestRead(), Context: op.Context(), Input: scope.Input, Output: scope.Output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
 				if err := action.SelectArbiters(&evaluation, f.parent, f.e.CatalogRead()); err != nil {
 					b.Fatal(err)

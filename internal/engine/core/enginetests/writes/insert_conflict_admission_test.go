@@ -64,7 +64,7 @@ func insertConflictUnitScope(t *testing.T, f partialIndexFixture) (*core.Stateme
 		t.Fatal(err)
 	}
 	ref := f.e.Catalog.Domain.Ref(f.e.Catalog.State.Epoch(), f.parent.Address())
-	action := dml.NewInsertConflictState(&analyze.InsertConflict{Keys: []analyze.ConflictKey{{Attribute: 10}}, Predicate: f.predicate, Reads: []int{0, 1}, Targets: []int{0, 1}})
+	action := dml.NewInsertConflictState(&analyze.InsertConflict{Keys: []analyze.ConflictKey{{Attribute: 10}}, Predicate: f.predicate, Reads: []int{0, 1}, Targets: []int{0, 1}}, 0)
 	ctx := exec.Context{EvalStatement: exec.EvalStatement{Catalog: operatorFamilyTestRead(), Context: op.Context(), Input: scope.Input, Output: scope.Output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
 	if err := action.SelectArbiters(&ctx, f.parent, f.e.CatalogRead()); err != nil {
 		t.Fatal(err)
@@ -229,8 +229,8 @@ func TestInsertConflictSelectedFirstAndOrdinaryErrors(t *testing.T) {
 func TestInsertConflictInferenceInstalledStates(t *testing.T) {
 	f := insertConflictUniqueFixture(t)
 	ctx := exec.Context{EvalStatement: exec.EvalStatement{Catalog: operatorFamilyTestRead(), Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
-	explicit := dml.NewInsertConflictState(&analyze.InsertConflict{Keys: []analyze.ConflictKey{{Attribute: 10}, {Attribute: 10}}, Predicate: f.predicate})
-	targetless := dml.NewInsertConflictState(&analyze.InsertConflict{})
+	explicit := dml.NewInsertConflictState(&analyze.InsertConflict{Keys: []analyze.ConflictKey{{Attribute: 10}, {Attribute: 10}}, Predicate: f.predicate}, 0)
+	targetless := dml.NewInsertConflictState(&analyze.InsertConflict{}, 0)
 	f.index.SQLIndex.Include = []int32{20}
 	if err := explicit.SelectArbiters(&ctx, f.parent, f.e.CatalogRead()); err != nil || len(explicit.Selected) != 1 {
 		t.Fatal("repeated keys / INCLUDE", err)
@@ -271,7 +271,7 @@ func TestInsertConflictInferenceMixedExpressionsAndAllProviders(t *testing.T) {
 		f.e.Storage.InstallIndexRootLocked(idx.Address(), root)
 		f.e.Mu.Unlock()
 	}
-	action := dml.NewInsertConflictState(&analyze.InsertConflict{Keys: []analyze.ConflictKey{{Attribute: 10}, {Expression: expression}, {Expression: expression}}, Predicate: f.predicate})
+	action := dml.NewInsertConflictState(&analyze.InsertConflict{Keys: []analyze.ConflictKey{{Attribute: 10}, {Expression: expression}, {Expression: expression}}, Predicate: f.predicate}, 0)
 	ctx := exec.Context{EvalStatement: exec.EvalStatement{Catalog: operatorFamilyTestRead(), Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
 	if err := action.SelectArbiters(&ctx, f.parent, f.e.CatalogRead()); err != nil || len(action.Selected) != 2 {
 		t.Fatal("complete mixed expression set", action.Selected, err)

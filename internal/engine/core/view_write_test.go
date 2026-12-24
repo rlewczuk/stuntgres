@@ -230,7 +230,7 @@ func TestViewWriteDefaults(t *testing.T) {
 		ObjectAddress: indexAddress,
 		SQLIndex:      &catalog.IndexDefinition{Method: catalog.BtreeMethod, MethodOID: 403, Parent: f.base.Address(), Unique: true, Live: true, Ready: true, Valid: true},
 	})
-	conflict := dml.NewInsertConflictState(&analyze.InsertConflict{})
+	conflict := dml.NewInsertConflictState(&analyze.InsertConflict{}, 0)
 	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}
 	if err := conflict.SelectArbiters(&evaluation, view.PhysicalBinding(b).Relation, f.e.CatalogRead()); err != nil {
 		t.Fatal(err)

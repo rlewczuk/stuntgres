@@ -66,6 +66,12 @@ savepoint/exception rollback restore private roots through core's checkpoint.
   rewrite needs no hook. It relies on private row vectors changing only by
   truncation, appending or copy, never in place below their last row. Hashes
   select candidates; the bound index decides equality.
+- ON CONFLICT DO UPDATE replaces a row in place when the statement has staged it
+  already, and appends the successor otherwise. `InsertConflictState.Frontier` is
+  the last row version allocated before the command started: a private row beyond
+  it belongs to the command itself, or one nested in it, and is an error to
+  update. Whatever prepares a command before other commands of the statement run
+  must move the frontier when the command starts.
 - Graph/preflight receipts authenticate their original catalog lineage and
   touched descriptors. Final publication checks remain independent of shortcuts.
 

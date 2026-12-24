@@ -186,7 +186,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 			discardExclusion(h, &physicalCandidate)
 			continue
 		}
-		if _, duplicate := c.AffectedSlot(old); duplicate {
+		if _, duplicate := c.AffectedSlot(old); duplicate || c.OwnCommand(old) {
 			return ConflictUpdateCardinalityError()
 		}
 		prologueDone := false
@@ -199,6 +199,9 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 				}
 				if !latest.Live {
 					return nil
+				}
+				if c.OwnCommand(latest.Version) {
+					return triggeredChangeError("updated")
 				}
 				old, parent, schema = latest.Version, latest.Parent, latest.Schema
 				hint = latest.Hint
@@ -340,7 +343,13 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 			batch.PredecessorHint, batch.PredecessorHintKnown = hint, hint >= 0
 			batch.Append(replacement)
 			batch.Accepted = accepted
-			if _, err := ReplaceRows(evaluation.Context, h, leafRef, []storage.RowVersion{old}, batch, ReplaceConflict); err != nil {
+			// An earlier command of the same statement can have staged the row.
+			lane := ReplaceConflict
+			slot, staged := h.PrivateUniqueKeys().StagedSlot(leafRef.Address, h.PrivateRows(leafRef.Address), old)
+			if staged {
+				lane = ReplaceMerge
+			}
+			if _, err := ReplaceRows(evaluation.Context, h, leafRef, []storage.RowVersion{old}, batch, lane); err != nil {
 				if errors.Is(err, ErrTupleRecheck) {
 					discardExclusion(h, &replacement)
 					continue retryConflictUpdate
@@ -355,9 +364,11 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 				}
 				evaluation.OldPhysical.Version.DeleteFullXID = h.Ticket().AssignedFullXID()
 			}
-			staged := h.PrivateRows(leafRef.Address).Staged
-			slot := len(staged) - 1
-			c.MarkAffected(staged[slot], slot)
+			rows := h.PrivateRows(leafRef.Address).Staged
+			if !staged {
+				slot = len(rows) - 1
+			}
+			c.MarkAffected(rows[slot], slot)
 			c.AffectedVersions[writeIdentity(old)] = slot
 			if partitioned && leafRef != namedRef && needsTransition(c.Target, stored.TriggerUpdate) {
 				if err := captureTransition(h, namedBinding, stored.TriggerUpdate, namedOld, row); err != nil {

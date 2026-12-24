@@ -53,7 +53,7 @@ func conflictUpdateAnalyzedScope(t *testing.T, e *core.Engine, s *session.Sessio
 		t.Fatal(err)
 	}
 	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context(), Input: scope.Input, Output: scope.Output, Host: core.HostOf(scope)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
-	conflict := dml.NewInsertConflictState(b.Insert.Conflict)
+	conflict := dml.NewInsertConflictState(b.Insert.Conflict, e.Storage.VersionFrontier())
 	if err := conflict.SelectArbiters(&evaluation, b.Relation, e.CatalogRead()); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestInsertConflictUpdateBinding(t *testing.T) {
 			t.Fatal(tc.name, err)
 		}
 		original := action.Insert.Conflict.Update
-		err = dml.PreflightConflictUpdate(dml.NewInsertConflictState(action.Insert.Conflict), &evaluation)
+		err = dml.PreflightConflictUpdate(dml.NewInsertConflictState(action.Insert.Conflict, 0), &evaluation)
 		if tc.error {
 			var d *sqlstate.Error
 			if !errors.As(err, &d) || d.Code != "22012" || d.Message != "division by zero" || action.Insert.Conflict.Update != original {

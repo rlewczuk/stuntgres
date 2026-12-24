@@ -38,7 +38,7 @@ func TestInsertConflictArbiterMapping(t *testing.T) {
 	}
 	view := catalog.NewRead(owner, state)
 
-	targetless := NewInsertConflictState(&analyze.InsertConflict{})
+	targetless := NewInsertConflictState(&analyze.InsertConflict{}, 0)
 	if err := targetless.SelectArbiters(nil, root, view); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestInsertConflictArbiterMapping(t *testing.T) {
 		}
 	}
 
-	explicit := NewInsertConflictState(&analyze.InsertConflict{Keys: []analyze.ConflictKey{{Attribute: 1}}})
+	explicit := NewInsertConflictState(&analyze.InsertConflict{Keys: []analyze.ConflictKey{{Attribute: 1}}}, 0)
 	explicit.Selected = []ids.ObjectAddress{rootIndex.Address()}
 	for _, tc := range []struct {
 		name string

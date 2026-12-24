@@ -285,7 +285,7 @@ func TestRuleCTEConflictInstantiation(t *testing.T) {
 	firstDefinition, firstConflict := executable(first)
 	// Mutate the actual normalized execution binding, not a stand-alone clone:
 	// execution replaces its normalized predicate through the command's state.
-	firstState := dml.NewInsertConflictState(firstConflict)
+	firstState := dml.NewInsertConflictState(firstConflict, 0)
 	firstState.Predicate = enginetest.RuleUnitInt(sink, 12)
 	firstState.MarkAffected(storage.RowVersion{Row: 42, Version: 42}, 0)
 	second := compose()

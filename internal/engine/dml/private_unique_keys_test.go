@@ -92,6 +92,10 @@ func TestPrivateUniqueKeysFollowRows(t *testing.T) {
 			if got := keys.replaces(target); got != want {
 				t.Fatalf("step %d: version %d replaced %t, want %t", step, target.Version, got, want)
 			}
+			at := slices.IndexFunc(model.rows, func(r storage.RowVersion) bool { return r.Version == target.Version })
+			if slot, ok := keys.slot(target); ok != (at >= 0) || ok && slot != at {
+				t.Fatalf("step %d: version %d in slot %d, %t, want %d", step, target.Version, slot, ok, at)
+			}
 		}
 		// Each index is probed now and then, and hashes differently.
 		which := model.random.IntN(len(descriptors))
@@ -114,6 +118,33 @@ func TestPrivateUniqueKeysFollowRows(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Only a row that the statement itself staged has a slot, and only as long as
+// it is the version staged there.
+func TestPrivateUniqueKeysStagedSlot(t *testing.T) {
+	address := ids.ObjectAddress{ObjectID: 1}
+	keys := NewPrivateUniqueKeys(ids.TxRef{})
+	check := func(step string, private PrivateRows, row storage.RowVersion, want int) {
+		t.Helper()
+		slot, ok := keys.StagedSlot(address, private, row)
+		if ok != (want >= 0) || ok && slot != want {
+			t.Fatalf("%s: slot %d, %t, want %d", step, slot, ok, want)
+		}
+	}
+	own := storage.RowVersion{Row: 1, Version: 1}
+	first, second := storage.RowVersion{Row: 2, Version: 2}, storage.RowVersion{Row: 3, Version: 3}
+	check("own row, nothing staged", PrivateRows{Own: []storage.RowVersion{own}}, own, -1)
+	private := PrivateRows{Own: []storage.RowVersion{own}, Staged: []storage.RowVersion{first, second}}
+	check("own row", private, own, -1)
+	check("staged row", private, second, 1)
+	successor := storage.RowVersion{Row: 3, Version: 4, PrivateHistory: storage.RetainHeapPredecessor(second)}
+	private.Staged = []storage.RowVersion{first, successor}
+	check("replaced row", private, second, -1)
+	check("its successor", private, successor, 1)
+	private.Staged = private.Staged[:1]
+	check("row rolled back", private, successor, -1)
+	check("row kept by the rollback", private, first, 0)
 }
 
 // Synchronising costs only the rows that changed.

@@ -116,7 +116,8 @@ func applyValidatedWithBinding(
 // unique binding. ReplaceAppend is for ordinary UPDATE, which proves each
 // accepted physical target distinct through its frozen scan / FROM winner
 // gate and excludes existing staged RowIDs; ReplaceConflict is for ON
-// CONFLICT DO UPDATE, which proves cardinality through its affected-row set.
+// CONFLICT DO UPDATE, which proves cardinality through its affected-row set
+// and uses ReplaceMerge for a row that is staged already.
 func ReplaceRows(ctx context.Context, h Host, ref ids.ObjectRef, old []storage.RowVersion, batch index.WriteBatch, lane ReplaceLane) (int, error) {
 	rows := batch.Values
 	if err := h.PrepareReplacement(ref, old); err != nil {

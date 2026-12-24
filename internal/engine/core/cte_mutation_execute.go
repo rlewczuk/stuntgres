@@ -34,6 +34,19 @@ type admittedCTEProgram struct {
 	normalizedRefs []ids.ObjectRef
 }
 
+// startConflicts makes frontier the start of the program's ON CONFLICT
+// commands: the main one and the CTEs, which PostgreSQL runs as one command.
+func (p *admittedCTEProgram) startConflicts(frontier ids.VersionID) {
+	if conflict := p.MainScratch.InsertConflict; conflict != nil {
+		conflict.Frontier = frontier
+	}
+	for i := range p.commands {
+		if conflict := p.commands[i].scratch.InsertConflict; conflict != nil {
+			conflict.Frontier = frontier
+		}
+	}
+}
+
 // This dispatch never binds, imports parameters, creates a scope or publishes.
 // The existing executors own their command semantics; one Finish owns the stage.
 // Engine.mu is held on entry and released on every return.

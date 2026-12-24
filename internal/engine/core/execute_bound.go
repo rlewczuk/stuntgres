@@ -510,7 +510,12 @@ func preflightBoundCommand(
 			return b, nil, nil, err
 		}
 	}
-	if conflict := dml.NewInsertConflictState(b.Insert.Conflict); conflict != nil {
+	if b.Insert.Conflict != nil {
+		e := scope.Engine()
+		e.Mu.Lock()
+		frontier := e.Storage.VersionFrontier()
+		e.Mu.Unlock()
+		conflict := dml.NewInsertConflictState(b.Insert.Conflict, frontier)
 		if conflict.Predicate != nil {
 			conflict.Predicate, err = dml.NormalizeConflictPredicate(evaluation, conflict.Predicate)
 			if err != nil {

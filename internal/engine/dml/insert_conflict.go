@@ -28,18 +28,22 @@ type InsertConflictState struct {
 	StatementKeys lock.Checkpoint
 	Affected      int
 	Frame         []sqltype.Value
+	// Frontier is the last row version allocated before this command ran: a
+	// private row beyond it was written by this command or one nested in it.
+	Frontier ids.VersionID
 	// AffectedVersions maps each row version this command updated or
 	// inserted to its staged slot; a second update of one is an error.
 	AffectedVersions map[writeVersionIdentity]int
 }
 
 // NewInsertConflictState starts the arbitration state of one command over c,
-// or returns nil without a clause.
-func NewInsertConflictState(c *analyze.InsertConflict) *InsertConflictState {
+// or returns nil without a clause. frontier is the storage's version frontier
+// before the command evaluates anything.
+func NewInsertConflictState(c *analyze.InsertConflict, frontier uint64) *InsertConflictState {
 	if c == nil {
 		return nil
 	}
-	return &InsertConflictState{InsertConflict: c}
+	return &InsertConflictState{InsertConflict: c, Frontier: ids.VersionID(frontier)}
 }
 
 func (c *InsertConflictState) SelectArbiters(ctx *exec.Context, parent *catalog.Relation, view catalog.Read) error {
@@ -251,6 +255,12 @@ func (c *InsertConflictState) MarkAffected(row storage.RowVersion, slot int) {
 	}
 	c.AffectedVersions[writeIdentity(row)] = slot
 	c.Affected++
+}
+
+// OwnCommand reports whether this command, or one nested in it, wrote the
+// private row. Rows of earlier commands of the transaction may be updated.
+func (c *InsertConflictState) OwnCommand(row storage.RowVersion) bool {
+	return row.Born == 0 && !row.ForcedFrozen && row.Version > c.Frontier
 }
 
 func ConflictUpdateCardinalityError() error {

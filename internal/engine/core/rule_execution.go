@@ -172,6 +172,8 @@ func (e *Engine) executeRuleProgramAndUnlock(
 			scope.OwnWrites, scope.OwnDeletes = data.Own, data.Deleted
 		}
 		e.Mu.Lock()
+		// The previous actions ran after this one was prepared.
+		admitted[i].startConflicts(ids.VersionID(e.Storage.VersionFrontier()))
 		output, err := e.executeAdmittedCTECommandsAndUnlock(scope, command.Syntax, &admitted[i], parameters, nil, nil)
 		if err != nil {
 			if output.Rows != nil {

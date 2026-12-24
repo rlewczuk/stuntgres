@@ -31,7 +31,7 @@ func TestRuleConflictInstantiation(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Execution replaces the command's normalized predicate through its state.
-	state := dml.NewInsertConflictState(first.Insert.Conflict)
+	state := dml.NewInsertConflictState(first.Insert.Conflict, 0)
 	state.Predicate = enginetest.RuleUnitInt(sink, 30)
 	state.MarkAffected(storage.RowVersion{Row: 42, Version: 42}, 0)
 	if first.Insert.Conflict.Predicate == nil {

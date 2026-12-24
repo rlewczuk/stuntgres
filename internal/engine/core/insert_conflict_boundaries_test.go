@@ -235,7 +235,7 @@ func TestInsertConflictStaleDoNothingPartitionBatchRevalidation(t *testing.T) {
 		EvalStatement: exec.EvalStatement{Context: scope.ActivateRuntime(scope.Op.Context()), Host: host, Catalog: e.CatalogRead(), Input: scope.Input, Output: scope.Output},
 		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
 	}
-	action := dml.NewInsertConflictState(&analyze.InsertConflict{})
+	action := dml.NewInsertConflictState(&analyze.InsertConflict{}, 0)
 	if err := action.SelectArbiters(&evaluation, &updatedRoot, e.CatalogRead()); err != nil {
 		t.Fatal(err)
 	}

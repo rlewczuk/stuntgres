@@ -217,7 +217,7 @@ func conflictUpdateAnalyzedScope(t *testing.T, e *core.Engine, s *session.Sessio
 		t.Fatal(err)
 	}
 	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context(), Input: scope.Input, Output: scope.Output, Host: core.HostOf(scope)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
-	conflict := dml.NewInsertConflictState(b.Insert.Conflict)
+	conflict := dml.NewInsertConflictState(b.Insert.Conflict, e.Storage.VersionFrontier())
 	if err := conflict.SelectArbiters(&evaluation, b.Relation, e.CatalogRead()); err != nil {
 		t.Fatal(err)
 	}

@@ -189,6 +189,22 @@ func (s *privateUniqueRows) replaces(target storage.RowVersion) bool {
 	return ok && slot < len(s.rows) && s.rows[slot].Replaces(target)
 }
 
+// StagedSlot is the slot of row among private's staged rows of the relation at
+// a. It is false for a row that is not staged or that was replaced there.
+func (k *PrivateUniqueKeys) StagedSlot(a ids.ObjectAddress, private PrivateRows, row storage.RowVersion) (int, bool) {
+	if len(private.Staged) == 0 {
+		return 0, false
+	}
+	return k.synchronise(a, private).staged.slot(row)
+}
+
+// slot is the slot that holds row itself, not a successor.
+func (s *privateUniqueRows) slot(row storage.RowVersion) (int, bool) {
+	identity := writeIdentity(row)
+	slot, ok := s.lineage[identity]
+	return slot, ok && slot < len(s.rows) && writeIdentity(s.rows[slot]) == identity
+}
+
 // index is the keys of descriptor over the synchronised rows, computing with
 // key those not known yet. A row whose key fails stays a candidate of every
 // probe, which meets the failure again if the row is live. Cancellation is

@@ -61,7 +61,7 @@ func insertReturningAnalyzedScope(t *testing.T, e *core.Engine, s *session.Sessi
 	if err != nil {
 		t.Fatal(err)
 	}
-	conflict := dml.NewInsertConflictState(b.Insert.Conflict)
+	conflict := dml.NewInsertConflictState(b.Insert.Conflict, e.Storage.VersionFrontier())
 	scope.InsertConflict = conflict
 	if conflict != nil {
 		c := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context(), Input: scope.Input, Output: scope.Output, Host: core.HostOf(scope)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}

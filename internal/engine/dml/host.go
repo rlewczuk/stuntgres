@@ -268,7 +268,8 @@ const (
 	// target distinct from the staged rows.
 	ReplaceAppend
 	// ReplaceConflict appends ON CONFLICT DO UPDATE successors after the
-	// affected-row cardinality check.
+	// affected-row cardinality check. A predecessor that an earlier command of
+	// a routine staged needs ReplaceMerge: appending would leave both live.
 	ReplaceConflict
 
 	// ReplaceForeignKey merges an internal referential action's successors.

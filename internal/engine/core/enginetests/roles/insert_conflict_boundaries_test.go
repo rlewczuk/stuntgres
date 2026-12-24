@@ -44,7 +44,7 @@ func TestInsertConflictACLCurrentManifest(t *testing.T) {
 	if err := enginetest.SetObjectACL(f.e, context.Background(), ref, acl(authorization.InsertPrivilege)); err != nil {
 		t.Fatal(err)
 	}
-	b := dml.BindingForConflict(ref, f.parent, dml.NewInsertConflictState(&analyze.InsertConflict{Targets: []int{0, 1}, Reads: []int{0, 1}}))
+	b := dml.BindingForConflict(ref, f.parent, dml.NewInsertConflictState(&analyze.InsertConflict{Targets: []int{0, 1}, Reads: []int{0, 1}}, 0))
 	check := func(want string) {
 		t.Helper()
 		f.e.Mu.Lock()
