@@ -118,6 +118,55 @@ func TestLatestRowDeadSuccessor(t *testing.T) {
 	}
 }
 
+// Once another session's DELETE has ended the row, only a successor that
+// committed replaced it. A dead one is still discarded, frozen by pg_surgery or gone.
+func TestLatestRowCommittedEnd(t *testing.T) {
+	original := storage.RowVersion{Row: 7, Version: 11, Born: 1}
+	dead := storage.RowVersion{Row: 7, Version: 12, PrivateHistory: storage.RetainHeapPredecessor(original)}
+	middle := dead
+	middle.Born = 2
+	last := storage.RowVersion{Row: 7, Version: 13, Born: 2, PrivateHistory: storage.RetainHeapPredecessor(middle)}
+	deadLink := storage.ReplaceHeapHeaders(nil, []storage.RowVersion{dead}, 40)
+	frozenLink, err := storage.RepairHeapHeaders(deadLink, []storage.RowVersion{dead})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		store storage.Relation
+		want  ids.VersionID
+		live  bool
+	}{
+		{"discarded", storage.Relation{Retained: storage.RetainHeapPredecessor(original), Discarded: storage.RetainHeapPredecessor(dead), Headers: deadLink}, original.Version, false},
+		{"frozen", storage.Relation{Retained: storage.RetainHeapPredecessor(original), Discarded: storage.RetainHeapPredecessor(dead), Headers: frozenLink}, original.Version, false},
+		{"missing", storage.Relation{Retained: storage.RetainHeapPredecessor(original), Headers: deadLink}, original.Version, false},
+		{"replaced twice", storage.Relation{Versions: []storage.RowVersion{last}, Retained: storage.RetainHeapPredecessor(middle),
+			Headers: storage.ReplaceHeapHeaders(deadLink, []storage.RowVersion{last}, 40)}, last.Version, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &tc.store
+			store.Ends = &storage.DeletionRoot{Versions: map[ids.VersionID]storage.RowEnd{
+				original.Version: {Row: 7, Version: original.Version, End: 2},
+				middle.Version:   {Row: 7, Version: middle.Version, End: 2},
+			}}
+			source := dml.LatestRowSource{Store: store, CommitSeq: 2}
+			lookup := dml.RowLookup{Row: 7, Physical: original.Version, Hint: -1}
+			check := func(reader string, latest dml.LatestRow, err error) {
+				t.Helper()
+				if err != nil || latest.Version.Version != tc.want || latest.Live != tc.live {
+					t.Errorf("%s: %+v, error %v, want version %d live=%v", reader, latest, err, tc.want, tc.live)
+				}
+			}
+			latest, err := dml.LatestUpdateRow(source, dml.UpdateRowRequest{RowLookup: lookup})
+			check("update", latest, err)
+			latest, err = dml.LatestDeleteRow(source, dml.DeleteRowRequest{RowLookup: lookup, Storage: store})
+			check("delete", latest, err)
+			latest, err = dml.LatestMergeRow(source, dml.MergeRowRequest{RowLookup: lookup})
+			check("merge", latest, err)
+		})
+	}
+}
+
 // A command of the candidate selection that ran after the candidate qualified
 // is followed; one that ran before that, or after the selection, is an error.
 func TestLatestRowSelection(t *testing.T) {

@@ -59,7 +59,7 @@ savepoint/exception rollback restore private roots through core's checkpoint.
   one; `RowLookup.Selection` names the commands of that selection that
   PostgreSQL may run after the candidate's own change, and these raise nothing.
 - A header's successor link survives the rollback of its UPDATE. A latest-row
-  read follows it only when the successor is private or the row's end committed.
+  read follows it only when the successor is private or committed itself.
 - Unique probes find private rows through `PrivateUniqueKeys`, one per
   transaction, owned by core. Nothing invalidates it: each probe synchronises it
   with the statement's `PrivateRows` by version identity, so a rollback or a

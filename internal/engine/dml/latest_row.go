@@ -115,12 +115,21 @@ func (src LatestRowSource) requested(rows []storage.RowVersion, r RowLookup) (st
 		}
 		// A successor that is not our own replaced the row only if it committed.
 		// A rolled-back UPDATE leaves its dead link behind, also on a row that
-		// this transaction deletes later.
-		if !ownSuccessor && storage.RowLive(row, src.CommitSeq, src.Store.Ends) {
+		// this transaction or a committed DELETE ends later.
+		if !ownSuccessor && (storage.RowLive(row, src.CommitSeq, src.Store.Ends) || !src.committed(next)) {
 			return row, slot, true
 		}
 		version = next
 	}
+}
+
+// committed reports whether an UPDATE that wrote version committed. A version
+// that rolled back has no commit sequence and is discarded, or not stored: its
+// transaction is still open or VACUUM has removed it. heap_force_freeze can make
+// it visible: then it is a row of its own, not the replacement.
+func (src LatestRowSource) committed(version ids.VersionID) bool {
+	row, _, stored := src.Store.PhysicalVersion(version, -1)
+	return stored && row.Born != 0
 }
 
 func (src LatestRowSource) live(row storage.RowVersion) bool {

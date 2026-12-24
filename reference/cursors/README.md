@@ -34,7 +34,7 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 
 - SQL cursors: `RUN='^TestReferenceSQLCursor'`
 - Run row-lock acquisition and lifetime with
-  `RUN='^TestReferenceRowLock(WaitContext|LifetimeSavepoints|Independence|FailingFirst|Controls|KeyControl|Matrix|DMLModes|RelationWaitPosition)$'`
+  `RUN='^TestReferenceRowLock(WaitContext|LifetimeSavepoints|Independence|FailingFirst|Controls|KeyControl|Matrix|DMLModes|RelationWaitPosition|AfterRollback|RandomSavepoints)$'`
 - Cursor catalog: `RUN='^TestReferencePGCursors'`
 - PL/pgSQL cursors: `RUN='^TestReferencePLpgSQLCursor'`
 - Array families: `RUN='^TestReferenceArray'`
