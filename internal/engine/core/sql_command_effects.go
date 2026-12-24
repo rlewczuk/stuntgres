@@ -30,10 +30,8 @@ func (s *StatementScope) completeCommandEffects(allExclusions, bounded bool) err
 				return err
 			}
 		}
-		if !s.ProjectedRoots {
-			if err := dml.CheckForeignKeys(s.WriteHost()); err != nil {
-				return err
-			}
+		if err := dml.CheckForeignKeys(s.WriteHost()); err != nil {
+			return err
 		}
 		if err := s.checkConstraintEventPhase(allExclusions, nil, bounded, true); err != nil {
 			return err
