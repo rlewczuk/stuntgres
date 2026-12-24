@@ -21,6 +21,31 @@ import (
 )
 
 func TestSequencePreparedAuthority(t *testing.T) {
+	t.Run("PeerRoleCommit", func(t *testing.T) {
+		// A peer's role commit rebases the journal's roles, not its catalog.
+		e := engine.New()
+		s, peer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
+		enginetest.SessionSQL(t, s, "CREATE SEQUENCE s")
+		enginetest.SessionSQL(t, s, "CREATE ROLE sequence_peer")
+		ref := enginetest.TransactionBegin(t, s)
+		enginetest.SessionSQL(t, s, "CREATE ROLE sequence_private")
+		_, d := enginetest.PreparedDescription(t, e, s, "SELECT nextval('s')")
+		enginetest.SessionSQL(t, peer, "ALTER ROLE sequence_peer CREATEDB")
+		op := enginetest.TransactionOperation(t, s)
+		before := s.Transactions.Catalog
+		e.Mu.Lock()
+		auth, err := e.AuthorizationLocked(op)
+		var valid bool
+		if err == nil {
+			valid, err = core.EngineSequenceAnalysisValidLocked(e, auth, d.Sequences)
+		}
+		e.Mu.Unlock()
+		op.Done()
+		if err != nil || !valid || s.Transactions.Catalog == before {
+			t.Error("rebased journal: analysis valid", valid, "error", err, "rebased", s.Transactions.Catalog != before)
+		}
+		enginetest.TransactionEnd(t, s, ref, false)
+	})
 	t.Run("ACLInvalidation", func(t *testing.T) {
 		e := engine.New()
 		s := enginetest.StartSession(t, e, nil)

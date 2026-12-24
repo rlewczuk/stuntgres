@@ -51,3 +51,9 @@ func (a AuthorizationView) PendingCatalog() *session.Journal {
 	}
 	return nil
 }
+
+// OverlayIdentity identifies the catalog overlay PendingCatalog holds. Retained
+// analyses compare this, never the journal itself.
+func (a AuthorizationView) OverlayIdentity() session.OverlayIdentity {
+	return a.PendingCatalog().OverlayIdentity()
+}

@@ -203,6 +203,12 @@ type stageAuthorization struct {
 	Revision     uint64
 	RoleRevision uint64
 	RoleRecord   *access.RoleRecord
+	// OwnerRoles is the owning transaction's role record, which a Finish
+	// authority names. RoleRecord can be the statement's own pending one.
+	OwnerRoles *access.RoleRecord
+	// PublishedRoles is the published record the stage was authorized against.
+	// A pending journal's base can be older than it.
+	PublishedRoles *access.RoleRecord
 }
 
 func (a stageAuthorization) rolesCurrent(roles *access.RoleRecord) bool {
@@ -283,7 +289,8 @@ func (e *Engine) BeginCatalogStage(base catalog.Read) *CatalogStage {
 // already captured by authorizationLocked; building a stage needs no live read.
 func (s *CatalogStage) AuthorizeLocked(auth AuthorizationView, session *session.Session) {
 	s.Authorization.Session, s.Authorization.Revision, s.Authorization.RoleRevision = session, auth.Revision, auth.RoleRecord.Revision
-	s.Authorization.RoleRecord = auth.RoleRecord
+	s.Authorization.RoleRecord, s.Authorization.OwnerRoles = auth.RoleRecord, auth.ownerRoles()
+	s.Authorization.PublishedRoles = auth.publishedRoleAuthority
 	s.sepgsqlAuth = auth.View
 	s.statement = auth.Statement
 	s.Drop.Roles = auth.Roles
@@ -579,7 +586,7 @@ func (e *Engine) normalizeCatalogStage(ctx context.Context, s *CatalogStage) err
 	if err := view.SynchronizeTriggersLocked(&s.Candidate, func() catalog.Read { return e.StageRead(s) }, &e.Catalog, s.TriggerReplacement); err != nil {
 		return err
 	}
-	if err := s.validateRoleCandidate(e.sessionRolesLocked(s.Authorization.Session)); err != nil {
+	if err := s.validateRoleCandidate(e.stageRolesLocked(s)); err != nil {
 		return err
 	}
 	// Only a replaced generation can leave consumers on its old descriptor.
@@ -649,7 +656,7 @@ func (e *Engine) validateCatalogDescriptor(s *CatalogStage, read catalog.Read, d
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	roles := e.sessionRolesLocked(s.Authorization.Session)
+	roles := e.stageRolesLocked(s)
 	err := access.ValidateACL(s.roleRead(roles, read), d)
 	return err
 }
@@ -669,7 +676,7 @@ func (e *Engine) ValidateCatalogStage(ctx context.Context, s *CatalogStage) (*Va
 	}
 	if s.InitialPrivilegeCount() != 0 {
 		e.Mu.Lock()
-		err = validateStageInitialPrivileges(s, s.Base.State(), read, s.roleRead(e.sessionRolesLocked(s.Authorization.Session), read))
+		err = validateStageInitialPrivileges(s, s.Base.State(), read, s.roleRead(e.stageRolesLocked(s), read))
 		e.Mu.Unlock()
 		if err != nil {
 			return nil, err

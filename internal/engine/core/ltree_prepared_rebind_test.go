@@ -46,7 +46,7 @@ func TestLtreePreparedLiteralRetirement(t *testing.T) {
 	}
 	analysis := core.Analysis{
 		Domain: e.Catalog.Domain, Epoch: auth.Catalog.Epoch(), Session: auth.Session.SessionToken,
-		Private: auth.Session.Transactions.Catalog, Path: path, Namespace: auth.Catalog.State().NamespaceGeneration(),
+		Private: auth.OverlayIdentity(), Path: path, Namespace: auth.Catalog.State().NamespaceGeneration(),
 		Types:        map[ids.ObjectAddress]*catalog.Type{base.Address(): base},
 		Dependencies: []catalog.ExpressionDependency{{Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), base.Address()), Revision: base.Revision()}},
 	}

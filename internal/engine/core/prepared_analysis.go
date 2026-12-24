@@ -20,7 +20,7 @@ type PreparedEnvironment struct {
 	Domain      *ids.Domain
 	Epoch       ids.CatalogEpoch
 	Session     ids.SessionToken
-	Private     *session.Journal
+	Private     session.OverlayIdentity
 	Path        sequence.Environment
 	Namespace   uint64
 	Discard     uint64
@@ -43,7 +43,7 @@ type Analysis struct {
 	Domain            *ids.Domain
 	Epoch             ids.CatalogEpoch
 	Session           ids.SessionToken
-	Private           *session.Journal
+	Private           session.OverlayIdentity
 	Path              sequence.Environment
 	Namespace         uint64
 	Target            ids.ObjectRef

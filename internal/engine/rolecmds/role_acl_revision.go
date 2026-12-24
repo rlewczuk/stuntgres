@@ -11,8 +11,7 @@ import (
 // Session.mu is held, and all revision checks have reserved rollback capacity.
 func touchOperationIdentityLocked(op *session.Operation) {
 	t := op.Session.Transactions
-	scope := core.ActiveScopeOfLease(op.Lease)
-	if (scope != nil && scope.Catalog != nil || t.RetainsTransaction() || t.State == session.TxActive) && !t.IdentityCaptured {
+	if core.OperationUsesJournal(op) && !t.IdentityCaptured {
 		t.IdentityEntry = op.Session.Authorization.State
 		t.IdentityCaptured = true
 	}
@@ -73,7 +72,6 @@ func finalizeMixedACLJournalRelock(
 	}
 	scope.Catalog = changes
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ids.ObjectRef{}, nil)
-	scope.CatalogAuthority.ACLRoles = auth.RoleRecord
 	scope.CatalogAuthority.ACLPublishedRoles = publishedRoles
 	return nil
 }

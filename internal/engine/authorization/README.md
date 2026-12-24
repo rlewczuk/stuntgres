@@ -14,7 +14,8 @@ values; catalog-object enforcement lives above them in
   accepted display/reset text. Names never replace principal references.
 - Role/attribute/membership candidates are immutable transforms. `MergeRoots`
   combines disjoint changes only after exact touched predecessor checks and
-  complete graph validation. Surviving membership row identities are preserved;
+  complete graph validation. A role's attributes and its comment are separate
+  predecessors; retiring a role checks only its attributes. Surviving membership row identities are preserved;
   actual removal/regrant receives a fresh identity at accepted publication.
 - ACL algorithms select grant sources, plan grant/revoke cascades and ownership
   cleanup, and validate stored values. Default privileges resolve creation-time

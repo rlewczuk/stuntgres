@@ -260,7 +260,7 @@ func TestTSConfigurationPreparedOwnerFences(t *testing.T) {
 			case "session":
 				d.Analysis.Session = ids.SessionToken{}
 			case "journal":
-				d.Analysis.Private = new(session.Journal)
+				d.Analysis.Private = new(session.Journal).OverlayIdentity()
 			case "domain":
 				d.Analysis.Domain = new(ids.Domain)
 			case "epoch":

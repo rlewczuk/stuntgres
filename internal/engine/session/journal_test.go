@@ -185,3 +185,18 @@ func TestJournalDescriptorEditHistory(t *testing.T) {
 	// not treated as safe: key counts cannot detect it. Production writers
 	// must record edits; this test makes no authority claim for that residual.
 }
+
+func TestJournalOverlayIdentity(t *testing.T) {
+	c := NewJournal()
+	rebased := c.RebaseRoles(nil, nil).RebaseRoles(nil, nil)
+	if rebased == c || rebased.OverlayIdentity() != c.OverlayIdentity() {
+		t.Error("rebased roles changed the overlay identity")
+	}
+	if rebased.Clone().OverlayIdentity() == c.OverlayIdentity() {
+		t.Error("a clone for a new statement kept the overlay identity")
+	}
+	var none *Journal
+	if none.OverlayIdentity() != (OverlayIdentity{}) || c.OverlayIdentity() == (OverlayIdentity{}) {
+		t.Error("the zero identity does not mean no overlay")
+	}
+}

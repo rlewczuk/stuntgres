@@ -16,10 +16,11 @@ type CatalogAuthority struct {
 	Authorization, Roles uint64
 	SessionRoles         *access.RoleRecord
 	PublishedRoles       *access.RoleRecord
-	// Only selected ACL/default stages may survive revision-only peer ACL work.
+	// ACLPublishedRoles is set only for selected ACL/default stages, which may
+	// survive revision-only peer ACL work.
 	// Ordinary stages may survive settings-only publication, but provisional
 	// private role revision numbers cannot stand in for the published record.
-	ACLRoles, ACLPublishedRoles            *access.RoleRecord
+	ACLPublishedRoles                      *access.RoleRecord
 	Ref                                    ids.ObjectRef
 	Descriptor                             catalog.Descriptor
 	DatabaseAuthority, DatabasePredecessor catalog.Descriptor
@@ -41,17 +42,22 @@ func (s *CatalogAuthority) Clone() *CatalogAuthority {
 // session's current role record roles and the published role record, with
 // database the catalog's database address. A non-nil c retains the owning
 // transaction's validated installed predecessors and records the database
-// predecessor in c.Originals. The caller holds Engine.mu and the authority
-// session's mutex; this takes no lock and returns catalog.Conflict.
+// predecessor in c.Originals; the journal preflight of c has passed. The caller
+// holds Engine.mu and the authority session's mutex; this takes no lock and
+// returns catalog.Conflict.
 func (a *CatalogAuthority) PreflightLocked(committed *catalog.State, roles, published *access.RoleRecord, database ids.ObjectAddress, c *Journal) error {
 	if a.Session.Authorization.Revision != a.Authorization || committed.Get(a.Ref.Address) != a.Descriptor {
 		return catalog.Conflict{}
 	}
-	if a.ACLRoles != nil {
-		if !roles.SameAuthority(a.ACLRoles) || !published.SameAuthority(a.ACLPublishedRoles) {
+	// The journal preflight merged the statement's own role changes with the
+	// published record, so other sessions' role commits since the statement's
+	// entry are no conflict with the owning transaction's record.
+	ownRoles := c != nil && c.Roles != nil && c.Roles != roles
+	if a.ACLPublishedRoles != nil {
+		if !roles.SameAuthority(a.SessionRoles) || !published.SameAuthority(a.ACLPublishedRoles) {
 			return catalog.Conflict{}
 		}
-	} else if (roles.Revision != a.Roles && !roles.SameSettingsLineage(a.SessionRoles)) ||
+	} else if (!ownRoles && roles.Revision != a.Roles && !roles.SameSettingsLineage(a.SessionRoles)) ||
 		(a.PublishedRoles != nil && !published.SameSettingsLineage(a.PublishedRoles)) {
 		return catalog.Conflict{}
 	}

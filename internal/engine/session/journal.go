@@ -37,6 +37,9 @@ type journalRoles struct {
 	RolesBase    *access.RoleRecord
 	Roles        *access.RoleRecord
 	RetiredRoles map[authorization.PrincipalRef]struct{}
+	// overlay is the journal this one differs from only by rebased roles; an
+	// ordinary Clone starts an overlay of its own.
+	overlay *Journal
 }
 
 type journalCache struct {
@@ -168,6 +171,30 @@ func (c *Journal) Clone() *Journal {
 	n.journalCache = cloneJournalCache(c, n.cacheMu)
 	n.journalFlags = cloneJournalFlags(c)
 	return n
+}
+
+// RebaseRoles returns a copy of c whose role record is next, derived from the
+// published record base. The copy keeps c's catalog overlay and its identity.
+func (c *Journal) RebaseRoles(next, base *access.RoleRecord) *Journal {
+	n := c.Clone()
+	n.Roles, n.RolesBase = next, base
+	n.overlay = c.OverlayIdentity().journal
+	return n
+}
+
+// OverlayIdentity identifies a private catalog overlay for analyses that
+// depend on it: a role commit of another session, which only rebases the
+// journal's roles, does not change it. It is a type of its own because the
+// journal pointer does change then, so comparing that is wrong. The zero value
+// means no overlay.
+type OverlayIdentity struct{ journal *Journal }
+
+// OverlayIdentity returns the identity of c's catalog overlay.
+func (c *Journal) OverlayIdentity() OverlayIdentity {
+	if c != nil && c.overlay != nil {
+		return OverlayIdentity{c.overlay}
+	}
+	return OverlayIdentity{c}
 }
 
 func cloneJournalCatalog(c *Journal) journalCatalog {

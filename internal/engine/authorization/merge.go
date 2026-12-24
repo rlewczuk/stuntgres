@@ -17,7 +17,10 @@ func membershipKey(edge Membership) membershipIdentity {
 }
 
 // MergeRoots reapplies only the candidate's exact delta to the current root.
-// All three inputs remain immutable; a touched predecessor must still match.
+// All three inputs remain immutable. A touched predecessor must still match: a
+// role's attributes and its comment are separate predecessors, so candidate and
+// current may each change one of them, and retiring a role checks only its
+// attributes.
 func MergeRoots(ctx context.Context, base, candidate, current *Root) (*Root, error) {
 	if base == nil || candidate == nil || current == nil || base.domain != candidate.domain || base.domain != current.domain {
 		return nil, fmt.Errorf("stuntgres: foreign role merge")
@@ -36,7 +39,17 @@ func MergeRoots(ctx context.Context, base, candidate, current *Root) (*Root, err
 		if exists && after == before {
 			continue
 		}
-		if actual, ok := current.roles[ref]; !ok || actual != before {
+		actual, ok := current.roles[ref]
+		if !ok {
+			return nil, fmt.Errorf("stuntgres: concurrent role descriptor change")
+		}
+		if exists {
+			var err error
+			if after, err = mergeDescriptor(before, after, actual); err != nil {
+				return nil, err
+			}
+		} else if !sameAuthIDTuple(before, actual) {
+			// A retired role takes its comment with it.
 			return nil, fmt.Errorf("stuntgres: concurrent role descriptor change")
 		}
 		if !rolesChanged {
@@ -169,6 +182,33 @@ func MergeRoots(ctx context.Context, base, candidate, current *Root) (*Root, err
 		}
 	}
 	return &next, ctx.Err()
+}
+
+// sameAuthIDTuple reports whether a and b differ in nothing but the comment,
+// which PostgreSQL stores apart from the pg_authid tuple.
+func sameAuthIDTuple(a, b RoleDescriptor) bool {
+	a.Comment = b.Comment
+	return a == b
+}
+
+// mergeDescriptor merges the pg_authid tuple and the comment of one role
+// independently. Each may have changed on one side only.
+func mergeDescriptor(base, candidate, current RoleDescriptor) (RoleDescriptor, error) {
+	next := current
+	if !sameAuthIDTuple(base, candidate) {
+		if !sameAuthIDTuple(base, current) {
+			return RoleDescriptor{}, fmt.Errorf("stuntgres: concurrent role descriptor change")
+		}
+		next = candidate
+		next.Comment = current.Comment
+	}
+	if candidate.Comment != base.Comment {
+		if current.Comment != base.Comment {
+			return RoleDescriptor{}, fmt.Errorf("stuntgres: concurrent role comment change")
+		}
+		next.Comment = candidate.Comment
+	}
+	return next, nil
 }
 
 // AddedMembershipReferences yields exact principals of newly introduced edges;

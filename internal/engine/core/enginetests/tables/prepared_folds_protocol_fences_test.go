@@ -33,7 +33,7 @@ func TestPreparedFoldProtocolPrivateContext(t *testing.T) {
 			registry := core.PayloadOf(s).PreparedSQL
 			portal := registry.Binding("private")
 			analysis := portal.Entry.Description.Analysis
-			if analysis.Private != nil {
+			if analysis.Private != (session.OverlayIdentity{}) {
 				t.Fatal("fixture did not Bind before lazy catalog journal creation")
 			}
 			owner := registry.Lookup("private").Description.Folds
@@ -67,7 +67,7 @@ func TestPreparedFoldProtocolPrivateContext(t *testing.T) {
 				}
 				enginetest.PreparedFoldProtocolRows(t, s, "23")
 			}
-			if portal.Entry.Description.Analysis != analysis || analysis.Private != nil || owner.Current().Generation != generation || &owner.Current().Entries[0] != &entries[0] {
+			if portal.Entry.Description.Analysis != analysis || analysis.Private != (session.OverlayIdentity{}) || owner.Current().Generation != generation || &owner.Current().Entries[0] != &entries[0] {
 				t.Fatal("portal Execute published current context into Bind or definition")
 			}
 			enginetest.SessionSQL(t, s, "ROLLBACK")

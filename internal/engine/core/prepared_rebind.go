@@ -33,7 +33,7 @@ func (s *StatementScope) selectPreparedAnalysis(stmt parser.Statement) error {
 		return err
 	}
 	s.prepared.namespace = auth.Catalog.State().NamespaceGeneration()
-	s.prepared.private = auth.PendingCatalog()
+	s.prepared.private = auth.OverlayIdentity()
 	s.prepared.epoch = auth.Catalog.Epoch()
 	if s.Expected == nil {
 		return nil
@@ -74,7 +74,7 @@ func (e *Engine) preparedEnvironmentAtPathLocked(auth AuthorizationView, path se
 		Domain:      e.Catalog.Domain,
 		Epoch:       auth.Catalog.Epoch(),
 		Session:     auth.Session.SessionToken,
-		Private:     auth.PendingCatalog(),
+		Private:     auth.OverlayIdentity(),
 		Path:        path,
 		Namespace:   auth.Catalog.State().NamespaceGeneration(),
 		Discard:     auth.Session.DiscardPlansGeneration,
@@ -393,7 +393,7 @@ type preparedRebind struct {
 	invalid                bool
 	path                   sequence.Environment
 	namespace              uint64
-	private                *session.Journal
+	private                session.OverlayIdentity
 	epoch                  ids.CatalogEpoch
 	changedDuringAdmission bool
 }

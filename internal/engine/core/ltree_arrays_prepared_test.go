@@ -50,7 +50,7 @@ func TestLtreeArrayPreparedOwnership(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			analysis := core.Analysis{Domain: e.Catalog.Domain, Epoch: auth.Catalog.Epoch(), Session: auth.Session.SessionToken, Private: auth.Session.Transactions.Catalog, Path: path, Namespace: auth.Catalog.State().NamespaceGeneration(), Types: map[ids.ObjectAddress]*catalog.Type{base.Address(): base, array.Address(): array}, Dependencies: []catalog.ExpressionDependency{{Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), base.Address()), Revision: base.Revision()}, {Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), array.Address()), Revision: array.Revision()}}}
+			analysis := core.Analysis{Domain: e.Catalog.Domain, Epoch: auth.Catalog.Epoch(), Session: auth.Session.SessionToken, Private: auth.OverlayIdentity(), Path: path, Namespace: auth.Catalog.State().NamespaceGeneration(), Types: map[ids.ObjectAddress]*catalog.Type{base.Address(): base, array.Address(): array}, Dependencies: []catalog.ExpressionDependency{{Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), base.Address()), Revision: base.Revision()}, {Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), array.Address()), Revision: array.Revision()}}}
 			expected := core.Description{Temporals: original, Analysis: &analysis, PlanGeneration: auth.Session.DiscardPlansGeneration}
 			remap := func(d *core.Description) []analyze.TemporalConstant {
 				e.Mu.Lock()

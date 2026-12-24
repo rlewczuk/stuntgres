@@ -235,7 +235,9 @@ func (s *StatementScope) publishOrMergeEffects(err error) (published bool, postg
 				err = e.publishRows(s.Op, txRef, s.Stage.Rows, s.Stage.Deletes, catalog, s.CatalogAuthority, s)
 				published = err == nil
 			}
-		} else if !s.sessionCompleted {
+		} else if !s.sessionCompleted || (s.Catalog != nil && s.Catalog != ownerCatalog) {
+			// A session utility can run routines (FETCH, MOVE, the parameter
+			// checks of Bind), whose catalog and role changes it staged.
 			if s.Catalog != nil {
 				e.Mu.Lock()
 				postgresPrivateChanged = postgresFDWJournalChanged(e.PrivateCatalogLocked(ownerCatalog), e.PrivateCatalogLocked(s.Catalog), s.Catalog)

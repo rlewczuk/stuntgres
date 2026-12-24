@@ -67,27 +67,52 @@ func TestRoleTransactionalRootMerge(t *testing.T) {
 			t.Fatal("unchanged predecessor rejected", err)
 		}
 	})
-	t.Run("whole_descriptor_comment_precondition", func(t *testing.T) {
-		candidate := mutate(&base, refs[0], 25, true)
-		d := base.roles[refs[0]]
-		d.Comment = "committed peer comment"
-		current, err := base.PutDescriptor(d)
+	t.Run("comment_and_tuple_merge_independently", func(t *testing.T) {
+		comment := func(root *Root, text string) Root {
+			d := root.roles[refs[0]]
+			d.Comment = text
+			next, err := root.PutDescriptor(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return next
+		}
+		merge := func(candidate, current Root) RoleDescriptor {
+			t.Helper()
+			merged, err := MergeRoots(context.Background(), &base, &candidate, &current)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return merged.roles[refs[0]]
+		}
+		altered, commented := mutate(&base, refs[0], 25, true), comment(&base, "peer")
+		want := altered.roles[refs[0]]
+		want.Comment = "peer"
+		if got := merge(altered, commented); got != want {
+			t.Fatalf("attributes over a peer comment: %+v", got)
+		}
+		if got := merge(commented, altered); got != want {
+			t.Fatalf("comment over peer attributes: %+v", got)
+		}
+		both := comment(&altered, "own")
+		for name, current := range map[string]Root{"comment": commented, "attributes": mutate(&base, refs[0], 26, false)} {
+			if _, err := MergeRoots(context.Background(), &base, &both, &current); err == nil {
+				t.Fatalf("lost a peer's %s", name)
+			}
+		}
+		retired := base.Retire(map[PrincipalRef]RoleDescriptor{refs[0]: base.roles[refs[0]]})
+		merged, err := MergeRoots(context.Background(), &base, &retired, &commented)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := MergeRoots(context.Background(), &base, &candidate, &current); err == nil {
-			t.Fatal("same touched descriptor silently overwrote a peer comment")
+		if _, exists := merged.roles[refs[0]]; exists {
+			t.Fatal("a peer comment revived a retired role")
 		}
-		retired := base.Retire(map[PrincipalRef]RoleDescriptor{refs[0]: base.roles[refs[0]]})
-		if _, err := MergeRoots(context.Background(), &base, &retired, &current); err == nil {
-			t.Fatal("retirement ignored the whole-descriptor precondition")
+		if _, err := MergeRoots(context.Background(), &base, &retired, &altered); err == nil {
+			t.Fatal("retirement ignored a peer's attributes")
 		}
-		if current.roles[refs[0]] != d || current.roles[refs[0]].AuthIDVersion != base.roles[refs[0]].AuthIDVersion {
-			t.Fatal("failed merge changed committed peer state or COMMENT changed tuple version")
-		}
-		sequential := mutate(&current, refs[0], 26, true)
-		if sequential.roles[refs[0]].Comment != d.Comment {
-			t.Fatal("sequential attributes discarded Comment")
+		if _, err := MergeRoots(context.Background(), &base, &commented, &retired); err == nil {
+			t.Fatal("a comment ignored the role's retirement")
 		}
 	})
 	t.Run("merged_cycle_and_retired_endpoint", func(t *testing.T) {

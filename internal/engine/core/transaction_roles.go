@@ -32,6 +32,17 @@ func (e *Engine) sessionRolesLocked(session *session.Session) *access.RoleRecord
 	return e.RoleStore.Published
 }
 
+// stageRolesLocked returns the role record s validates against: the statement's
+// pending one while it runs, otherwise its session's.
+func (e *Engine) stageRolesLocked(s *CatalogStage) *access.RoleRecord {
+	if s.statement != nil && !s.statement.Finished {
+		if c := s.statement.PendingCatalog(); c != nil && c.Roles != nil {
+			return c.Roles
+		}
+	}
+	return e.sessionRolesLocked(s.Authorization.Session)
+}
+
 // The operation/session publication preflight has passed before this call.
 func InstallOperationRolesLocked(e *Engine, op *session.Operation, next *access.RoleRecord) error {
 	revision, err := e.RoleStore.RevisionCandidateLocked()
@@ -47,9 +58,7 @@ func InstallOperationRolesLocked(e *Engine, op *session.Operation, next *access.
 	next.Revision = revision
 	e.RoleStore.InstallRevisionFrontierLocked(revision + 1)
 	e.RoleStore.InstallMembershipFrontierLocked(membershipFrontier)
-	t := op.Session.Transactions
-	scope := ActiveScopeOfLease(op.Lease)
-	if !t.RetainsTransaction() && t.State != session.TxActive && (scope == nil || scope.Catalog == nil) {
+	if !OperationUsesJournal(op) {
 		e.RoleStore.PublishLocked(next)
 		return nil
 	}
@@ -60,8 +69,19 @@ func InstallOperationRolesLocked(e *Engine, op *session.Operation, next *access.
 		c.RolesBase = e.OperationRolesLocked(op)
 	}
 	c.Roles = next
-	installOperationCatalog(op, c)
+	if scope := ActiveScopeOfLease(op.Lease); scope.UsesCatalogOverlay() {
+		scope.Catalog = c
+	} else {
+		op.Session.Transactions.Catalog = c
+	}
 	return nil
+}
+
+// OperationUsesJournal reports whether op's shared effects stay private until
+// its transaction or enclosing statement publishes them.
+func OperationUsesJournal(op *session.Operation) bool {
+	t := op.Session.Transactions
+	return t.State == session.TxActive || t.RetainsTransaction() || ActiveScopeOfLease(op.Lease).UsesCatalogOverlay()
 }
 
 // Called only at final publication under Engine.mu, with the prepared combined
@@ -91,13 +111,6 @@ func (e *Engine) mergedJournalRolesLocked(ctx context.Context, c *session.Journa
 	if c.Roles.SameAuthority(c.RolesBase) {
 		return e.journalRolePublishLocked(c, true)
 	}
-	root, err := authorization.MergeRoots(ctx, &c.RolesBase.Root, &c.Roles.Root, &e.RoleStore.Published.Root)
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		return nil, catalog.Conflict{}
-	}
 	revision, err := e.RoleStore.RevisionCandidateLocked()
 	if err != nil {
 		return nil, err
@@ -105,6 +118,20 @@ func (e *Engine) mergedJournalRolesLocked(ctx context.Context, c *session.Journa
 	settings, err := access.MergeRoleSettings(ctx, c.RolesBase.Settings, c.Roles.Settings, e.RoleStore.Published.Settings)
 	if err != nil {
 		return nil, err
+	}
+	if e.RoleStore.Published.SameAuthority(c.RolesBase) {
+		// Only settings or ACLs were published since: the statement's own
+		// principal graph, and what was validated against it, stay current.
+		next := c.Roles.WithSettings(settings)
+		next.Revision = revision
+		return next, nil
+	}
+	root, err := authorization.MergeRoots(ctx, &c.RolesBase.Root, &c.Roles.Root, &e.RoleStore.Published.Root)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, catalog.Conflict{}
 	}
 	return &access.RoleRecord{Root: *root, Settings: settings, Revision: revision}, nil
 }
@@ -130,21 +157,17 @@ func (e *Engine) refreshOperationRolesLocked(op *session.Operation) error {
 		if err != nil {
 			return err
 		}
-		c := current.Clone()
-		revision := e.RoleStore.Published.Revision + (c.Roles.Revision - c.RolesBase.Revision)
-		next := materializeGraphUnchangedRoles(e.RoleStore.Published, c.RolesBase, c.Roles, settings, revision)
-		c.Roles, c.RolesBase = next, e.RoleStore.Published
-		installOperationCatalog(op, c)
+		revision := e.RoleStore.Published.Revision + (current.Roles.Revision - current.RolesBase.Revision)
+		next := materializeGraphUnchangedRoles(e.RoleStore.Published, current.RolesBase, current.Roles, settings, revision)
+		installOperationCatalog(op, current.RebaseRoles(next, e.RoleStore.Published))
 		return nil
 	}
 	next, err := e.mergedJournalRolesLocked(op.Context(), current)
 	if err != nil {
 		return err
 	}
-	c := current.Clone()
-	c.Roles, c.RolesBase = next, e.RoleStore.Published
 	e.RoleStore.AdvanceRevisionFrontierLocked(next.Revision)
-	installOperationCatalog(op, c)
+	installOperationCatalog(op, current.RebaseRoles(next, e.RoleStore.Published))
 	return nil
 }
 

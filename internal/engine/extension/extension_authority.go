@@ -5,10 +5,13 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-// AuthorityObservation is what one extension script observed: the role
-// revision and the namespace and database rows its stage was authorized
-// against.
+// AuthorityObservation is what one extension script observed when its stage was
+// authorized: the revision of the published role record, and the namespace and
+// database rows.
 type AuthorityObservation struct {
+	// Roles is not the revision the stage itself read, which can be the pending
+	// one of the statement or its transaction: Current compares it with the
+	// published record.
 	Roles               uint64
 	NamespaceAddress    ids.ObjectAddress
 	Namespace, Database catalog.Descriptor

@@ -148,6 +148,9 @@ func (familyStatements) Execute(scope *core.StatementScope, stmt parser.Statemen
 	case *parser.AlterComposite:
 		return dispatched(typecmds.ExecuteAlterComposite(scope, s, count))
 	case *parser.Comment:
+		if s.Kind == parser.CommentRole {
+			return dispatched(rolecmds.ExecuteRoleComment(scope, s, count))
+		}
 		return dispatched(schemacmds.ExecuteComment(scope, s, count))
 	case *parser.RenameRole:
 		return dispatched(rolecmds.ExecuteRoleRename(scope, s, count))

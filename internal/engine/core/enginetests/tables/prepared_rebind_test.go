@@ -79,7 +79,7 @@ func TestPreparedRebindValidity(t *testing.T) {
 		t.Fatal("foreign owner was accepted")
 	}
 	private := *cell
-	private.Private = &session.Journal{}
+	private.Private = new(session.Journal).OverlayIdentity()
 	if preparedRebindValid(t, e, s, &private) {
 		t.Fatal("different private catalog certified")
 	}

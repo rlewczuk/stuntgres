@@ -12,8 +12,8 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// ExecuteComment runs COMMENT ON, routing sequence comments to
-// tablecmds.ExecuteSequenceComment.
+// ExecuteComment runs COMMENT ON for database-local objects, routing sequence
+// comments to tablecmds.ExecuteSequenceComment.
 func ExecuteComment(scope *core.StatementScope, s *parser.Comment, count int) (outcome core.Result, err error) {
 	if s.Kind == parser.CommentSequence {
 		return tablecmds.ExecuteSequenceComment(scope, s, count)
@@ -26,7 +26,7 @@ func ExecuteComment(scope *core.StatementScope, s *parser.Comment, count int) (o
 	e.Mu.Lock()
 	stage, err := stageCommentLocked(scope, s)
 	e.Mu.Unlock()
-	if err != nil || stage == nil {
+	if err != nil {
 		return core.Result{}, err
 	}
 	defer e.DiscardCatalogStage(stage)
@@ -50,18 +50,6 @@ func stageCommentLocked(scope *core.StatementScope, s *parser.Comment) (*core.Ca
 	text := s.Text
 	if s.Null {
 		text = ""
-	}
-	if s.Kind == parser.CommentRole {
-		roles, err := role.PlanRoleComment(auth.View, s.Name.Parts[0].Text, text)
-		if err != nil {
-			return nil, err
-		}
-		op.Session.Mu.Lock()
-		defer op.Session.Mu.Unlock()
-		if err := core.PublishOperationLocked(e, op); err != nil {
-			return nil, err
-		}
-		return nil, core.InstallOperationRolesLocked(e, op, roles)
 	}
 	resolved := scope.LockedRef
 	if s.Kind == parser.CommentTextSearchDictionary {

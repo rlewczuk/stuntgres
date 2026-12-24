@@ -161,15 +161,11 @@ func prepareExtensionStageChangesLocked(scope *core.StatementScope, stage *core.
 	}
 	// Candidate observations use the private predecessor; journal fences
 	// retain committed roots, including names already changed by this TX.
-	roleRevision := stage.Authorization.RoleRevision
-	if changes.RolesBase != nil {
-		roleRevision = changes.RolesBase.Revision
-	}
 	for _, observed := range namespaces {
 		changes.AddFence(
 			extensionAuthorityFence{
 				observation: extension.AuthorityObservation{
-					Roles:            roleRevision,
+					Roles:            stage.Authorization.PublishedRoles.Revision,
 					NamespaceAddress: observed.Address,
 					Namespace:        observed.Predecessor,
 					Database:         stage.Database.Predecessor,
@@ -180,7 +176,7 @@ func prepareExtensionStageChangesLocked(scope *core.StatementScope, stage *core.
 	stage.FinishAuthority = &session.CatalogAuthority{
 		Session:             scope.Op.Session,
 		Authorization:       stage.Authorization.Revision,
-		Roles:               stage.Authorization.RoleRevision,
+		Roles:               stage.Authorization.OwnerRoles.Revision,
 		Ref:                 ids.ObjectRef{Address: e.Catalog.Owner.DatabaseAddress()},
 		Descriptor:          stage.Database.Predecessor,
 		DatabaseAuthority:   stage.Database.Authority,

@@ -110,7 +110,7 @@ type lexicalState struct {
 	RoutineAuth        AuthorizationView
 	View               *visibility.View
 	Completed          bool
-	sessionCompleted   bool // Successful session utilities have no private stage to merge.
+	sessionCompleted   bool // A successful session utility; Finish merges its stage only when a routine it ran changed the catalog or roles, not for rows alone.
 	OwnWrites          map[ids.ObjectAddress][]storage.RowVersion
 	OwnDeletes         map[ids.ObjectAddress]*visibility.PrivateDeletes
 	Expected           *Description

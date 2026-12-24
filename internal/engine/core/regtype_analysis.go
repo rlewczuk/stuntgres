@@ -50,7 +50,7 @@ func (e *Engine) regtypeReanalysisLocked(auth AuthorizationView, expected *Descr
 		expected.CatalogEpoch != auth.Catalog.Epoch() || expected.PlanOwner != auth.Session.SessionToken ||
 		expected.PlanGeneration != auth.Session.DiscardPlansGeneration ||
 		analysis.Domain != e.Catalog.Domain || analysis.Epoch != auth.Catalog.Epoch() ||
-		analysis.Session != auth.Session.SessionToken || analysis.Private != auth.PendingCatalog() {
+		analysis.Session != auth.Session.SessionToken || analysis.Private != auth.OverlayIdentity() {
 		cell.RetireConfigurations()
 		return nil, nil
 	}

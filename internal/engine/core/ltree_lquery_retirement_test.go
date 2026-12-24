@@ -130,7 +130,7 @@ func TestLtreeLqueryPreparedRetirementFences(t *testing.T) {
 		{"domain",func(_ *core.Description,a *core.Analysis){a.Domain=new(ids.Domain)}},
 		{"epoch",func(_ *core.Description,a *core.Analysis){a.Epoch++}},
 		{"session",func(_ *core.Description,a *core.Analysis){a.Session=a.Domain.Session(a.Session.ID()+1)}},
-		{"private journal",func(_ *core.Description,a *core.Analysis){a.Private=new(session.Journal)}},
+		{"private journal",func(_ *core.Description,a *core.Analysis){a.Private=new(session.Journal).OverlayIdentity()}},
 		{"discard generation",func(d *core.Description,_ *core.Analysis){d.PlanGeneration++}},
 		{"sticky without namespace or path evolution",func(_ *core.Description,a *core.Analysis){
 			a.Namespace=auth.Catalog.State().NamespaceGeneration()

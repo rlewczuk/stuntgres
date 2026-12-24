@@ -64,7 +64,7 @@ func testInstalledScalarPreparedAuthorityRebind(t *testing.T, e *core.Engine, ex
 	if err != nil {
 		t.Fatal(err)
 	}
-	analysis := core.Analysis{Domain: e.Catalog.Domain, Epoch: auth.Catalog.Epoch(), Session: auth.Session.SessionToken, Private: auth.Session.Transactions.Catalog, Path: path, Namespace: auth.Catalog.State().NamespaceGeneration(), Types: map[ids.ObjectAddress]*catalog.Type{base.Address(): base}, Dependencies: []catalog.ExpressionDependency{{Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), base.Address()), Revision: base.Revision()}}}
+	analysis := core.Analysis{Domain: e.Catalog.Domain, Epoch: auth.Catalog.Epoch(), Session: auth.Session.SessionToken, Private: auth.OverlayIdentity(), Path: path, Namespace: auth.Catalog.State().NamespaceGeneration(), Types: map[ids.ObjectAddress]*catalog.Type{base.Address(): base}, Dependencies: []catalog.ExpressionDependency{{Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), base.Address()), Revision: base.Revision()}}}
 	stage := e.BeginCatalogStage(e.CatalogRead())
 	defer e.DiscardCatalogStage(stage)
 	owner, ok := e.Roles().Lookup("pg_read_all_data")
@@ -90,7 +90,7 @@ func testInstalledScalarPreparedAuthorityRebind(t *testing.T, e *core.Engine, ex
 		{"epoch", func(a *core.Analysis) { *(&a.Epoch)++ }},
 		{"domain", func(a *core.Analysis) { a.Domain = new(ids.Domain) }},
 		{"session", func(a *core.Analysis) { a.Session = ids.SessionToken{} }},
-		{"private", func(a *core.Analysis) { a.Private = new(session.Journal) }},
+		{"private", func(a *core.Analysis) { a.Private = new(session.Journal).OverlayIdentity() }},
 		{"namespace", func(a *core.Analysis) { *(&a.Namespace)++ }},
 		{"retired", func(a *core.Analysis) { a.NeedsReanalysis = true }},
 		{"cast", func(a *core.Analysis) {
@@ -302,7 +302,7 @@ func testInstalledScalarPreparedLiteralReown(t *testing.T, family string, slot i
 	}
 	analysis := core.Analysis{
 		Domain: e.Catalog.Domain, Epoch: auth.Catalog.Epoch(), Session: auth.Session.SessionToken,
-		Private: auth.Session.Transactions.Catalog, Path: path, Namespace: auth.Catalog.State().NamespaceGeneration(),
+		Private: auth.OverlayIdentity(), Path: path, Namespace: auth.Catalog.State().NamespaceGeneration(),
 		Types:        map[ids.ObjectAddress]*catalog.Type{base.Address(): base},
 		Dependencies: []catalog.ExpressionDependency{{Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), base.Address()), Revision: base.Revision()}},
 	}
@@ -399,7 +399,7 @@ func testInstalledScalarPreparedLiteralReown(t *testing.T, family string, slot i
 			a.Session = ids.SessionToken{}
 		}},
 		{"private", func(_ *testing.T, _ *core.Description, a *core.Analysis) {
-			a.Private = new(session.Journal)
+			a.Private = new(session.Journal).OverlayIdentity()
 		}},
 		{"namespace", func(_ *testing.T, _ *core.Description, a *core.Analysis) {
 			*(&a.Namespace)++

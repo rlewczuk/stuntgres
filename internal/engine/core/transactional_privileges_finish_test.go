@@ -67,7 +67,7 @@ func TestTransactionalPrivilegesFinishAuthority(t *testing.T) {
 					t.Fatal(err)
 				}
 				oldRoles := e.RoleStore.Published
-				if scope.Catalog == nil || scope.CatalogAuthority == nil || scope.CatalogAuthority.ACLRoles != oldRoles || op.Session.Transactions.Catalog != nil {
+				if scope.Catalog == nil || scope.CatalogAuthority == nil || scope.CatalogAuthority.SessionRoles != oldRoles || scope.CatalogAuthority.ACLPublishedRoles != oldRoles || op.Session.Transactions.Catalog != nil {
 					t.Fatal("selected candidate escaped its statement or lost captured authority")
 				}
 				if general.PublishedRoles != oldRoles || general.Roles != oldRoles.Revision {
@@ -191,7 +191,7 @@ func TestTransactionalPrivilegesPendingPrivateAuthority(t *testing.T) {
 				if _, err := scope.Execute(pending, 0, nil); err != nil {
 					t.Fatal("pending private grant option", err)
 				}
-				if scope.Catalog == nil || scope.CatalogAuthority == nil || scope.CatalogAuthority.ACLRoles != private.Roles || scope.CatalogAuthority.ACLPublishedRoles != published || op.Session.Transactions.Catalog != private {
+				if scope.Catalog == nil || scope.CatalogAuthority == nil || scope.CatalogAuthority.SessionRoles != private.Roles || scope.CatalogAuthority.ACLPublishedRoles != published || op.Session.Transactions.Catalog != private {
 					t.Fatal("pending statement lost its original private/published authority pair")
 				}
 				delta := scope.Catalog.Roles.Revision - scope.Catalog.RolesBase.Revision

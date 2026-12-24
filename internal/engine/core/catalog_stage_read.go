@@ -92,7 +92,7 @@ func (e *Engine) captureCatalogStageLocked(s *CatalogStage, c *session.Journal, 
 	}
 	// Cleanup candidates derive from the operation's exact private predecessor,
 	// while the journal keeps the original committed root as its commit fence.
-	if err := s.validateRoleCandidate(e.sessionRolesLocked(s.Authorization.Session)); err != nil {
+	if err := s.validateRoleCandidate(e.stageRolesLocked(s)); err != nil {
 		return err
 	}
 	capture := session.JournalCapture{Journal: c, Candidate: &s.Candidate, Committed: e.Catalog.State, Current: current}
@@ -131,7 +131,7 @@ func (e *Engine) captureCatalogStageLocked(s *CatalogStage, c *session.Journal, 
 	if authority != nil &&
 		authority.Session == s.Authorization.Session &&
 		authority.Authorization == s.Authorization.Revision &&
-		authority.Roles == s.Authorization.RoleRevision &&
+		authority.Roles == s.Authorization.OwnerRoles.Revision &&
 		len(domainBases) != 0 &&
 		len(authority.Observations) == len(domainBases) &&
 		&authority.Observations[0] == &domainBases[0] {

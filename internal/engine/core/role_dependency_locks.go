@@ -103,7 +103,7 @@ func (s *StatementScope) AcquireRoleDependencies(references iter.Seq[authorizati
 		}
 		e := s.Engine()
 		e.Mu.Lock()
-		_, present := e.sessionRolesLocked(s.Op.Session).Root.Read(authorization.PrincipalRef{}).Find(ref)
+		_, present := e.OperationRolesLocked(s.Op).Root.Read(authorization.PrincipalRef{}).Find(ref)
 		e.Mu.Unlock()
 		if !present {
 			return catalog.Conflict{}

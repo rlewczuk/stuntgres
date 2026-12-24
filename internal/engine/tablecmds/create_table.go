@@ -120,8 +120,8 @@ func CreateTableAndUnlock(
 			scope.CatalogAuthority = &session.CatalogAuthority{
 				Session:             stage.Authorization.Session,
 				Authorization:       stage.Authorization.Revision,
-				Roles:               stage.Authorization.RoleRevision,
-				SessionRoles:        stage.Authorization.RoleRecord,
+				Roles:               stage.Authorization.OwnerRoles.Revision,
+				SessionRoles:        stage.Authorization.OwnerRoles,
 				Observations:        stage.DomainBases,
 				DatabaseAuthority:   stage.Database.Authority,
 				DatabasePredecessor: stage.Database.Predecessor,

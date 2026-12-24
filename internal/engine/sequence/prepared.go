@@ -39,8 +39,9 @@ type PathKey struct {
 	Database             catalog.Descriptor
 }
 
-// JournalIdentity is a session's private catalog journal, kept only for
-// identity comparison so these cache records name no journal type.
+// JournalIdentity identifies a session's private catalog overlay (the engine
+// passes session.OverlayIdentity). It is kept only for comparison, so these
+// cache records name no journal type.
 type JournalIdentity any
 
 type pathCache struct {
@@ -66,7 +67,7 @@ type Constant struct {
 
 // Observation is what a prepared literal group is analyzed and validated
 // against: the engine's catalog domain, the statement's catalog read, the
-// caller's physical session, its private journal, the effective path and
+// caller's physical session, its private catalog overlay, the effective path and
 // the session memory that carries local source events. The engine builds
 // it under Engine.mu; it holds no closure, so validation does not allocate.
 type Observation struct {

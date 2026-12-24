@@ -4,16 +4,7 @@ import (
 	"slices"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/sequence"
-	"stuntgres/internal/engine/session"
 )
-
-// journalOf returns the identity of a private catalog journal; nil stays nil.
-func journalOf(c *session.Journal) sequence.JournalIdentity {
-	if c == nil {
-		return nil
-	}
-	return c
-}
 
 func (e *Engine) sequenceEnvironmentLocked(auth AuthorizationView) (sequence.Environment, error) {
 	key := sequence.PathKey{
@@ -26,7 +17,7 @@ func (e *Engine) sequenceEnvironmentLocked(auth AuthorizationView) (sequence.Env
 		Prefix:        auth.PathPrefix,
 		Database:      auth.Catalog.Get(auth.CatalogOwner.DatabaseAddress()),
 	}
-	key.Private = journalOf(auth.PendingCatalog())
+	key.Private = auth.OverlayIdentity()
 	if auth.settings != nil {
 		auth.settings.Mu.Lock()
 		key.Text = auth.settings.TypedValue("search_path").Text
@@ -68,7 +59,7 @@ func (e *Engine) sequenceObservationLocked(auth AuthorizationView) (sequence.Obs
 		Domain:  e.Catalog.Domain,
 		Read:    auth.Catalog,
 		Session: auth.Session.SessionToken,
-		Journal: journalOf(auth.PendingCatalog()),
+		Journal: auth.OverlayIdentity(),
 		Path:    path,
 		Memory:  &PayloadOf(auth.Session).Sequences,
 	}, nil

@@ -116,8 +116,7 @@ func publishDroppedRolesLocked(e *core.Engine, op *session.Operation, plan role.
 	if err := core.InstallOperationRolesLocked(e, op, plan.Roles); err != nil {
 		return core.Result{}, err
 	}
-	scope := core.ActiveScopeOfLease(op.Lease)
-	if t := op.Session.Transactions; t.State == session.TxActive || t.RetainsTransaction() || scope != nil && scope.Catalog != nil {
+	if core.OperationUsesJournal(op) {
 		// The installer cloned this exact operation journal; savepoint roots
 		// never share its mutable retirement set.
 		c := core.OperationCatalog(op)
