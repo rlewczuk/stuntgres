@@ -167,8 +167,7 @@ func (e *Engine) preserveTemporaryRelock(
 	if err := index.RebindImportedGinKeys(ctx, candidate); err != nil {
 		return err
 	}
-	installedStage, err := e.repairRemappedGenerationsRelock(ctx, next, relations, sequences, mapping, restoreOp, indexes)
-	if err != nil {
+	if err := e.repairRemappedGenerationsRelock(ctx, next, relations, sequences, mapping, restoreOp, indexes); err != nil {
 		return err
 	}
 	// Demanded repair handed off destination replacement authority. Its local
@@ -184,28 +183,11 @@ func (e *Engine) preserveTemporaryRelock(
 		procedures.Replace(next.Get(a), d)
 		next.SetDescriptor(a, d)
 		next.BindName(catalog.DescriptorNameKey(d), a)
-		// Repair may have published these candidate containers into its engine.
-		// The target mutex is already held. A distinct stage is isolated and
-		// has finished provider evaluation; no callback runs under both locks.
-		if installedStage != nil && installedStage != e {
-			installedStage.Mu.Lock()
-		}
 		if rows := e.Storage.Relations[a]; rows != nil {
-			if installedStage == nil {
-				relations[a] = rows
-			} else {
-				installedStage.Storage.InstallRelationLocked(a, rows)
-			}
+			relations[a] = rows
 		}
 		if g := e.Storage.Sequences[a]; g != nil {
-			if installedStage == nil {
-				sequences[a] = g
-			} else {
-				installedStage.Storage.InstallSequenceLocked(a, g)
-			}
-		}
-		if installedStage != nil && installedStage != e {
-			installedStage.Mu.Unlock()
+			sequences[a] = g
 		}
 	}
 	if err := catalogreplace.RetainTemporaryInitialPrivileges(current, next, temporary); err != nil {

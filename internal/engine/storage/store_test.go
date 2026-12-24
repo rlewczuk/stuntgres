@@ -1,7 +1,9 @@
 package storage
 
 import (
+	"maps"
 	"math"
+	"reflect"
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
@@ -132,5 +134,91 @@ func TestRelationSameTruncateLineage(t *testing.T) {
 		if got := tc.a.SameTruncateLineage(tc.b); got != tc.want {
 			t.Errorf("%s: SameTruncateLineage = %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// The setters for some entries never change the map that was installed before.
+func TestStoreSettersKeepThePreviousMap(t *testing.T) {
+	a, b, c := ids.ObjectAddress{ObjectID: 1}, ids.ObjectAddress{ObjectID: 2}, ids.ObjectAddress{ObjectID: 3}
+	t.Run("relations", func(t *testing.T) {
+		x, y := &Relation{}, &Relation{}
+		keepsPrevious(t, func(s *Store) *map[ids.ObjectAddress]*Relation { return &s.Relations }, []setterCase[*Relation]{
+			{"install", map[ids.ObjectAddress]*Relation{a: x}, func(s *Store) { s.InstallRelationLocked(b, y) }, map[ids.ObjectAddress]*Relation{a: x, b: y}, false},
+			{"replace_entry", map[ids.ObjectAddress]*Relation{a: x}, func(s *Store) { s.InstallRelationLocked(a, y) }, map[ids.ObjectAddress]*Relation{a: y}, false},
+			{"install_into_nil", nil, func(s *Store) { s.InstallRelationLocked(a, x) }, map[ids.ObjectAddress]*Relation{a: x}, false},
+			{"install_batch", map[ids.ObjectAddress]*Relation{a: x}, func(s *Store) {
+				s.InstallRelationsLocked(map[ids.ObjectAddress]*Relation{a: y, b: x, c: y})
+			}, map[ids.ObjectAddress]*Relation{a: y, b: x, c: y}, false},
+			{"install_nothing", map[ids.ObjectAddress]*Relation{a: x}, func(s *Store) { s.InstallRelationsLocked(nil) }, map[ids.ObjectAddress]*Relation{a: x}, true},
+			{"remove", map[ids.ObjectAddress]*Relation{a: x, b: y}, func(s *Store) { s.RemoveRelationLocked(a) }, map[ids.ObjectAddress]*Relation{b: y}, false},
+			{"remove_missing", map[ids.ObjectAddress]*Relation{a: x}, func(s *Store) { s.RemoveRelationLocked(b) }, map[ids.ObjectAddress]*Relation{a: x}, true},
+		})
+	})
+	t.Run("index_roots", func(t *testing.T) {
+		x, y := &IndexRoot{}, &IndexRoot{}
+		keepsPrevious(t, func(s *Store) *map[ids.ObjectAddress]*IndexRoot { return &s.IndexRoots }, []setterCase[*IndexRoot]{
+			{"install", map[ids.ObjectAddress]*IndexRoot{a: x}, func(s *Store) { s.InstallIndexRootLocked(b, y) }, map[ids.ObjectAddress]*IndexRoot{a: x, b: y}, false},
+			{"install_into_nil", nil, func(s *Store) { s.InstallIndexRootLocked(a, x) }, map[ids.ObjectAddress]*IndexRoot{a: x}, false},
+			{"install_batch", map[ids.ObjectAddress]*IndexRoot{a: x}, func(s *Store) {
+				s.InstallIndexRootsLocked(map[ids.ObjectAddress]*IndexRoot{a: y, b: x})
+			}, map[ids.ObjectAddress]*IndexRoot{a: y, b: x}, false},
+			{"install_nothing", map[ids.ObjectAddress]*IndexRoot{a: x}, func(s *Store) {
+				s.InstallIndexRootsLocked(map[ids.ObjectAddress]*IndexRoot{})
+			}, map[ids.ObjectAddress]*IndexRoot{a: x}, true},
+			{"remove", map[ids.ObjectAddress]*IndexRoot{a: x}, func(s *Store) { s.RemoveIndexRootLocked(a) }, map[ids.ObjectAddress]*IndexRoot{}, false},
+		})
+	})
+	t.Run("relation_metadata", func(t *testing.T) {
+		x, y := &RelationMetadata{}, &RelationMetadata{}
+		keepsPrevious(t, func(s *Store) *map[ids.ObjectAddress]*RelationMetadata { return &s.RelationMetadata }, []setterCase[*RelationMetadata]{
+			{"install", map[ids.ObjectAddress]*RelationMetadata{a: x}, func(s *Store) { s.InstallRelationMetadataLocked(a, y) }, map[ids.ObjectAddress]*RelationMetadata{a: y}, false},
+			{"install_into_nil", nil, func(s *Store) { s.InstallRelationMetadataLocked(a, x) }, map[ids.ObjectAddress]*RelationMetadata{a: x}, false},
+		})
+	})
+	t.Run("sequences", func(t *testing.T) {
+		x, y := &SequenceGenerator{}, &SequenceGenerator{}
+		keepsPrevious(t, func(s *Store) *map[ids.ObjectAddress]*SequenceGenerator { return &s.Sequences }, []setterCase[*SequenceGenerator]{
+			{"install", map[ids.ObjectAddress]*SequenceGenerator{a: x}, func(s *Store) { s.InstallSequenceLocked(b, y) }, map[ids.ObjectAddress]*SequenceGenerator{a: x, b: y}, false},
+			{"update", map[ids.ObjectAddress]*SequenceGenerator{a: x, b: x}, func(s *Store) {
+				s.UpdateSequencesLocked([]ids.ObjectAddress{a, b}, map[ids.ObjectAddress]*SequenceGenerator{b: y, c: y})
+			}, map[ids.ObjectAddress]*SequenceGenerator{b: y, c: y}, false},
+			{"update_removes_only", map[ids.ObjectAddress]*SequenceGenerator{a: x, b: x}, func(s *Store) {
+				s.UpdateSequencesLocked([]ids.ObjectAddress{c, a}, nil)
+			}, map[ids.ObjectAddress]*SequenceGenerator{b: x}, false},
+			{"update_nil", nil, func(s *Store) {
+				s.UpdateSequencesLocked([]ids.ObjectAddress{a}, map[ids.ObjectAddress]*SequenceGenerator{b: y})
+			}, map[ids.ObjectAddress]*SequenceGenerator{b: y}, false},
+			{"update_nothing", map[ids.ObjectAddress]*SequenceGenerator{a: x}, func(s *Store) {
+				s.UpdateSequencesLocked([]ids.ObjectAddress{b}, nil)
+			}, map[ids.ObjectAddress]*SequenceGenerator{a: x}, true},
+		})
+	})
+}
+
+type setterCase[V comparable] struct {
+	name   string
+	before map[ids.ObjectAddress]V
+	set    func(*Store)
+	want   map[ids.ObjectAddress]V
+	same   bool // no change: the setter keeps the installed map, without a copy
+}
+
+func keepsPrevious[V comparable](t *testing.T, field func(*Store) *map[ids.ObjectAddress]V, cases []setterCase[V]) {
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var s Store
+			contents := maps.Clone(tc.before)
+			*field(&s) = tc.before
+			tc.set(&s)
+			if !maps.Equal(tc.before, contents) {
+				t.Errorf("the previous map changed to %v, want %v", tc.before, contents)
+			}
+			if got := *field(&s); !maps.Equal(got, tc.want) {
+				t.Errorf("installed map %v, want %v", got, tc.want)
+			}
+			if same := reflect.ValueOf(*field(&s)).Pointer() == reflect.ValueOf(tc.before).Pointer(); same != tc.same {
+				t.Errorf("setter kept the map: %v, want %v", same, tc.same)
+			}
+		})
 	}
 }

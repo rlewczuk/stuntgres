@@ -1,12 +1,15 @@
 package lockcheck
 
 import (
+	"errors"
+	"fmt"
 	"go/ast"
 	"go/types"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -16,29 +19,34 @@ const (
 )
 
 // moduleRoot finds the directory of the stuntgres go.mod above the test.
-func moduleRoot(t *testing.T) string {
+func moduleRoot() (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
-		t.Fatal(err)
+		return "", err
 	}
 	for {
 		data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
 		if err == nil && strings.HasPrefix(string(data), "module "+modulePath+"\n") {
-			return dir
+			return dir, nil
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			t.Fatal("lockcheck: module root not found")
+			return "", errors.New("lockcheck: module root not found")
 		}
 		dir = parent
 	}
 }
 
-func newWorld(t *testing.T) *world {
-	l := newLoader(moduleRoot(t), modulePath, analyzedPath)
+// loadWorld type-checks the engine once for all tests of the package.
+var loadWorld = sync.OnceValues(func() (*world, error) {
+	root, err := moduleRoot()
+	if err != nil {
+		return nil, err
+	}
+	l := newLoader(root, modulePath, analyzedPath)
 	pkgs, err := l.loadTree()
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	w := &world{l: l, byObj: map[*types.Func]*fn{}, byLit: map[*ast.FuncLit]*fn{}, targets: map[*ast.CallExpr]target{}, mu: map[types.Object]bool{}}
 	// Engine.Mu points at DatabaseCluster.Mu: one mutex, two fields.
@@ -52,16 +60,25 @@ func newWorld(t *testing.T) *world {
 		}
 	}
 	if len(w.mu) != 2 {
-		t.Fatalf("lockcheck: found %d Mu fields on core.Engine and core.DatabaseCluster, want 2", len(w.mu))
+		return nil, fmt.Errorf("lockcheck: found %d Mu fields on core.Engine and core.DatabaseCluster, want 2", len(w.mu))
 	}
 	w.index(pkgs)
+	return w, nil
+})
+
+func engineWorld(t *testing.T) *world {
+	t.Helper()
+	w, err := loadWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
 	return w
 }
 
 // TestEngineMuContract fails when a function under internal/engine breaks
 // the Engine.Mu contract its name declares.
 func TestEngineMuContract(t *testing.T) {
-	w := newWorld(t)
+	w := engineWorld(t)
 	for _, v := range w.check(legacy) {
 		t.Errorf("%s:%d: %s: %s", v.file, v.line, v.fn, v.msg)
 	}

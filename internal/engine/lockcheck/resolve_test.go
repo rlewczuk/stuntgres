@@ -424,7 +424,6 @@ func (w *world) resolve1(info *types.Info, root *fn, call *ast.CallExpr) target 
 var otherEngine = map[string]string{
 	"core.Engine.replaceCatalogContents":          "source",
 	"core.Engine.repairRemappedGenerationsRelock": "stage",
-	"core.Engine.preserveTemporaryRelock":         "installedStage",
 }
 
 // noReturn lists functions and methods that end the goroutine or process.

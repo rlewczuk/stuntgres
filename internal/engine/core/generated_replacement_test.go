@@ -154,7 +154,7 @@ func (f *generatedRepairFixture) run(ctx context.Context) <-chan error {
 		oids := f.target.Catalog.OIDReservationLocked()
 		_, err := f.target.Catalog.AllocateOIDFromLocked(&oids.Next, 0)
 		if err == nil {
-			_, err = core.EngineRepairRemappedGenerationsRelock(f.target, ctx, f.next, f.storage, f.sequences, f.mapping, f.op, nil)
+			err = core.EngineRepairRemappedGenerationsRelock(f.target, ctx, f.next, f.storage, f.sequences, f.mapping, f.op, nil)
 		}
 		if err == nil {
 			var prepared index.RemintedIndexStorage

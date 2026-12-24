@@ -615,8 +615,12 @@ func (e *Engine) installCatalogPublishLocked(
 	index.PreserveUnchangedIndexRoots(indexRoots, indexPredecessors, e.Storage.IndexRoots)
 	e.Storage.ReplaceIndexRootsLocked(indexRoots)
 	e.commitCatalogStageGrantsLocked(scope, s, e.Catalog.Read(next), nil)
+	removals := make([]ids.ObjectAddress, 0, s.RemovalCount())
 	for a := range s.Removals() {
-		e.Storage.RemoveSequenceLocked(a)
+		removals = append(removals, a)
+	}
+	e.Storage.UpdateSequencesLocked(removals, s.Sequence.StagedGenerators())
+	for _, a := range removals {
 		if category, tracked := statsObjectCategory(a); tracked {
 			key := statistics.Key{Object: e.Catalog.Domain.Ref(next.Epoch(), a), Category: category}
 			if op != nil {
@@ -625,9 +629,6 @@ func (e *Engine) installCatalogPublishLocked(
 				e.Statistics.Retire(key)
 			}
 		}
-	}
-	for a, generator := range s.Sequence.StagedGenerators() {
-		e.Storage.InstallSequenceLocked(a, generator)
 	}
 	e.Catalog.InstallRevisionFrontierLocked(nextRevision)
 	if s.RoleCandidateRecord != nil {

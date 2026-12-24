@@ -71,6 +71,6 @@ func (r *restoreRun) finishRestoreExtendedStatistics(ctx context.Context, op *se
 	}
 	// The isolated engine is not externally visible. Destination publication
 	// reconstructs these checked facts in its own generation before installation.
-	r.stage.Storage.RelationMetadata = metadata
+	r.stage.Storage.ReplaceRelationMetadataLocked(metadata)
 	return nil
 }

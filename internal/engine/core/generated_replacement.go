@@ -23,9 +23,8 @@ import (
 // The caller holds ReplacementMu then Mu on entry and return. Demanded repair
 // releases both around private-stage work, then rejects changed predecessors
 // before the caller can attach live TEMP storage or install the candidate.
-// A nonnil installedStage identifies the owner of the supplied map containers
-// after repair; later container writes must use that store's locked methods.
-// When no repair is needed, it returns nil and leaves the containers detached.
+// The stage gets copies of relations and sequences. The supplied maps stay
+// private to the caller, and the repair leaves its result in them.
 func (e *Engine) repairRemappedGenerationsRelock(
 	ctx context.Context,
 	next *catalog.State,
@@ -34,7 +33,7 @@ func (e *Engine) repairRemappedGenerationsRelock(
 	mapping map[ids.ObjectAddress]ids.ObjectAddress,
 	op *session.Operation,
 	indexes *index.Snapshot,
-) (installedStage *Engine, result error) {
+) (result error) {
 	rangeValidation := len(mapping) != 0 && stored.HasAliasRangeTypes(next)
 	needed := rangeValidation || indexes.NeedsOwnerRepair() || partition.HasHashPartition(next)
 	for source, target := range mapping {
@@ -48,7 +47,7 @@ func (e *Engine) repairRemappedGenerationsRelock(
 		}
 	}
 	if !needed {
-		return installedStage, ctx.Err()
+		return ctx.Err()
 	}
 	catalogSnapshot, roles, frontier := e.Catalog.State, e.RoleStore.Published, e.Visibility.CommitSeq()
 	oidFrontier, revision := e.Catalog.NextOID(), e.Catalog.NextRevision()
@@ -107,7 +106,7 @@ func (e *Engine) repairRemappedGenerationsRelock(
 		var stageErr error
 		stage, stageErr = e.RestoreStage()
 		if stageErr != nil {
-			return nil, stageErr
+			return stageErr
 		}
 	} else {
 		stage = EngineOf(op.Session)
@@ -168,23 +167,22 @@ func (e *Engine) repairRemappedGenerationsRelock(
 	}
 	if err == nil {
 		stage.Catalog.PublishLocked(candidate)
-		stage.Storage.ReplaceRelationsLocked(relations)
-		stage.Storage.ReplaceSequencesLocked(sequences)
-		installedStage = stage
+		stage.Storage.ReplaceRelationsLocked(maps.Clone(relations))
+		stage.Storage.ReplaceSequencesLocked(maps.Clone(sequences))
 	}
 	stage.Mu.Unlock()
 	if err != nil {
-		return installedStage, err
+		return err
 	}
 	if op == nil {
 		sess, err := stage.StartRestoreSession(ctx, stage.RoleStore.Domain.Principal(10))
 		if err != nil {
-			return installedStage, err
+			return err
 		}
 		defer func() { sess.RequestEnd(session.CleanClose); _ = sess.WaitEnd(context.Background()) }()
 		op, err = sess.Acquire(ctx)
 		if err != nil {
-			return installedStage, err
+			return err
 		}
 		OperationReplay(op).Run.StagingEffects = true
 		defer func() {
@@ -194,7 +192,7 @@ func (e *Engine) repairRemappedGenerationsRelock(
 	}
 	scope, err := stage.StartStatement(op)
 	if err != nil {
-		return installedStage, err
+		return err
 	}
 	stmt := &parser.Insert{}
 	err = scope.Gate(stmt)
@@ -212,7 +210,7 @@ func (e *Engine) repairRemappedGenerationsRelock(
 		stage.Mu.Unlock()
 	}
 	if err != nil {
-		return installedStage, scope.Finish(err)
+		return scope.Finish(err)
 	}
 	// Keep source ctx for admission above; every runtime consumer below borrows
 	// exactly this statement's current effective child, including its cause.
@@ -230,7 +228,7 @@ func (e *Engine) repairRemappedGenerationsRelock(
 	}
 	var moved map[ids.ObjectAddress]bool
 	if err == nil {
-		moved, err = stage.repairRemappedHashPartitions(ctx, &evaluation, auth, indexes)
+		moved, err = stage.repairRemappedHashPartitions(ctx, &evaluation, auth, relations, indexes)
 	}
 	if err == nil {
 		err = indexes.Repair(ctx, &evaluation, relations, changed, moved, auth.View, DisclosureEnv(&auth))
@@ -240,11 +238,11 @@ func (e *Engine) repairRemappedGenerationsRelock(
 	}
 	err = scope.Finish(err)
 	if err != nil {
-		return installedStage, err
+		return err
 	}
 	// Deferred reacquisition checks captured catalog, role incarnations and TEMP
 	// membership atomically with the caller's remaining installation work.
-	return installedStage, ctx.Err()
+	return ctx.Err()
 }
 
 // remapCheckCapture captures the CHECK comment and visibility snapshots of a

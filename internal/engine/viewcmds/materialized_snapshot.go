@@ -113,6 +113,7 @@ func ImportMaterializedSnapshots(
 	}
 	next := catalog.CloneState(e.Catalog.State)
 	identities := make(map[ids.ObjectAddress][]index.RowIdentity, len(imports))
+	stores := make(map[ids.ObjectAddress]*storage.Relation, len(imports))
 	for _, item := range imports {
 		versions, err := e.Storage.AllocateRowVersionsLocked(item.rows, nil)
 		if err != nil {
@@ -134,8 +135,9 @@ func ImportMaterializedSnapshots(
 		}
 		d.Populated = item.populated
 		next.SetDescriptor(d.Address(), &d)
-		e.Storage.InstallRelationLocked(d.Address(), &storage.Relation{Versions: versions})
+		stores[d.Address()] = &storage.Relation{Versions: versions}
 	}
+	e.Storage.InstallRelationsLocked(stores)
 	e.Catalog.PublishLocked(next)
 	return identities, nil
 }

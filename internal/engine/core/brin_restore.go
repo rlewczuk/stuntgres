@@ -65,7 +65,7 @@ func RestoreBrinWidth(e *Engine, op *session.Operation, record index.BrinWidthRe
 		if e.Catalog.State.Get(address) != descriptor || e.Storage.Relations[parent.Address()] != stored || e.Storage.IndexRoots[address] != old || stored.Generation != snapshot.Generation || stored.Ends != snapshot.Ends || len(stored.Versions) != len(snapshot.Versions) {
 			err = catalog.Conflict{}
 		} else if err = op.Context().Err(); err == nil {
-			e.Storage.IndexRoots[address] = root
+			e.Storage.InstallIndexRootLocked(address, root)
 		}
 		e.Mu.Unlock()
 		if err != nil {

@@ -373,7 +373,7 @@ func (e *Engine) publishDatabaseDropLocked(target *Engine, attempt *databaseDrop
 	target.Storage.ReplaceRelationsLocked(nil)
 	target.Storage.ReplaceSequencesLocked(nil)
 	target.Storage.ReplaceIndexRootsLocked(nil)
-	target.Storage.RelationMetadata = nil
+	target.Storage.ReplaceRelationMetadataLocked(nil)
 	target.Visibility.RetireLocked()
 	target.IndexWaits = index.WaitRegistry{}
 	target.Exclusions.ResetLocked()

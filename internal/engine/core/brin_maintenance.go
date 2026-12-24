@@ -183,7 +183,7 @@ func (h *functionHost) BrinMaintenance(request functions.BrinMaintenanceRequest)
 			incarnation.Root = next
 			incarnation.Generation++
 		} else {
-			e.Storage.IndexRoots[address] = next
+			e.Storage.InstallIndexRootLocked(address, next)
 		}
 	}
 	return changed, nil

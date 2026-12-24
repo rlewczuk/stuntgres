@@ -382,7 +382,7 @@ func (e *Engine) installTemporarySessionStageLocked(
 	e.Catalog.PublishLocked(next)
 	e.Storage.ReplaceSequencesLocked(sequences)
 	e.replaceRelationsLocked(relations, nil)
-	e.Storage.RelationMetadata = relationMetadata
+	e.Storage.ReplaceRelationMetadataLocked(relationMetadata)
 	e.Storage.ReplaceIndexRootsLocked(roots)
 	// This terminal path publishes directly, outside ordinary catalog install.
 	// Retire current-epoch facts here so final or late writer flushes cannot

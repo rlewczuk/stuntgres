@@ -2,7 +2,6 @@ package tablecmds
 
 import (
 	"fmt"
-	"maps"
 	"math"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
@@ -120,16 +119,6 @@ func publishVacuumFullLocked(s *core.StatementScope, target vacuumHeapTarget, ca
 		*capture = current
 		return vacuumPassRetry, nil
 	}
-	var expandedRoots map[ids.ObjectAddress]*storage.IndexRoot
-	if current.Attached != current.IndexCount {
-		expandedRoots = maps.Clone(e.Storage.IndexRoots)
-		if expandedRoots == nil {
-			expandedRoots = make(map[ids.ObjectAddress]*storage.IndexRoot, len(next.roots))
-		}
-		for address, root := range next.roots {
-			expandedRoots[address] = root
-		}
-	}
 	if err := s.Op.Context().Err(); err != nil {
 		return vacuumPassPublished, err
 	}
@@ -139,15 +128,9 @@ func publishVacuumFullLocked(s *core.StatementScope, target vacuumHeapTarget, ca
 	entry.SetPhase("swapping relation files")
 	e.Storage.InstallRelationLocked(target.relation.Address(), next.store)
 	e.NoteRowRecordsLocked(target.relation.Address(), s.LockTicket.Outcome())
-	if expandedRoots != nil {
-		e.Storage.ReplaceIndexRootsLocked(expandedRoots)
-	} else {
-		for address, root := range next.roots {
-			e.Storage.InstallIndexRootLocked(address, root)
-		}
-	}
+	e.Storage.InstallIndexRootsLocked(next.roots)
 	if next.metadata != nil {
-		e.Storage.RelationMetadata[target.relation.Address()] = next.metadata
+		e.Storage.InstallRelationMetadataLocked(target.relation.Address(), next.metadata)
 	}
 	e.Catalog.PublishLocked(next.catalog)
 	entry.SetPhase("performing final cleanup")

@@ -33,7 +33,7 @@ func (e *Engine) installCatalogLocked(in catalogInstall) []remote.PostgresCleanu
 	} else {
 		e.replaceRelationsLocked(in.relations, in.noter)
 	}
-	e.Storage.RelationMetadata = in.metadata
+	e.Storage.ReplaceRelationMetadataLocked(in.metadata)
 	e.Catalog.PublishLocked(in.next)
 	var cleanup []remote.PostgresCleanup
 	if in.postgres {

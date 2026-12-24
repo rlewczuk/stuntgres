@@ -129,8 +129,5 @@ func (h *statementHost) SetPgvisibilityMapLocked(target *catalog.Relation, store
 		next = *prior
 	}
 	next.VisibilityTarget, next.Visibility = target, root
-	if e.Storage.RelationMetadata == nil {
-		e.Storage.RelationMetadata = make(map[ids.ObjectAddress]*storage.RelationMetadata)
-	}
-	e.Storage.RelationMetadata[target.Address()] = &next
+	e.Storage.InstallRelationMetadataLocked(target.Address(), &next)
 }

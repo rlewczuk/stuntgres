@@ -112,7 +112,7 @@ func (e *Engine) prepareIndexRoots(
 		recaptured.Recapture(recaptured.Catalog)
 		disclosure, env = recaptured.View, DisclosureEnv(recaptured)
 	}
-	roots, err := index.PrepareIndexPublish(index.IndexPublishRequest{
+	prepared, err := index.PrepareIndexPublish(index.IndexPublishRequest{
 		Evaluation:     evaluation,
 		Current:        current,
 		Next:           next,
@@ -131,7 +131,7 @@ func (e *Engine) prepareIndexRoots(
 		Progress:       progress,
 	})
 	if auth == nil || err == nil {
-		return roots, err
+		return prepared, err
 	}
 	var ambiguity *catalog.DefaultClassAmbiguity
 	if errors.As(err, &ambiguity) {
@@ -141,7 +141,7 @@ func (e *Engine) prepareIndexRoots(
 		}
 		err = catalog.RenderDefaultClassAmbiguity(err, name)
 	}
-	return roots, err
+	return prepared, err
 }
 
 // Explicit statements must discover derived-key errors before installing private

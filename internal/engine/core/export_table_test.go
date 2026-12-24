@@ -74,7 +74,7 @@ func EnginePublishQueryTable(x *Engine, scope *StatementScope, stage *CatalogSta
 }
 
 // EngineRepairRemappedGenerationsRelock calls x.repairRemappedGenerationsRelock.
-func EngineRepairRemappedGenerationsRelock(x *Engine, ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, mapping map[ids.ObjectAddress]ids.ObjectAddress, op *session.Operation, indexes *index.Snapshot) (*Engine, error) {
+func EngineRepairRemappedGenerationsRelock(x *Engine, ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, mapping map[ids.ObjectAddress]ids.ObjectAddress, op *session.Operation, indexes *index.Snapshot) error {
 	return x.repairRemappedGenerationsRelock(ctx, next, relations, sequences, mapping, op, indexes)
 }
 

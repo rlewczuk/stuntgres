@@ -120,13 +120,14 @@ func PublishBuildStores(
 		out.Build[a] = relations[a]
 	}
 	if len(candidates) != 0 {
-		out.Sources = make(map[ids.ObjectAddress]*storage.IndexRoot, len(predecessors)+len(candidates))
+		sources := make(map[ids.ObjectAddress]*storage.IndexRoot, len(predecessors)+len(candidates))
 		for a, root := range predecessors {
-			out.Sources[a] = root
+			sources[a] = root
 		}
 		for a, candidate := range candidates {
-			out.Sources[a] = candidate.EffectiveRoot()
+			sources[a] = candidate.EffectiveRoot()
 		}
+		out.Sources = sources
 	}
 	return out
 }

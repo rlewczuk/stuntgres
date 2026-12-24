@@ -353,10 +353,7 @@ func (r *analyzeRun) installLocked(metadata *storage.RelationMetadata, original 
 		metadata.Statistics = storage.MergeExtendedStatistics(metadata.Statistics, r.extendedDelta)
 	}
 	if original != nil {
-		if e.Storage.RelationMetadata == nil {
-			e.Storage.RelationMetadata = make(map[ids.ObjectAddress]*storage.RelationMetadata)
-		}
-		e.Storage.RelationMetadata[relation.Address()] = metadata
+		e.Storage.InstallRelationMetadataLocked(relation.Address(), metadata)
 	}
 }
 

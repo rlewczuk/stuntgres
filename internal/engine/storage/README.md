@@ -24,9 +24,16 @@ visibility/private-overlay capture and authorization before unlocked computation
 
 - No package mutex. Engine.Mu guards every Store field and lineage token;
   mutating methods are Locked. Exclusive standalone fixtures own their store.
-- Store setters install supplied roots/maps without allocation, copying,
-  validation or hidden initialization. Candidate preparation and validation
-  happen before the engine's no-failure installation window.
+- The four maps of a Store are published: a reader may capture a map under
+  Engine.Mu and read it after the release, so a map that was installed never
+  changes. Only the setters in `state_write.go` write the fields. A setter for
+  some entries installs a changed copy; use the batch setters for several
+  entries. A Replace setter keeps the supplied map, and the caller must not
+  change it afterwards: give each of two engines its own copy.
+  [lockcheck](../lockcheck/README.md) rejects other writes.
+- Store setters retain the supplied pointers and do not validate. Candidate
+  preparation and validation happen before the engine's no-failure
+  installation window.
 - Published vectors, payloads, headers, end maps and index roots are immutable.
   Captures borrow pointers; COW transforms retain old backing and copy only
   changed metadata/payloads. Catalog/storage publish coherently.

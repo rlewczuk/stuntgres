@@ -212,14 +212,12 @@ func publishVacuumPassLocked(s *core.StatementScope, target vacuumHeapTarget, ca
 	if previous := e.Storage.RelationMetadata[target.relation.Address()]; previous != nil && previous.Imported != nil {
 		next := *previous
 		next.Imported = storage.WithoutImportedRelationStatistics(next.Imported, storage.RelationStatisticsAll)
-		e.Storage.RelationMetadata[target.relation.Address()] = &next
+		e.Storage.InstallRelationMetadataLocked(target.relation.Address(), &next)
 	}
 	target.store.Versions, target.store.Ends, target.store.Retained, target.store.Generation = pass.Candidate.Versions, pass.Candidate.Ends, pass.Candidate.Retained, pass.Generation
 	target.store.Discarded, target.store.Headers = pass.Candidate.Discarded, pass.Candidate.Headers
 	e.NoteRowRecordsLocked(target.relation.Address(), s.LockTicket.Outcome())
-	for address, root := range pass.Roots {
-		e.Storage.InstallIndexRootLocked(address, root)
-	}
+	e.Storage.InstallIndexRootsLocked(pass.Roots)
 	if pass.Catalog != nil {
 		e.Catalog.PublishLocked(pass.Catalog)
 	}
