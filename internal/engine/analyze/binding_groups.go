@@ -19,7 +19,9 @@ import (
 // specific writes, late overwrites and describe-only completion (Dependencies,
 // Capture and the final Prepared copy) stay local to each caller.
 func (b *Binder) completeBinding(out *Binding) {
-	out.UsedColumns = b.Target.Uses
+	if out.ViewWrite == nil { // Lowering already numbered them by the write's target.
+		out.UsedColumns = b.Target.Uses
+	}
 	out.SystemAttributeRead = b.Target.SystemAttributeRead
 	out.SystemColumns = b.Target.SystemColumns
 	out.WholeRowRead = b.Target.WholeRowRead

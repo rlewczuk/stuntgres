@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 )
 
@@ -238,6 +239,7 @@ func (s *StatementScope) latestConflictUpdateRowLocked(r dml.ConflictUpdateRowRe
 	if err != nil {
 		return latestRowResult{}, err
 	}
+	binding.ViewWrite = view.ViewWriteSlotOf(s.ViewWrite)
 	if err := analyze.CheckBinding(auth, binding, &parser.Insert{}); err != nil {
 		return latestRowResult{}, err
 	}

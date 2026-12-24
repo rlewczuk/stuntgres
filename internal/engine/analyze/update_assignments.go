@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strconv"
 
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/sequence"
@@ -74,9 +73,6 @@ func bindUpdateAssignments(b *Binding, binder *Binder, assignments []parser.Upda
 			sourcePos, diagnosticPos = u.Origins[i], u.Origins[i]
 		}
 		dest := b.Relation.Columns[slot]
-		if source == nil && b.Relation.RelationKind == catalog.ViewRelation {
-			continue
-		}
 		var target *plan.ArrayAssignmentTarget
 		if partial {
 			target, err = binder.BindAssignmentTarget(dest, a.Steps, a.Target.Pos)

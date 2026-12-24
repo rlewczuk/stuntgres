@@ -11,6 +11,20 @@ import (
 	"stuntgres/internal/parser"
 )
 
+// targetPrincipal returns the role whose rights admit the write's target: the
+// owner of the innermost view, or invoker without a view or for a security
+// invoker one. w may be nil.
+func (w *Write) targetPrincipal(invoker authorization.PrincipalRef) authorization.PrincipalRef {
+	if w == nil || len(w.Layers) == 0 {
+		return invoker
+	}
+	relation := w.Layers[len(w.Layers)-1].Relation
+	if relation.View != nil && stored.ViewOf(relation).Invoker() {
+		return invoker
+	}
+	return relation.Owner
+}
+
 // CheckWrite checks a write through an auto-updatable view. Caller rights
 // are checked on the original logical target through binding, which also
 // checks its query sources; a and env check each layer. Each nested layer
@@ -41,7 +55,8 @@ func CheckWrite(binding analyze.Privileges, a access.View, env RelationAdmission
 		if err := env.AdmitRelation(source); err != nil {
 			return err
 		}
-		if err := check(authority, WriteTargetRequirement(stmt, layer, source)); err != nil {
+		visitTarget := func(req analyze.Requirement) error { return check(authority, req) }
+		if err := VisitWriteTargetRequirements(stmt, layer, source, visitTarget); err != nil {
 			return err
 		}
 		if current.VirtualView && current.View == nil {

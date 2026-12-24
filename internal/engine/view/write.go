@@ -2,6 +2,7 @@ package view
 
 import (
 	"fmt"
+	"slices"
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
@@ -36,6 +37,7 @@ type WriteLayer struct {
 	Relation       *catalog.Relation
 	Ref            ids.ObjectRef
 	Targets        []int
+	UpdateTargets  []int // Source columns set by ON CONFLICT DO UPDATE.
 	Source         *catalog.Relation
 	SourceRef      ids.ObjectRef
 	MainOccurrence int
@@ -136,7 +138,7 @@ func BindViewWrite(
 	w := &Write{Logical: *b}
 	w.Logical.ViewWrite = nil
 	d, ref := b.Relation, b.Ref
-	targets := append([]int(nil), b.Targets...)
+	targets, updateTargets := append([]int(nil), b.Targets...), conflictUpdateTargets(b)
 	seen := make(map[ids.ObjectRef]bool)
 	// outputs start in the logical target's canonical mutation frame.
 	outputs := make([]expr.Expr, len(d.Columns))
@@ -214,11 +216,14 @@ func BindViewWrite(
 		if operation != "delete" && !writable {
 			return viewWriteError(d, operation, "Views that have no updatable columns are not automatically updatable.")
 		}
-		mapped, err := layer.mapTargets(b, targets, operation)
+		mapped, mappedUpdate, err := layer.mapWriteTargets(b, targets, updateTargets, operation)
 		if err != nil {
 			return err
 		}
-		w.Layers = append(w.Layers, WriteLayer{Relation: d, Ref: ref, Targets: mapped, Source: layer.Source, SourceRef: layer.SourceRef, MainOccurrence: layer.Occurrence})
+		w.Layers = append(w.Layers, WriteLayer{
+			Relation: d, Ref: ref, Targets: mapped, UpdateTargets: mappedUpdate,
+			Source: layer.Source, SourceRef: layer.SourceRef, MainOccurrence: layer.Occurrence,
+		})
 		project, source, leaf, use, predicates := layer.Project, layer.Source, layer.Leaf, layer.SourceRef, layer.Predicate
 		var lowerStored func(expr.Expr, bool) (expr.Expr, bool, error)
 		lowerStored = func(bound expr.Expr, frozenLayout bool) (expr.Expr, bool, error) {
@@ -262,6 +267,7 @@ func BindViewWrite(
 				}
 				c.Slot = slot
 				c.Origin = use
+				c.Origin.Address.SubID = source.Attributes[slot]
 				c.Scope = 1
 				c.Frame = 1
 				// Main-source expressions now consume the physical destination row,
@@ -338,7 +344,7 @@ func BindViewWrite(
 		if len(checked) != 0 {
 			w.AddCheckGroup(CheckGroup{Relation: d, Predicates: checked})
 		}
-		targets = mapped
+		targets, updateTargets = mapped, mappedUpdate
 		d = source
 		ref = use
 	}
@@ -355,7 +361,7 @@ func BindViewWrite(
 	w.BaseRelation, w.Ref, w.outputs = d, ref, outputs
 	b.ViewWrite = ViewWriteSlotOf(w)
 	b.Targets = targets
-	return lowerViewWrite(owner, view, b, stmt)
+	return lowerViewWrite(owner, view, b, updateTargets, stmt)
 }
 
 func bindVirtualDatabaseConflictsWrite(
@@ -374,8 +380,7 @@ func bindVirtualDatabaseConflictsWrite(
 	pgDatabaseRef := owner.Domain.Ref(view.Epoch(), pgDatabaseAddr)
 	direct := [...]int{0, 1, -1, -1, -1, -1, -1, -1}
 	layer := updatableLayer{Relation: d, Source: pgDatabase, Direct: direct[:]}
-	targets := append([]int(nil), b.Targets...)
-	mapped, err := layer.mapTargets(b, targets, operation)
+	mapped, mappedUpdate, err := layer.mapWriteTargets(b, b.Targets, conflictUpdateTargets(b), operation)
 	if err != nil {
 		return err
 	}
@@ -396,6 +401,7 @@ func bindVirtualDatabaseConflictsWrite(
 			Relation:       d,
 			Ref:            ref,
 			Targets:        mapped,
+			UpdateTargets:  mappedUpdate,
 			Source:         pgDatabase,
 			SourceRef:      pgDatabaseRef,
 			MainOccurrence: 0,
@@ -407,12 +413,18 @@ func bindVirtualDatabaseConflictsWrite(
 	w.Logical.ViewWrite = nil
 	b.ViewWrite = ViewWriteSlotOf(w)
 	b.Targets = mapped
-	return lowerViewWrite(owner, view, b, stmt)
+	return lowerViewWrite(owner, view, b, mappedUpdate, stmt)
 }
 
-func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding, stmt parser.Statement) error {
+// lowerViewWrite moves every expression and column number of the write from
+// the logical row to the physical one. updateTargets are the physical columns
+// that ON CONFLICT DO UPDATE sets.
+func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding, updateTargets []int, stmt parser.Statement) error {
 	w := ViewWriteOf(b.ViewWrite)
 	logicalWidth, physicalWidth := len(w.Logical.Relation.Columns), len(w.BaseRelation.Columns)
+	// The mutation frame is the target row, followed by the proposed row of ON
+	// CONFLICT DO UPDATE or by the columns of UPDATE FROM and DELETE USING.
+	conflictUpdate := b.Insert.Conflict != nil && b.Insert.Conflict.Update != nil
 	graft := func(root plan.Node, mapper func(expr.Expr) (expr.Expr, bool, error)) (plan.Node, error) {
 		return w.GraftQuery(b, view, root, mapper)
 	}
@@ -454,11 +466,17 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 			default:
 				return n, false, nil
 			}
-			if stored.SameViewRelation(c.Origin, w.Logical.Ref) && c.Frame == 1 {
-				if c.Slot < 0 || c.Slot >= len(w.outputs) {
+			// An inference element has no frame: it reads only the target row.
+			main := c.Frame == 1 || c.Frame == 0 && c.Scope == 0
+			if main && stored.SameViewRelation(c.Origin, w.Logical.Ref) && (c.Slot < logicalWidth || conflictUpdate) {
+				slot, start := c.Slot, 0
+				if slot >= logicalWidth {
+					slot, start = slot-logicalWidth, physicalWidth
+				}
+				if slot < 0 || slot >= len(w.outputs) {
 					return nil, false, ids.ErrCatalogReplaced
 				}
-				output := w.outputs[c.Slot]
+				output := w.outputs[slot]
 				if output == nil {
 					op := "query"
 					switch stmt.(type) {
@@ -469,7 +487,7 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 					case *parser.Delete:
 						op = "DELETE"
 					}
-					return nil, false, sqlstate.New("0A000", fmt.Sprintf("referencing computed column %q in %s on view %q is unsupported", w.Logical.Relation.Columns[c.Slot].Name, op, w.Logical.Relation.Name()))
+					return nil, false, sqlstate.New("0A000", fmt.Sprintf("referencing computed column %q in %s on view %q is unsupported", w.Logical.Relation.Columns[slot].Name, op, w.Logical.Relation.Name()))
 				}
 				output, _, err := stored.RewriteViewExpression(view, output, nil, func(child expr.Expr) (expr.Expr, bool, error) {
 					column, ok := child.(plan.ColumnExpr)
@@ -478,16 +496,15 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 					}
 					column.Scope = c.Scope
 					column.Frame = c.Frame
-					return column, true, nil
+					return shiftColumn(column, start), true, nil
 				}, graft)
 				if old || absent {
 					return plan.ReturningColumnExpr{ColumnExpr: c, Old: old, Absent: absent, Value: output}, true, err
 				}
 				return output, true, err
 			}
-			if c.Scope == 1 && c.Frame == 1 && c.Slot >= logicalWidth {
-				c.Slot += physicalWidth - logicalWidth
-				return c, true, nil
+			if c.Frame == 1 && c.Slot >= logicalWidth {
+				return shiftColumn(c, physicalWidth-logicalWidth), true, nil
 			}
 			return n, false, nil
 		}, graft)
@@ -537,13 +554,13 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 			}
 		}
 	}
-	if b.Update != nil {
-		u := *b.Update
+	lowerUpdate := func(update *analyze.UpdateBinding) (*analyze.UpdateBinding, error) {
+		u := *update
 		u.Assignments = append([]expr.Expr(nil), u.Assignments...)
 		for i, x := range u.Assignments {
 			u.Assignments[i], err = lower(x)
 			if err != nil {
-				return err
+				return nil, err
 			}
 		}
 		if len(u.ArrayTargets) != 0 {
@@ -551,7 +568,7 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 			for i, target := range u.ArrayTargets {
 				next, failure := lowerTarget(target)
 				if failure != nil {
-					return failure
+					return nil, failure
 				}
 				if next != target {
 					if replacements == nil {
@@ -565,11 +582,14 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 			}
 		}
 		u.Predicate, err = lower(u.Predicate)
+		return &u, err
+	}
+	if b.Update != nil {
+		b.Update, err = lowerUpdate(b.Update)
 		if err != nil {
 			return err
 		}
-		u.Predicate = ViewWritePredicate(w.Predicates, u.Predicate)
-		b.Update = &u
+		b.Update.Predicate = ViewWritePredicate(w.Predicates, b.Update.Predicate)
 	} else if _, ok := stmt.(*parser.Delete); ok {
 		b.Predicate, err = lower(b.Predicate)
 		if err != nil {
@@ -577,8 +597,20 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 		}
 		b.Predicate = ViewWritePredicate(w.Predicates, b.Predicate)
 	}
+	// Column numbers that later owners read, such as a rule action's demand on
+	// the row it replaces, name columns of the new target. The view's own
+	// qualification is no read of the statement: it asks neither for SELECT
+	// rights nor for SELECT policies.
+	b.UsedColumns, err = w.physicalReads(view, b.UsedColumns)
+	if err != nil {
+		return err
+	}
 	if b.Returning != nil {
 		r := *b.Returning
+		r.Reads, err = w.physicalReads(view, r.Reads)
+		if err != nil {
+			return err
+		}
 		r.Expressions = append([]expr.Expr(nil), r.Expressions...)
 		for i, x := range r.Expressions {
 			r.Expressions[i], err = lower(x)
@@ -591,6 +623,17 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 	if b.Insert.Conflict != nil {
 		conflict := *b.Insert.Conflict
 		conflict.Targets = b.Targets
+		if conflict.Returning != nil {
+			conflict.Returning = b.Returning
+		}
+		conflict.Reads, err = w.physicalReads(view, conflict.Reads)
+		if err != nil {
+			return err
+		}
+		conflict.ActionReads, err = w.physicalReads(view, conflict.ActionReads)
+		if err != nil {
+			return err
+		}
 		conflict.Keys = append([]analyze.ConflictKey(nil), conflict.Keys...)
 		for i, key := range conflict.Keys {
 			if key.Attribute != 0 {
@@ -605,10 +648,12 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 					return ids.ErrCatalogReplaced
 				}
 				output, ok := stored.ViewDirectColumn(w.outputs[slot])
-				if !ok {
-					return sqlstate.New("42P10", "there is no unique or exclusion constraint matching the ON CONFLICT specification")
+				if ok {
+					conflict.Keys[i].Attribute = w.BaseRelation.Attributes[output.Slot]
+					continue
 				}
-				conflict.Keys[i].Attribute = w.BaseRelation.Attributes[output.Slot]
+				// A computed view column infers an index on its expression.
+				conflict.Keys[i].Attribute, conflict.Keys[i].Expression = 0, w.outputs[slot]
 			} else if key.Expression != nil {
 				conflict.Keys[i].Expression, err = lower(key.Expression)
 				if err != nil {
@@ -620,35 +665,86 @@ func lowerViewWrite(owner *catalog.Owner, view catalog.Read, b *analyze.Binding,
 		if err != nil {
 			return err
 		}
+		if conflictUpdate {
+			// The view's qualification does not filter the row in conflict:
+			// PostgreSQL updates a row that the view does not show.
+			conflict.Update, err = lowerUpdate(conflict.Update)
+			if err != nil {
+				return err
+			}
+			conflict.UpdateTargets, conflict.Width = updateTargets, physicalWidth
+			if err := viewUpdateTargetError(w.BaseRelation, updateTargets); err != nil {
+				return err
+			}
+		}
+		conflict.Sources = b.QuerySources
 		b.Insert.Conflict = &conflict
 	}
 	if insert, ok := stmt.(*parser.Insert); ok {
 		return lowerViewInsert(owner, view, b, insert)
 	}
 	if _, ok := stmt.(*parser.Update); ok {
-		for _, slot := range b.Targets {
-			name := w.BaseRelation.Columns[slot].Name
-			attr := w.BaseRelation.Attributes[slot]
-			if _, generated := w.BaseRelation.ColumnMeta.Generations[attr]; generated {
-				return analyze.GenerationWriteError(name, true)
-			}
-			if identity, ok := w.BaseRelation.ColumnMeta.Identities[attr]; ok && identity.Mode == parser.IdentityAlways {
-				d := sequence.IdentityInsertError(name).(*sqlstate.Error)
-				d.Message = fmt.Sprintf("column %q can only be updated to DEFAULT", name)
-				d.Hint = ""
-				return d
-			}
-			for i, target := range b.Targets {
-				if target == slot && b.Update.Assignments[i] == nil {
-					pos := parser.Position{}
-					if len(b.Update.Origins) != 0 {
-						pos = b.Update.Origins[i]
-					} else {
-						pos = stmt.(*parser.Update).Assignments[i].Value.SourcePosition()
-					}
-					return expr.ErrorAt("0A000", "UPDATE DEFAULT is unsupported", pos)
-				}
-			}
+		return viewUpdateTargetError(w.BaseRelation, b.Targets)
+	}
+	return nil
+}
+
+// physicalReads returns the columns of the write's target that the logical
+// columns in reads read.
+func (w *Write) physicalReads(view catalog.Read, reads []int) ([]int, error) {
+	if len(reads) == 0 {
+		return reads, nil
+	}
+	physical := make([]int, 0, len(reads))
+	record := func(n expr.Expr) (expr.Expr, bool, error) {
+		c, ok := n.(plan.ColumnExpr)
+		if ok && c.Frame == 1 && stored.SameViewRelation(c.Origin, w.Ref) && !slices.Contains(physical, c.Slot) {
+			physical = append(physical, c.Slot)
+		}
+		return n, false, nil
+	}
+	for _, slot := range reads {
+		if slot < 0 || slot >= len(w.outputs) {
+			return nil, ids.ErrCatalogReplaced
+		}
+		if _, _, err := stored.RewriteViewExpression(view, w.outputs[slot], nil, record); err != nil {
+			return nil, err
+		}
+	}
+	return physical, nil
+}
+
+// conflictUpdateTargets returns the columns that ON CONFLICT DO UPDATE sets.
+func conflictUpdateTargets(b *analyze.Binding) []int {
+	if b.Insert.Conflict == nil {
+		return nil
+	}
+	return b.Insert.Conflict.UpdateTargets
+}
+
+// shiftColumn moves a column of the mutation frame, with the row window that
+// its virtual recipe reads, by offset slots.
+func shiftColumn(c plan.ColumnExpr, offset int) plan.ColumnExpr {
+	c.Slot += offset
+	if c.Virtual != nil {
+		c.RowStart += offset
+	}
+	return c
+}
+
+// viewUpdateTargetError rejects setting a base column that accepts only its own
+// DEFAULT. A DEFAULT through the view is the view column's, so it fails too.
+func viewUpdateTargetError(base *catalog.Relation, targets []int) error {
+	for _, slot := range targets {
+		name, attr := base.Columns[slot].Name, base.Attributes[slot]
+		if _, generated := base.ColumnMeta.Generations[attr]; generated {
+			return analyze.GenerationWriteError(name, true)
+		}
+		if identity, ok := base.ColumnMeta.Identities[attr]; ok && identity.Mode == parser.IdentityAlways {
+			d := sequence.IdentityInsertError(name).(*sqlstate.Error)
+			d.Message = fmt.Sprintf("column %q can only be updated to DEFAULT", name)
+			d.Hint = ""
+			return d
 		}
 	}
 	return nil

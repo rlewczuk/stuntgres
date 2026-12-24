@@ -183,10 +183,7 @@ func (e *Engine) prepareQuerySourcesRelock(
 		}
 		active := s.viewCreation()
 		active.Active = append(active.Active, leaf.Relation.Address())
-		uses := leaf.Uses
-		if uses == nil {
-			uses = []int{}
-		}
+		uses := leaf.DemandedColumns()
 		sourceInvoker := invoker
 		if s.ruleAction.Auth != nil && leaf.Principal != (authorization.PrincipalRef{}) {
 			sourceInvoker = leaf.Principal

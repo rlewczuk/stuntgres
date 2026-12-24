@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
@@ -134,7 +133,7 @@ func bindUpdateAssignmentSource(b *Binding, binder *Binder, a parser.UpdateAssig
 	}
 	if _, requested := a.Value.(parser.DefaultExpr); requested {
 		slot, ok := b.Relation.Index[a.Target.Text]
-		if !ok || b.Relation.RelationKind == catalog.ViewRelation && !b.Relation.Columns[slot].Usage.Type.IsDomain() {
+		if !ok {
 			return nil, nil
 		}
 		node, origin := ColumnDefault(binder.BindingCatalog(), b.Relation, slot)

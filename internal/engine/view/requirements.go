@@ -60,9 +60,10 @@ func DefinitionReadRequirement(ref ids.ObjectRef, relation *catalog.Relation, co
 	return analyze.Requirement{Ref: ref, Relation: relation, Privilege: authorization.SelectPrivilege, Columns: columns}
 }
 
-// WriteTargetRequirement is shared by view authorization and its detached
-// presentation. DELETE is relation-wide; INSERT/UPDATE retain accepted targets.
-func WriteTargetRequirement(stmt parser.Statement, layer WriteLayer, source *catalog.Relation) analyze.Requirement {
+// VisitWriteTargetRequirements is shared by view authorization and its detached
+// presentation. DELETE is relation-wide; INSERT/UPDATE retain accepted targets,
+// and ON CONFLICT DO UPDATE adds the columns that it sets.
+func VisitWriteTargetRequirements(stmt parser.Statement, layer WriteLayer, source *catalog.Relation, visit func(analyze.Requirement) error) error {
 	request := analyze.Requirement{Ref: layer.SourceRef, Relation: source, Columns: layer.Targets, Privilege: authorization.UpdatePrivilege}
 	switch stmt.(type) {
 	case *parser.Insert:
@@ -70,7 +71,11 @@ func WriteTargetRequirement(stmt parser.Statement, layer WriteLayer, source *cat
 	case *parser.Delete:
 		request.Privilege, request.WholeRelation = authorization.DeletePrivilege, true
 	}
-	return request
+	if err := visit(request); err != nil || len(layer.UpdateTargets) == 0 {
+		return err
+	}
+	request.Privilege, request.Columns = authorization.UpdatePrivilege, layer.UpdateTargets
+	return visit(request)
 }
 
 // WriteSourceRequirementLeaf retains independent stored occurrences, including
@@ -82,7 +87,7 @@ func WriteSourceRequirementLeaf(a access.View, b analyze.Binding, owner *catalog
 		len(logical.UsedColumns) != 0 ||
 		logical.WholeRowRead ||
 		logical.SystemAttributeRead ||
-		logical.Insert.Conflict != nil && len(logical.Insert.Conflict.Reads) != 0
+		logical.Insert.Conflict != nil && (len(logical.Insert.Conflict.Reads) != 0 || len(logical.Insert.Conflict.ActionReads) != 0)
 	if occurrence == layer.MainOccurrence && !reads {
 		return exec.Leaf{}, false, nil
 	}

@@ -293,20 +293,13 @@ func describe(
 			return b, err
 		}
 	}
+	binder.completeBinding(&b)
 	// Virtual catalog views still undergo the existing semantic
 	// analysis. Reject only after predicates, assignments, RETURNING and
 	// parameters have bound, without ever requiring storage or evaluating writes.
-	if b.Relation != nil && b.Relation.VirtualView && b.ViewWrite == nil {
-		switch stmt.(type) {
-		case *parser.Insert:
-			return b, pgcatalog.VirtualViewWriteError(b.Relation, "insert", b.Targets)
-		case *parser.Update:
-			return b, pgcatalog.VirtualViewWriteError(b.Relation, "update", b.Targets)
-		case *parser.Delete:
-			return b, pgcatalog.VirtualViewWriteError(b.Relation, "delete", nil)
-		}
+	if err := checkViewWrite(binder, auth, &b, stmt); err != nil {
+		return b, err
 	}
-	binder.completeBinding(&b)
 	b.Dependencies = binder.Dependencies
 	b.Capture = binder.Capture
 	slices.SortFunc(binder.Prepared.Temporals, func(a, b TemporalConstant) int { return a.Offset - b.Offset })
@@ -326,15 +319,8 @@ func describe(
 		// Auxiliary commands share this binder; borrow its completed original
 		// manifest, including bindings discovered after the auxiliary body.
 		mutation.Dependencies = b.Dependencies
-		if mutation.Relation.VirtualView && mutation.ViewWrite == nil {
-			switch definition.Statement.(type) {
-			case *parser.Insert:
-				return b, pgcatalog.VirtualViewWriteError(mutation.Relation, "insert", mutation.Targets)
-			case *parser.Update:
-				return b, pgcatalog.VirtualViewWriteError(mutation.Relation, "update", mutation.Targets)
-			case *parser.Delete:
-				return b, pgcatalog.VirtualViewWriteError(mutation.Relation, "delete", nil)
-			}
+		if err := checkViewWrite(binder, auth, mutation, definition.Statement); err != nil {
+			return b, err
 		}
 	}
 	b.Resolvers = NewResolverInputs(binder.Input)
@@ -342,4 +328,34 @@ func describe(
 		b.Syntax = stmt
 	}
 	return b, nil
+}
+
+// checkViewWrite rejects a write to a virtual catalog view that is not lowered
+// to a table. A stored command stays unlowered, so lowering a copy tells
+// whether its view can be written and what the write demands.
+func checkViewWrite(binder *Binder, auth Authority, b *Binding, stmt parser.Statement) error {
+	if b.Relation == nil {
+		return nil
+	}
+	lowered := *b
+	if binder.Consumer.frozenDefinition {
+		lowered.QuerySources = slices.Clip(b.QuerySources)
+		if err := binder.Host.BindViewWrite(&lowered, auth, stmt); err != nil {
+			return err
+		}
+		AddViewWriteDemand(&lowered)
+		b.ExportRoots = lowered.ExportRoots
+	}
+	if !b.Relation.VirtualView || lowered.ViewWrite != nil {
+		return nil
+	}
+	switch stmt.(type) {
+	case *parser.Insert:
+		return pgcatalog.VirtualViewWriteError(b.Relation, "insert", b.Targets)
+	case *parser.Update:
+		return pgcatalog.VirtualViewWriteError(b.Relation, "update", b.Targets)
+	case *parser.Delete:
+		return pgcatalog.VirtualViewWriteError(b.Relation, "delete", nil)
+	}
+	return nil
 }

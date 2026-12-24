@@ -420,14 +420,16 @@ func RefreshRuleSources(auth RuleAuthority, b analyze.Binding) (analyze.Binding,
 		updated.Relation = current
 		updated.Storage = storage
 		if !slices.Equal(source.Relation.Attributes, current.Attributes) {
-			updated.Uses = slices.Clone(source.Uses)
-			for j, slot := range source.Uses {
-				if slot < 0 || slot >= len(source.Relation.Attributes) {
-					return b, ids.ErrCatalogReplaced
-				}
-				updated.Uses[j] = slices.Index(current.Attributes, source.Relation.Attributes[slot])
-				if updated.Uses[j] < 0 {
-					return b, ids.ErrCatalogReplaced
+			updated.Uses, updated.FilterUses = slices.Clone(source.Uses), slices.Clone(source.FilterUses)
+			for _, uses := range [][]int{updated.Uses, updated.FilterUses} {
+				for j, slot := range uses {
+					if slot < 0 || slot >= len(source.Relation.Attributes) {
+						return b, ids.ErrCatalogReplaced
+					}
+					uses[j] = slices.Index(current.Attributes, source.Relation.Attributes[slot])
+					if uses[j] < 0 {
+						return b, ids.ErrCatalogReplaced
+					}
 				}
 			}
 		}

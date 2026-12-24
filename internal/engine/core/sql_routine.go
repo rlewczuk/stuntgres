@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"stuntgres/internal/engine/access"
@@ -669,6 +670,9 @@ func (s *StatementScope) captureSQLRoutineCommandLocked(
 	if err == nil {
 		b, err = view.RefreshRuleActionCTEs(auth, b)
 	}
+	if err == nil {
+		b, err = s.lowerSQLRoutineWritesLocked(auth, action.Syntax(), b)
+	}
 	if err != nil {
 		return stored.RuleAction{}, AuthorizationView{}, analyze.Binding{}, err
 	}
@@ -676,6 +680,39 @@ func (s *StatementScope) captureSQLRoutineCommandLocked(
 		return stored.RuleAction{}, AuthorizationView{}, analyze.Binding{}, err
 	}
 	return action, auth, b, nil
+}
+
+// lowerSQLRoutineWritesLocked lowers the command's writes through views, and
+// gives the sources that the views add their storage and their reader.
+func (s *StatementScope) lowerSQLRoutineWritesLocked(auth AuthorizationView, syntax parser.Statement, b analyze.Binding) (analyze.Binding, error) {
+	e := s.Engine()
+	b, err := view.LowerRoutineWrites(&e.Catalog.Owner, auth, syntax, b)
+	if err != nil {
+		return b, err
+	}
+	if b.ViewWrite != nil {
+		if err := e.attachViewWriteSourcesLocked(s, &b); err != nil {
+			return b, err
+		}
+	}
+	return b, stored.VisitRuleModifiers(b, func(_ *plan.CTEDefinition, mutation *analyze.Binding) error {
+		if mutation.ViewWrite == nil {
+			return nil
+		}
+		return e.attachViewWriteSourcesLocked(s, mutation)
+	})
+}
+
+// sqlRoutineOwnSources returns the sources of the command itself: execution
+// adds those of the views that it writes through, as for any statement.
+func sqlRoutineOwnSources(commands []view.RuleCommand) []exec.Leaf {
+	own := commands[0].Binding.QuerySources
+	for _, command := range commands {
+		if w := view.ViewWriteOf(command.Binding.ViewWrite); w != nil {
+			own = own[:min(len(own), len(w.Logical.QuerySources))]
+		}
+	}
+	return slices.Clip(own)
 }
 
 // installSQLRoutineCommandLocked installs the admitted command's scratch (a
@@ -691,7 +728,7 @@ func (s *StatementScope) installSQLRoutineCommandLocked(action stored.RuleAction
 				physical.Relation,
 				physical.Storage,
 				view.ViewWriteOf(b.ViewWrite),
-				b.QuerySources,
+				sqlRoutineOwnSources(commands.Commands),
 			),
 		)
 	}

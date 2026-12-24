@@ -477,10 +477,7 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 				// Recursive view opening consumes the lock, including failures.
 				// A nonnil empty slice means this occurrence consumes presence
 				// only, unlike nil's full-projection callers.
-				uses := leaf.Uses
-				if uses == nil {
-					uses = []int{}
-				}
+				uses := leaf.DemandedColumns()
 				sourceInvoker := invoker
 				if scope.ruleAction.Auth != nil && leaf.Principal != (authorization.PrincipalRef{}) {
 					sourceInvoker = leaf.Principal

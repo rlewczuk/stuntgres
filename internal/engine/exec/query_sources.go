@@ -505,6 +505,7 @@ type Leaf struct {
 	Principal           authorization.PrincipalRef // Relation authority, not expression/session identity.
 	FrozenAttributes    []int32                    // Execution-owned stored-view subquery layout.
 	Uses                []int
+	FilterUses          []int   // Columns read only by a view's qualification or a partial assignment: no SELECT right.
 	SystemAttributeRead bool    // Requires whole-table SELECT; Uses stays dense ordinary indices.
 	SystemColumns       []int32 // Exact signed system attributes selected by this occurrence.
 	WholeRowRead        bool    // Preserve a genuine whole-row Var through child permission mapping.
@@ -516,6 +517,15 @@ type Leaf struct {
 	DeleteReference  bool
 	PartialCandidate *catalog.Relation
 	AnalysisOnly     bool // Unreferenced CTE body: analyzed dependency, no executable ACL.
+}
+
+// DemandedColumns returns the columns that execution reads. It is never nil: an
+// empty result demands only the presence of rows, nil would mean every column.
+func (l *Leaf) DemandedColumns() []int {
+	if l.Uses != nil && len(l.FilterUses) == 0 {
+		return l.Uses
+	}
+	return append(append([]int{}, l.Uses...), l.FilterUses...)
 }
 
 func SelectQuerySources(ctx context.Context, source *Source) error {

@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/engine/view"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
@@ -78,8 +79,10 @@ func (h *statementHost) PositionedRow(b analyze.Binding) (dml.MutationRowIdentit
 }
 
 // CheckWriteBinding is the ON CONFLICT binding check of b over v with the
-// operation's environment. It never locks.
+// operation's environment. A write through a view needs the rights of the view's
+// user and owners, not the user's own on the table. It never locks.
 func (h *statementHost) CheckWriteBinding(v access.View, b analyze.Binding) error {
+	b.ViewWrite = view.ViewWriteSlotOf(h.Command().ViewWrite)
 	return analyze.CheckBinding(h.scope().Engine().operationAuthority(h.Op, v), b, &parser.Insert{})
 }
 

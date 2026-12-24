@@ -385,5 +385,7 @@ func (c *rangeCapture) writeLayer(
 	if !ok {
 		return ids.ErrCatalogReplaced
 	}
-	return c.permission(e, a, a.State.CurrentUser, view.WriteTargetRequirement(statement, layer, source))
+	return view.VisitWriteTargetRequirements(statement, layer, source, func(req analyze.Requirement) error {
+		return c.permission(e, a, a.State.CurrentUser, req)
+	})
 }

@@ -332,7 +332,8 @@ func TestRoutineUpdateDefaultScalarValidation(t *testing.T) {
 	if err := validateRoutineActionScalars(genMulti, read); err != nil {
 		t.Fatalf("valid multi-column UPDATE DEFAULT rejected: %v", err)
 	}
-	// Non-domain updatable view UPDATE ... SET v = DEFAULT
+	// Updatable view UPDATE ... SET v = DEFAULT, which the binder binds to the
+	// view column's default or NULL
 	viewRel := *relation
 	viewRel.RelationKind = catalog.ViewRelation
 	viewRel.ColumnMeta.Generations = nil
@@ -340,7 +341,7 @@ func TestRoutineUpdateDefaultScalarValidation(t *testing.T) {
 		&viewRel,
 		[]parser.UpdateAssignment{{Target: parser.Identifier{Text: "v"}, Value: parser.DefaultExpr{Pos: parser.Position{Character: 12}}}},
 		[]int{0},
-		[]expr.Expr{nil},
+		[]expr.Expr{intLit},
 	)
 	if err := validateRoutineActionScalars(viewUpdate, read); err != nil {
 		t.Fatalf("valid updatable-view UPDATE DEFAULT rejected: %v", err)
@@ -400,6 +401,15 @@ func TestRoutineUpdateDefaultScalarValidation(t *testing.T) {
 			action: makeUpdate(
 				relation,
 				[]parser.UpdateAssignment{{Target: parser.Identifier{Text: "v"}, Value: parser.DefaultExpr{Pos: parser.Position{Character: 10}}}},
+				[]int{0},
+				[]expr.Expr{nil},
+			),
+		},
+		{
+			name: "view-column-nil-default",
+			action: makeUpdate(
+				&viewRel,
+				[]parser.UpdateAssignment{{Target: parser.Identifier{Text: "v"}, Value: parser.DefaultExpr{Pos: parser.Position{Character: 12}}}},
 				[]int{0},
 				[]expr.Expr{nil},
 			),

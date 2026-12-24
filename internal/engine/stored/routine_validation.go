@@ -413,16 +413,13 @@ func routineUpdateRowDefaultAt(row parser.RowExpr, origins []parser.Position, in
 	return false
 }
 
-// bindUpdateAssignmentSource omits the bound expression (returns nil) only for
-// generated columns and non-domain view columns assigned DEFAULT.
+// The binder omits the expression of DEFAULT only for generated columns.
 func routineUpdateDefaultOmitted(relation *catalog.Relation, slot int) bool {
 	if relation == nil || slot < 0 || slot >= len(relation.Attributes) || slot >= len(relation.Columns) {
 		return false
 	}
-	if _, generated := relation.ColumnMeta.Generations[relation.Attributes[slot]]; generated {
-		return true
-	}
-	return relation.RelationKind == catalog.ViewRelation && !relation.Columns[slot].Usage.Type.IsDomain()
+	_, generated := relation.ColumnMeta.Generations[relation.Attributes[slot]]
+	return generated
 }
 
 // INSERT and MERGE INSERT represent a written DEFAULT as a nil cell in both

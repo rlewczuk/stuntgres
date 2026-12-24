@@ -2,6 +2,7 @@ package view
 
 import (
 	"fmt"
+	"slices"
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
@@ -91,16 +92,29 @@ func resolveUpdatableLayer(
 	return layer, "", nil
 }
 
-func (layer *updatableLayer) mapTargets(b *analyze.Binding, targets []int, operation string) ([]int, error) {
+// mapWriteTargets maps the target columns of a write, and those that ON
+// CONFLICT DO UPDATE sets, from this view to its source.
+func (layer *updatableLayer) mapWriteTargets(b *analyze.Binding, targets, updateTargets []int, operation string) ([]int, []int, error) {
 	for slot, mapped := range layer.Direct {
-		if mapped < 0 {
-			for _, target := range targets {
-				if target == slot {
-					return nil, viewComputedWriteError(layer.Relation, operation, slot)
-				}
-			}
+		if mapped < 0 && (slices.Contains(targets, slot) || slices.Contains(updateTargets, slot)) {
+			return nil, nil, viewComputedWriteError(layer.Relation, operation, slot)
 		}
 	}
+	paths := b.ArrayTargets
+	if b.Update != nil {
+		paths = b.Update.ArrayTargets
+	}
+	mapped, err := layer.mapTargets(targets, paths)
+	if err != nil || len(updateTargets) == 0 {
+		return mapped, nil, err
+	}
+	mappedUpdate, err := layer.mapTargets(updateTargets, b.Insert.Conflict.Update.ArrayTargets)
+	return mapped, mappedUpdate, err
+}
+
+// mapTargets maps one target list. paths holds the subscript or field path of
+// each target, if any: only such targets may share a source column.
+func (layer *updatableLayer) mapTargets(targets []int, paths []*plan.ArrayAssignmentTarget) ([]int, error) {
 	mapped := make([]int, len(targets))
 	for i, target := range targets {
 		if target < 0 || target >= len(layer.Direct) {
@@ -108,16 +122,8 @@ func (layer *updatableLayer) mapTargets(b *analyze.Binding, targets []int, opera
 		}
 		mapped[i] = layer.Direct[target]
 		for j, prior := range mapped[:i] {
-			if prior == mapped[i] {
-				partial := false
-				if b.Update != nil {
-					partial = len(b.Update.ArrayTargets) != 0 && b.Update.ArrayTargets[i] != nil && b.Update.ArrayTargets[j] != nil
-				} else {
-					partial = len(b.ArrayTargets) != 0 && b.ArrayTargets[i] != nil && b.ArrayTargets[j] != nil
-				}
-				if !partial {
-					return nil, sqlstate.New("42601", fmt.Sprintf("multiple assignments to same column %q", layer.Source.Columns[prior].Name))
-				}
+			if prior == mapped[i] && (len(paths) == 0 || paths[i] == nil || paths[j] == nil) {
+				return nil, sqlstate.New("42601", fmt.Sprintf("multiple assignments to same column %q", layer.Source.Columns[prior].Name))
 			}
 		}
 	}

@@ -216,7 +216,9 @@ func bindMutationCommand(binder *Binder, auth Authority, requiredRef ids.ObjectR
 		}
 		b.ReleaseTree = release
 	}
-	if binder.Target.RuleNamespace == nil {
+	// A stored command keeps the numbers and names of the view it was written
+	// for. It is lowered each time it runs.
+	if binder.Target.RuleNamespace == nil && !binder.Consumer.frozenDefinition {
 		if err := binder.Host.BindViewWrite(&b, auth, statement); err != nil {
 			return b, err
 		}

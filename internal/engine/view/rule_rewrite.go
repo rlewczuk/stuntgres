@@ -209,9 +209,22 @@ func MakeRuleProducer(catalog catalog.Read, b analyze.Binding, event string, out
 		// The producer adds one physical source ahead of every query source.
 		// Use one mapper for executable recipes and their free-read manifests,
 		// including queries nested in NEW and the selection predicate.
+		target, reading := &p.Sources[0], false
 		tree := stored.NewRuleTreeMapper(catalog, nil, 1, b.CTEs, stored.RuleTreeMapping{
 			Leaf: func(bound expr.Expr) (expr.Expr, bool, error) {
 				column, ok := bound.(plan.ColumnExpr)
+				if ok && reading && column.Frame == 1 && column.Slot < len(d.Columns) && column.QueryOccurrence == 0 &&
+					stored.SameViewRelation(column.Origin, b.Ref) && !slices.Contains(target.Uses, column.Slot) {
+					// The qualification of a view written through or a partial
+					// assignment reads this column. The target view must compute
+					// it, but the statement needs no SELECT right on it, so the
+					// column names no attribute.
+					if !slices.Contains(target.FilterUses, column.Slot) {
+						target.FilterUses = append(target.FilterUses, column.Slot)
+					}
+					column.Origin.Address.SubID = 0
+					return column, true, nil
+				}
 				if !ok || column.Scope != 0 || column.Frame != 0 {
 					return bound, false, nil
 				}
@@ -224,12 +237,16 @@ func MakeRuleProducer(catalog catalog.Read, b analyze.Binding, event string, out
 		})
 		mapper := tree.Expression
 		for i, expr := range p.New {
+			// A column that UPDATE does not set is no read: the rule's own
+			// demand is in outputUses.
+			reading = d.View != nil && event == "UPDATE" && slices.Contains(b.Targets, i)
 			var err error
 			p.New[i], _, err = mapper(expr)
 			if err != nil {
 				return p, err
 			}
 		}
+		reading = d.View != nil
 		if from != nil {
 			var err error
 			from, err = tree.Query(from)
@@ -856,6 +873,9 @@ func ComposeRuleAction(auth RuleAuthority, original analyze.Binding, event strin
 	// Resolve authority at the retained producer boundary, before switching
 	// to the event owner's context for stored action refresh and composition.
 	caller := auth.Access().State.CurrentUser
+	if event != "INSERT" && len(p.Sources) != 0 {
+		p.Sources[0].Principal = ViewWriteOf(original.ViewWrite).targetPrincipal(caller)
+	}
 	auth = auth.AsUser(original.Relation.Owner)
 	b, err := refreshRuleActionBinding(auth, original, action)
 	if err != nil {

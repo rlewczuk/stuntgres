@@ -87,3 +87,38 @@ func freezeRoutineSources(binding analyze.Binding) analyze.Binding {
 	}
 	return binding
 }
+
+// LowerRoutineWrites lowers the writes through views of a stored command that
+// is about to run. The stored binding keeps the view's own column numbers, so
+// it is lowered to the layers and the table that the catalog has now. b and its
+// CTE definitions belong to this execution; the caller holds Engine.mu.
+func LowerRoutineWrites(owner *catalog.Owner, auth RuleAuthority, syntax parser.Statement, b analyze.Binding) (analyze.Binding, error) {
+	read := auth.Access().Catalog
+	// Commands of one statement share a list of sources, and a lowered
+	// subquery of a view adds to it.
+	sources := slices.Clip(b.QuerySources)
+	lower := func(command *analyze.Binding, statement parser.Statement) error {
+		command.QuerySources = sources
+		if err := BindViewWrite(owner, read, auth.RuleReplica(), auth.RestrictedRelations(), command, statement); err != nil {
+			return err
+		}
+		sources = command.QuerySources
+		analyze.AddViewWriteDemand(command)
+		return nil
+	}
+	var mutations []*analyze.Binding
+	err := stored.VisitRuleModifiers(b, func(definition *plan.CTEDefinition, mutation *analyze.Binding) error {
+		mutations = append(mutations, mutation)
+		return lower(mutation, definition.Statement)
+	})
+	if err != nil {
+		return b, err
+	}
+	if err := lower(&b, syntax); err != nil {
+		return b, err
+	}
+	for _, mutation := range mutations {
+		mutation.QuerySources = sources
+	}
+	return b, nil
+}

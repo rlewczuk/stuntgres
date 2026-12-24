@@ -126,6 +126,25 @@ func (b *Binder) CaptureRetainedWriteInput(defaults []expr.Expr, generations map
 	})
 }
 
+// AddViewWriteDemand adds to a write that is lowered to the table of its view
+// what the defaults, generated columns and checks of that table demand.
+func AddViewWriteDemand(b *Binding) {
+	if b.ViewWrite == nil || b.ViewWrite.LogicalTrigger() {
+		return
+	}
+	base := b.ViewWrite.Base()
+	_ = VisitRetainedWriteExpressions(b.Insert.Defaults, base.ColumnMeta.Generations, base.Constraints.Check, func(node expr.Expr) error {
+		if inquiry, ok := node.(expr.SnapshotDemander); ok {
+			_, _, visibility := inquiry.SnapshotDemand(plan.NullLiteral)
+			b.VisibilitySnapshot = b.VisibilitySnapshot || visibility
+		}
+		if demand, ok := node.(expr.ExportRootDemander); ok {
+			b.ExportRoots = b.ExportRoots || demand.ExportRootDemand()
+		}
+		return nil
+	})
+}
+
 // VisitRetainedWriteExpressions is the common typed recipe walk for retained
 // write input capture and pure executable-demand classification. It performs
 // no binding, authorization, catalog capture, or evaluation.
