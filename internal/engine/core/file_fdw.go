@@ -53,11 +53,7 @@ func (s *StatementScope) fileFDWPrivileges(d *catalog.Procedure, kind catalog.Fo
 		name    string
 		allowed *bool
 	}{{"pg_read_server_files", &privileges.ReadFiles}, {"pg_execute_server_program", &privileges.ExecutePrograms}} {
-		role, ok := auth.Roles.Lookup(entry.name)
-		if !ok {
-			return privileges, fmt.Errorf("stuntgres: missing %s role", entry.name)
-		}
-		*entry.allowed, err = auth.Roles.InheritsRole(auth.State.CurrentUser, role.Ref)
+		*entry.allowed, err = auth.inheritsPredefined(entry.name)
 		if err != nil {
 			return privileges, err
 		}

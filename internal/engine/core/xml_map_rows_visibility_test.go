@@ -52,7 +52,7 @@ func (c *xmlPreparationContext) Err() error {
 		if c.scopeMapping {
 			preparing = preparing || strings.HasSuffix(frame.Function, ".(*StatementScope).xmlMappingStatement")
 		}
-		entering = entering || strings.HasSuffix(frame.Function, ".(*StatementScope).enterExpressionEnvironment")
+		entering = entering || strings.HasSuffix(frame.Function, ".(*StatementScope).enterEffectiveUser")
 		if !more {
 			break
 		}

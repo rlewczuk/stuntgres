@@ -15,7 +15,7 @@ import (
 func restrictedParameter(op *session.Operation, name string) error {
 	name = settings.FoldName(name)
 	if name == "role" || name == "session_authorization" {
-		if op.EffectiveUser != nil {
+		if localUserChange(op) {
 			return sqlstate.New("42501", fmt.Sprintf("cannot set parameter %q within security-definer function", name))
 		}
 		if op.Restricted != nil {
@@ -23,6 +23,17 @@ func restrictedParameter(op *session.Operation, name string) error {
 		}
 	}
 	return nil
+}
+
+// localUserChange reports whether op runs inside a definer function or a
+// referential action, also when a maintenance command started inside one. The
+// session's identity must not change there: it would outlive the frame.
+func localUserChange(op *session.Operation) bool {
+	if op.EffectiveUser != nil || op.Restricted != nil && op.Restricted.LocalUser {
+		return true
+	}
+	s := ActiveScopeOfLease(op.Lease)
+	return s != nil && s.ForeignKeyActionAuth != nil
 }
 
 // AdjustCreationPersistence is access.AdjustRelationCreationPersistence and then

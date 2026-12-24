@@ -55,7 +55,7 @@ func TestTrustedRestoreCommentAdmission(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if trusted.State.CurrentUser != ordinary.State.Authenticated || core.AuthorizationNamespaceUser(&trusted) != ordinary.State.CurrentUser || trusted.SessionRoleState != ordinary.SessionRoleState {
+			if trusted.State.CurrentUser != ordinary.State.Authenticated || core.AuthorizationReplayedUser(&trusted) != ordinary.State.CurrentUser || trusted.SessionRoleState != ordinary.SessionRoleState {
 				t.Fatal("comment replay lost bootstrap or namespace authority", trusted.State)
 			}
 		})
@@ -78,7 +78,7 @@ func TestTrustedRestoreCommentAdmission(t *testing.T) {
 		})
 	}
 	after, err := e.AuthorizationLocked(op)
-	if err != nil || after.State != ordinary.State || core.AuthorizationNamespaceUser(&after) != (authorization.PrincipalRef{}) {
+	if err != nil || after.State != ordinary.State || core.AuthorizationReplayedUser(&after) != (authorization.PrincipalRef{}) {
 		t.Fatal("statement-local comment authority changed session identity", after.State, err)
 	}
 }

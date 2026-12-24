@@ -28,7 +28,7 @@ func (s *StatementScope) WithMaintenanceOwner(parent *catalog.Relation, work fun
 // error the caller's environment is already back and leave is nil.
 func (s *StatementScope) EnterMaintenanceOwner(owner authorization.PrincipalRef) (evaluation *exec.Context, leave func(), err error) {
 	op, e := s.Op, s.Engine()
-	restricted, effectiveUser, actor := op.Restricted, op.EffectiveUser, s.ForeignKeyActionAuth
+	restricted, effectiveUser, actor, ownEvent := op.Restricted, op.EffectiveUser, s.ForeignKeyActionAuth, s.actionOwnEvent
 	identity, inquiry, input, output, routineAuth := s.Identity, s.Inquiry, s.Input, s.Output, s.RoutineAuth
 	rowSecurity, presentation := s.RowSecurity, s.presentationSlot
 	commandSettings, threshold, nonstandard := op.CommandSettings, op.NoticeThreshold, op.NonstandardStrings
@@ -39,7 +39,7 @@ func (s *StatementScope) EnterMaintenanceOwner(owner authorization.PrincipalRef)
 		beforeStats := current.Value("stats_fetch_consistency")
 		current.Mu.Unlock()
 		// A panic skips the leave of routines entered inside.
-		op.Restricted, op.EffectiveUser, s.ForeignKeyActionAuth = restricted, effectiveUser, actor
+		op.Restricted, op.EffectiveUser, s.ForeignKeyActionAuth, s.actionOwnEvent = restricted, effectiveUser, actor, ownEvent
 		restored := op.EffectiveSettings()
 		restored.Mu.Lock()
 		restored.RuleRoleChanged(beforeRole)
@@ -64,9 +64,9 @@ func (s *StatementScope) EnterMaintenanceOwner(owner authorization.PrincipalRef)
 	if err != nil {
 		return nil, nil, err
 	}
-	op.Restricted = &session.RestrictedInvocation{Owner: owner, Parent: restricted, SafePath: true}
+	op.Restricted = &session.RestrictedInvocation{Owner: owner, Parent: restricted, SafePath: true, LocalUser: localUserChange(op)}
 	// The owner's writes must not borrow the actor of an enclosing RI action.
-	s.ForeignKeyActionAuth = nil
+	s.replaceActor(nil)
 	s.presentationSlot = nil
 	// Force lazy settings capture before taking metadata/identity mutexes.
 	settings := op.EffectiveSettings()

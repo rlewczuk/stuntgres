@@ -22,7 +22,7 @@ func PathInput(auth AuthorizationView, searchPath bool) analyze.PathInput[Author
 		Definition:      auth.Definition,
 		Domain:          engineDomain(auth),
 		Prefix:          auth.PathPrefix,
-		NamespaceUser:   auth.namespaceUser,
+		NamespaceUser:   auth.ReplayedUser,
 		StagedTemporary: auth.StagedTemporary,
 		Restricted:      auth.restrictedPath,
 	}

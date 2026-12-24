@@ -94,8 +94,6 @@ type AuthorizationView struct {
 	PathPrefix ids.ObjectAddress
 	// Stock script lookup replaces the caller path for this staged command only.
 	scriptNamespace ids.ObjectAddress
-	// Trusted replay permissions may elevate without changing $user semantics.
-	namespaceUser authorization.PrincipalRef
 	// Validated private Restore declaration and row-literal lookup only; it
 	// never changes the named destination owner, session identity, ACLs or
 	// creation authority.
@@ -137,9 +135,15 @@ func (v AuthorizationView) WithCurrentUser(principal authorization.PrincipalRef)
 // canReadRestrictedSettings uses only the captured effective principal and
 // INHERIT closure. SET membership and authenticated identity confer no read.
 func (v AuthorizationView) canReadRestrictedSettings() (bool, error) {
-	target, ok := v.Roles.Lookup("pg_read_all_settings")
+	return v.inheritsPredefined("pg_read_all_settings")
+}
+
+// inheritsPredefined reports whether the effective principal has the
+// privileges of the predefined role name.
+func (v AuthorizationView) inheritsPredefined(name string) (bool, error) {
+	target, ok := v.Roles.Lookup(name)
 	if !ok {
-		return false, fmt.Errorf("stuntgres: missing pg_read_all_settings role")
+		return false, fmt.Errorf("stuntgres: missing %s role", name)
 	}
 	return v.Roles.InheritsRole(v.State.CurrentUser, target.Ref)
 }
@@ -233,7 +237,7 @@ func (e *Engine) trustRestoreBootstrap(auth *AuthorizationView, name string) err
 	if err != nil || !bootstrap.Superuser || !e.IsRestoreStage() {
 		return fmt.Errorf("stuntgres: invalid trusted restore %s authority", name)
 	}
-	auth.namespaceUser = auth.State.CurrentUser
+	auth.ReplayedUser = auth.State.CurrentUser
 	auth.State.CurrentUser = bootstrap.Ref
 	return nil
 }

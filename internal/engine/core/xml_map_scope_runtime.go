@@ -159,7 +159,7 @@ func (h *statementHost) xmlScopeMapping(
 			return sqltype.XMLMappingSchema(ctx, result, checked)
 		}
 	}
-	leave, err := s.enterExpressionEnvironment(auth.State.CurrentUser)
+	leave, err := s.enterEffectiveUser(auth.State.CurrentUser)
 	if err != nil {
 		return value, err
 	}

@@ -45,7 +45,7 @@ func (s *StatementScope) exposeAfterTransitions(key afterStatementKey) error {
 			continue
 		}
 		if !event.qualified {
-			pass, err := s.qualifyAfterStatement(event)
+			pass, err := s.qualifyAfterStatement(&event)
 			if err != nil {
 				return err
 			}

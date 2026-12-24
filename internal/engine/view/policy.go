@@ -41,6 +41,11 @@ func ResolvePolicyRoles(view access.View, raw []parser.GrantGrantee) ([]catalog.
 	if raw == nil {
 		return []catalog.PolicyRole{{Public: true}}, false, nil
 	}
+	// CURRENT_USER is the acting role, also in an action or a definer function.
+	state := view.State
+	if view.ReplayedUser != (authorization.PrincipalRef{}) {
+		state.CurrentUser = view.ReplayedUser
+	}
 	roles := make([]catalog.PolicyRole, 0, len(raw))
 	for _, role := range raw {
 		if role.Public {
@@ -49,7 +54,7 @@ func ResolvePolicyRoles(view access.View, raw []parser.GrantGrantee) ([]catalog.
 		if role.Role.Name == "none" {
 			return nil, false, sqlstate.New("42939", `role name "none" is reserved`)
 		}
-		ref, err := authorization.MembershipRole(view.Roles, view.SessionRoleState, role.Role)
+		ref, err := authorization.MembershipRole(view.Roles, state, role.Role)
 		if err != nil {
 			return nil, false, err
 		}

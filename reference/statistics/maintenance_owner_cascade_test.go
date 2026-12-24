@@ -3,7 +3,8 @@ package reference_test
 import "testing"
 
 // A trigger that a referential action fires inside the environment runs as the
-// owner of the referencing table, who may only reference the owner's table.
+// owner of the referencing table, who may only reference the owner's table and
+// may not change the role.
 func TestReferenceMaintenanceOwnerCascade(t *testing.T) {
 	for _, command := range []struct{ name, query string }{
 		{"create_index", "CREATE INDEX mo_n ON public.mo_own(public.mo_key(a))"},
@@ -28,6 +29,11 @@ func TestReferenceMaintenanceOwnerCascade(t *testing.T) {
 						RAISE NOTICE 'trigger as %', current_user;
 						BEGIN PERFORM a FROM public.mo_secret; RAISE NOTICE 'read'; EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'read: %', SQLERRM; END;
 						BEGIN INSERT INTO public.mo_secret VALUES (2); RAISE NOTICE 'wrote'; EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'write: %', SQLERRM; END;
+						DECLARE q text; BEGIN
+							FOREACH q IN ARRAY ARRAY['CREATE ROLE mo_evil SUPERUSER', 'ALTER ROLE mo_other SUPERUSER',
+								'GRANT ALL ON public.mo_secret TO mo_other', 'DROP TABLE public.mo_secret', 'RESET ROLE'] LOOP
+								BEGIN EXECUTE q; RAISE NOTICE 'did %', q; EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE '%', SQLERRM; END;
+							END LOOP; END;
 						RETURN NULL; END$$`,
 					"CREATE TRIGGER mo_after AFTER DELETE ON public.mo_leaf FOR EACH ROW WHEN (current_user='mo_other') EXECUTE FUNCTION public.mo_leaf_fire()",
 					"RESET ROLE", "INSERT INTO public.mo_leaf VALUES (1)")
@@ -41,7 +47,9 @@ func TestReferenceMaintenanceOwnerCascade(t *testing.T) {
 					m.exec("SET ROLE mo_owner") // The new view belongs to its creator.
 				}
 				m.want(command.query, "trigger as mo_other", "read: permission denied for table mo_secret",
-					"write: permission denied for table mo_secret", "after as mo_owner")
+					"write: permission denied for table mo_secret", "permission denied to create role", "permission denied to alter role",
+					"permission denied for table mo_secret", "must be owner of table mo_secret",
+					`cannot set parameter "role" within security-definer function`, "after as mo_owner")
 				m.exec("RESET ROLE")
 				if got := m.text("SELECT count(*) FROM public.mo_secret"); got != "1" {
 					m.Errorf("%s left %s rows in the private table", command.query, got)

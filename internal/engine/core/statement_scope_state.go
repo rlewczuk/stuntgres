@@ -297,6 +297,7 @@ type StatementScope struct {
 	foreignConstructions      map[ids.ObjectAddress]*ForeignConstruction // Statement-owned, never lexical routine scratch.
 	EventCommand              *EventCommand                              // Borrowed lexical boundary; never publication authority.
 	ForeignKeyActionAuth      *AuthorizationView
+	actionOwnEvent            bool // Inside an action, but under no actor: see ownEventQueuer.
 	Domains                   domainScope
 	viewCreationSlot          *view.CreationScope
 	partitionsSlot            *partition.Scope

@@ -350,6 +350,7 @@ func (h *statementHost) PlanForeignKeyActionInput(
 }
 
 func (h *statementHost) SwapForeignKeyActionAuthority(next dml.Authority) dml.Authority {
+	// Not replaceActor: a nil next only restores the state before the action.
 	previous := h.ForeignKeyActionAuth
 	h.ForeignKeyActionAuth = nil
 	if next != nil {

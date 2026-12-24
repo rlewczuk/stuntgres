@@ -10,7 +10,10 @@ type RestrictedInvocation struct {
 	Owner    authorization.PrincipalRef
 	SafePath bool // Initial fixed lookup path; ordinary later SET may replace it locally.
 	Parent   *RestrictedInvocation
-	settings *SettingsStore
+	// LocalUser records that the operation started inside a definer function or a
+	// referential action, whose refusals still apply.
+	LocalUser bool
+	settings  *SettingsStore
 }
 
 // EffectiveSettings is the canonical operation settings route. The detached

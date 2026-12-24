@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
@@ -54,9 +55,10 @@ type afterTriggerEvent struct {
 	read       catalog.Read
 	event      stored.TriggerEvent
 	old, next  []sqltype.Value
-	targets    []int32            // Owned immutable stable UPDATE attributes.
-	actor      *AuthorizationView // Immutable RI authority; live grants are recaptured.
-	qualified  bool               // Statement WHEN is decided once at producer completion.
+	targets    []int32                    // Owned immutable stable UPDATE attributes.
+	actor      *AuthorizationView         // Immutable RI authority; live grants are recaptured.
+	queuer     authorization.PrincipalRef // See ownEventQueuer.
+	qualified  bool                       // Statement WHEN is decided once at producer completion.
 	skip       bool
 	segment    *transitionSegment
 }
@@ -235,6 +237,9 @@ func (h *statementHost) queueAfter(
 		if level == stored.TriggerRow {
 			// ROW WHEN belongs to acceptance; STATEMENT WHEN to producer completion.
 			pass, err := s.afterWhen(queued, auth)
+			if err == nil {
+				queued.queuer, err = s.ownEventQueuer()
+			}
 			if err != nil {
 				return err
 			}
@@ -391,19 +396,21 @@ func (s *StatementScope) qualifyAfterStatementsFor(key *afterStatementKey) error
 		if event.qualified || key != nil && (event.definition.Parts().Relation != key.relation || event.event != key.event) {
 			continue
 		}
-		pass, err := s.qualifyAfterStatement(event)
+		pass, err := s.qualifyAfterStatement(&event)
 		if err != nil {
 			return err
 		}
+		f.statements[i].queuer = event.queuer
 		f.statements[i].qualified, f.statements[i].skip = true, !pass
 	}
 	return nil
 }
 
-func (s *StatementScope) qualifyAfterStatement(event afterTriggerEvent) (bool, error) {
-	previous := s.ForeignKeyActionAuth
-	s.ForeignKeyActionAuth = event.actor
-	defer func() { s.ForeignKeyActionAuth = previous }()
+// qualifyAfterStatement decides WHEN and then records the event's queuer.
+func (s *StatementScope) qualifyAfterStatement(event *afterTriggerEvent) (bool, error) {
+	previous, ownEvent := s.ForeignKeyActionAuth, s.actionOwnEvent
+	s.replaceActor(event.actor)
+	defer func() { s.ForeignKeyActionAuth, s.actionOwnEvent = previous, ownEvent }()
 	e := s.Engine()
 	e.Mu.Lock()
 	auth, err := s.RoutineAuthorizationLocked()
@@ -414,18 +421,89 @@ func (s *StatementScope) qualifyAfterStatement(event afterTriggerEvent) (bool, e
 	if !event.definition.Mode().Fires(auth.RuleReplica()) {
 		return false, nil
 	}
-	return s.afterWhen(event, auth)
+	pass, err := s.afterWhen(*event, auth)
+	if err == nil {
+		event.queuer, err = s.ownEventQueuer()
+	}
+	return pass, err
+}
+
+// replaceActor installs the actor of a frame, or none (nil) for a frame that acts
+// as a role of its own. Every frame inside an action must drop the enclosing
+// actor here and not by assignment: what it then queues has no actor and must
+// record its queuer (see ownEventQueuer), or it fires as whoever acts by then.
+// The caller restores ForeignKeyActionAuth and actionOwnEvent.
+func (s *StatementScope) replaceActor(next *AuthorizationView) {
+	s.actionOwnEvent = s.actionOwnEvent || s.ForeignKeyActionAuth != nil
+	s.ForeignKeyActionAuth = next
+}
+
+// ownEventQueuer is the role that queues an event inside an action, but under no
+// actor: in an own-role event (see eventAuthorizationLocked) or in a frame that
+// dropped the actor (see replaceActor). Another role may act when the event
+// fires. It is taken after WHEN, which may change the role too. Elsewhere it is
+// zero: the actor says who queued the event, or the event is no action's.
+func (s *StatementScope) ownEventQueuer() (authorization.PrincipalRef, error) {
+	if !s.actionOwnEvent || s.ForeignKeyActionAuth != nil {
+		return authorization.PrincipalRef{}, nil
+	}
+	return s.actingRole()
+}
+
+func (s *StatementScope) actingRole() (authorization.PrincipalRef, error) {
+	e := s.Engine()
+	e.Mu.Lock()
+	defer e.Mu.Unlock()
+	auth, err := s.RoutineAuthorizationLocked()
+	return auth.State.CurrentUser, err
+}
+
+// enterQueuer makes the queuer of an event (see ownEventQueuer) the acting role.
+// The event is an ordinary trigger, not a write of the action, so another acting
+// role is replaced by a local user change and not by an actor.
+func (s *StatementScope) enterQueuer(queuer authorization.PrincipalRef) (leave func(error) error, err error) {
+	acting, err := s.actingRole()
+	if err != nil {
+		return nil, err
+	}
+	s.actionOwnEvent = true
+	if acting == queuer && s.ForeignKeyActionAuth == nil {
+		return unchangedRoutineEnvironment, nil
+	}
+	return s.enterEffectiveUser(queuer)
+}
+
+// eventAuthorizationLocked installs the actor of a queued event and returns the
+// authority that runs it. An event of the role that already acts needs no actor:
+// like PostgreSQL, it then runs without a local user change, and actionOwnEvent
+// records that. The caller restores both fields.
+func (s *StatementScope) eventAuthorizationLocked(event afterTriggerEvent) (AuthorizationView, error) {
+	if s.ForeignKeyActionAuth == nil && event.actor != nil {
+		auth, err := s.RoutineAuthorizationLocked()
+		if err != nil || auth.State.CurrentUser == event.actor.State.CurrentUser {
+			s.actionOwnEvent = true
+			return auth, err
+		}
+	}
+	s.replaceActor(event.actor)
+	return s.RoutineAuthorizationLocked()
 }
 
 // fireTrigger shares live executable admission and balanced invocation for
 // queued AFTER and immediate BEFORE STATEMENT events; it never transforms rows.
-func (s *StatementScope) fireTrigger(event afterTriggerEvent) error {
+func (s *StatementScope) fireTrigger(event afterTriggerEvent) (err error) {
 	if err := s.Op.Context().Err(); err != nil {
 		return err
 	}
-	previous := s.ForeignKeyActionAuth
-	s.ForeignKeyActionAuth = event.actor
-	defer func() { s.ForeignKeyActionAuth = previous }()
+	previous, ownEvent := s.ForeignKeyActionAuth, s.actionOwnEvent
+	defer func() { s.ForeignKeyActionAuth, s.actionOwnEvent = previous, ownEvent }()
+	if event.queuer != (authorization.PrincipalRef{}) {
+		leave, refused := s.enterQueuer(event.queuer)
+		if refused != nil {
+			return refused
+		}
+		defer func() { err = leave(err) }()
+	}
 	p := event.definition.Parts()
 	if event.segment != nil && (p.OldTable != "" || p.NewTable != "") {
 		event.segment.frozen = true
@@ -434,7 +512,7 @@ func (s *StatementScope) fireTrigger(event afterTriggerEvent) error {
 	defer restoreRelations()
 	e := s.Engine()
 	e.Mu.Lock()
-	auth, err := s.RoutineAuthorizationLocked()
+	auth, err := s.eventAuthorizationLocked(event)
 	var d *catalog.Procedure
 	if err == nil && auth.Ref(p.Procedure.Address) != p.Procedure {
 		err = fmt.Errorf("stuntgres: stale trigger function identity")
@@ -511,6 +589,7 @@ func (s *StatementScope) fireAfterTrigger(event afterTriggerEvent) error {
 			payload := &index.UserTriggerEvent{
 				Definition: event.definition, Relation: event.relation, Read: event.read,
 				Event: event.event, Old: event.old, Next: event.next, Targets: event.targets,
+				Queuer: event.queuer,
 			}
 			if event.actor != nil {
 				payload.Actor = event.actor.State.CurrentUser

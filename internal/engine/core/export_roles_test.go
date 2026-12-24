@@ -50,9 +50,9 @@ func AuthorizationActingAs(x AuthorizationView, owner authorization.PrincipalRef
 	return x.actingAs(owner)
 }
 
-// AuthorizationNamespaceUser returns x.namespaceUser.
-func AuthorizationNamespaceUser(x *AuthorizationView) authorization.PrincipalRef {
-	return x.namespaceUser
+// AuthorizationReplayedUser returns x.ReplayedUser.
+func AuthorizationReplayedUser(x *AuthorizationView) authorization.PrincipalRef {
+	return x.ReplayedUser
 }
 
 // AuthorizationPathPrefix returns x.pathPrefix.

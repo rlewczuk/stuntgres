@@ -50,7 +50,7 @@ func (s *StatementScope) drainConstraintTriggers(all bool, selected map[ids.OID]
 		}
 		payload := event.UserTrigger
 		accepted := afterTriggerEvent{definition: payload.Definition, relation: payload.Relation, read: payload.Read,
-			event: payload.Event, old: payload.Old, next: payload.Next, targets: payload.Targets}
+			event: payload.Event, old: payload.Old, next: payload.Next, targets: payload.Targets, queuer: payload.Queuer}
 		if payload.Actor != (authorization.PrincipalRef{}) {
 			e := s.Engine()
 			e.Mu.Lock()

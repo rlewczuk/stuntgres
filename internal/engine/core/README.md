@@ -102,11 +102,22 @@ entering, and publish after leaving.
 `Engine.AuthorizationLocked` answers as the innermost frame: the actor of a
 running referential action (`ForeignKeyActionAuth`, the referencing table's
 owner), else the definer or maintenance owner, else the session's role. Entering
-a definer function or a maintenance owner clears an enclosing actor. `RoutineAuth`
+a definer function, a maintenance owner or the XML mapping of a schema or
+database, and firing an event without an actor, clears an enclosing actor. That
+goes through `replaceActor`, never by assignment. `RoutineAuth`
 and the visibility capture outlive an action and use `invokerAuthorizationLocked`,
 which leaves the actor out. `CaptureCommentSnapshotLocked` captures the actor's
 rights and path, so an action has its own `Inquiry`, spellings and catalog input
 resolvers at every isolation level (`BeginForeignKeyActionSnapshot`).
+
+`localUserChange` decides whether the session's identity may change: not under a
+definer function or an actor, nor in maintenance that started under one. An
+AFTER event of an action whose owner already acts is fired without an actor, as
+PostgreSQL fires it without a local user change, so SET ROLE stays allowed there.
+What such an event, or a frame that cleared the actor, queues keeps the role
+that queued it (`ownEventQueuer`). If another role acts when it fires, it runs
+under a local user change to the queuer (`enterQueuer`), not under an actor: an
+actor admits only the action's own writes.
 
 ## Statement scope layout
 

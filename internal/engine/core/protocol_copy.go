@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"io"
 	"stuntgres/internal/engine/copyfmt"
 	"stuntgres/internal/parser"
@@ -59,6 +60,40 @@ func (s *StatementScope) startProtocolCopy(hooks CopyProtocolHooks, from bool, o
 	}
 	_, err := s.copyIO(func() (int, error) { return 0, start() })
 	return err
+}
+
+// serverCopyRefusal refuses COPY with a server file or program inside a routine:
+// 42501 without the predefined role, before any object lookup, else CopyBoundary.
+func (s *StatementScope) serverCopyRefusal(copy *parser.Copy) error {
+	var name, action string
+	switch {
+	case copy.Endpoint == parser.CopyProgram:
+		name, action = "pg_execute_server_program", "COPY to or from an external program"
+	case copy.Endpoint == parser.CopyFile && copy.From:
+		name, action = "pg_read_server_files", "COPY from a file"
+	case copy.Endpoint == parser.CopyFile:
+		name, action = "pg_write_server_files", "COPY to a file"
+	default:
+		return nil
+	}
+	e := s.Engine()
+	e.Mu.Lock()
+	auth, err := e.AuthorizationLocked(s.Op)
+	e.Mu.Unlock()
+	if err != nil {
+		return err
+	}
+	allowed, err := auth.inheritsPredefined(name)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		refusal := sqlstate.New("42501", "permission denied to "+action)
+		refusal.Detail = fmt.Sprintf("Only roles with privileges of the %q role may %s.", name, action)
+		refusal.Hint = `Anyone can COPY to stdout or from stdin. psql's \copy command also works for anyone.`
+		return refusal
+	}
+	return CopyBoundary(copy)
 }
 
 // CopyBoundary is the database/sql capability error; it does no object lookup.

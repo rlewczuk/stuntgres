@@ -34,7 +34,11 @@ type View struct {
 	State               authorization.RoleState
 	// Actual session identities remain distinct from trusted import authority.
 	SessionRoleState authorization.RoleState
-	Revision         uint64
+	// The replayed user while trusted Restore acts as the bootstrap superuser:
+	// CURRENT_USER and $user in the statement still name that user. Zero
+	// otherwise.
+	ReplayedUser authorization.PrincipalRef
+	Revision     uint64
 	// Only command admission can retain an actually installed, unnamed role ID.
 	// Arbitrary stale/retired actor substitutions do not acquire this authority.
 	MissingCurrent authorization.PrincipalRef

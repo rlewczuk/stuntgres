@@ -406,6 +406,11 @@ func (s *StatementScope) utilityEligibility(stmt parser.Statement) error {
 	if parser.Optimizable(stmt) || s.admitted == stmt {
 		return nil
 	}
+	if copy, ok := stmt.(*parser.Copy); ok && s.invocation.depth != 0 {
+		if err := s.serverCopyRefusal(copy); err != nil {
+			return err
+		}
+	}
 	if err := s.readOnlyUtilityEligibility(stmt); err != nil {
 		return err
 	}

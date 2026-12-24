@@ -40,11 +40,11 @@ func TestForeignKeyTrustedReplayNamespacePrincipal(t *testing.T) {
 		t.Fatal(ordinaryErr, trustedErr, pathErr)
 	}
 	alpha := ordinary.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: "fk_namespace_alpha"})
-	if ordinary.State.CurrentUser == ordinary.State.Authenticated || trusted.State.CurrentUser != ordinary.State.Authenticated || core.AuthorizationNamespaceUser(&trusted) != ordinary.State.CurrentUser || !slices.Contains(path, alpha) || trusted.SessionRoleState != ordinary.SessionRoleState {
-		t.Fatal("permission elevation replaced semantic namespace principal", ordinary.State, trusted.State, core.AuthorizationNamespaceUser(&trusted), path)
+	if ordinary.State.CurrentUser == ordinary.State.Authenticated || trusted.State.CurrentUser != ordinary.State.Authenticated || core.AuthorizationReplayedUser(&trusted) != ordinary.State.CurrentUser || !slices.Contains(path, alpha) || trusted.SessionRoleState != ordinary.SessionRoleState {
+		t.Fatal("permission elevation replaced semantic namespace principal", ordinary.State, trusted.State, core.AuthorizationReplayedUser(&trusted), path)
 	}
 	after, err := core.OperationAuthorization(op)
-	if err != nil || after.State != ordinary.State || core.AuthorizationNamespaceUser(&after) != (authorization.PrincipalRef{}) {
+	if err != nil || after.State != ordinary.State || core.AuthorizationReplayedUser(&after) != (authorization.PrincipalRef{}) {
 		t.Fatal("transient replay authority changed public session identity", after.State, err)
 	}
 }

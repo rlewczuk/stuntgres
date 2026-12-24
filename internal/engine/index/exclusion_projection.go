@@ -55,7 +55,8 @@ type UserTriggerEvent struct {
 	Event      stored.TriggerEvent
 	Old, Next  []sqltype.Value
 	Targets    []int32
-	Actor      authorization.PrincipalRef
+	Actor      authorization.PrincipalRef // The referential action's actor, or zero.
+	Queuer     authorization.PrincipalRef // Zero unless queued inside an action without an actor.
 }
 
 type ConstraintModes struct {
