@@ -23,6 +23,7 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/util"
 )
 
 func (s *StatementScope) Copy(syntax *parser.Copy, source io.Reader, destination io.Writer) (count int64, err error) {
@@ -277,14 +278,15 @@ func (s *StatementScope) copyTableFrom(
 	if err = dml.RegisterAfterStatement(h, b, stored.TriggerInsert); err != nil {
 		return 0, err
 	}
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		if err == nil {
 			err = h.CompleteAfterStatement(b.Ref, stored.TriggerInsert)
 			if err != nil {
 				count = 0
 			}
 		}
-	}()
+		return err
+	})
 	if foreign == nil {
 		dml.BeginInsertReturning(h, b)
 		if s.InsertReturning != nil {

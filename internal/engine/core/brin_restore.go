@@ -23,7 +23,7 @@ func RestoreBrinWidth(e *Engine, op *session.Operation, record index.BrinWidthRe
 	if err != nil {
 		return err
 	}
-	defer func() { failure = scope.Finish(failure) }()
+	defer scope.FinishDeferred(&failure)
 	if err := scope.Gate(&parser.Insert{}); err != nil {
 		return err
 	}

@@ -139,7 +139,6 @@ func ExecuteDomainReplayInsert(e *core.Engine, op *session.Operation, s *parser.
 		return core.Result{}, err
 	}
 	defer func() {
-		err = scope.Finish(err)
 		if err != nil {
 			if result.Rows != nil {
 				result.Rows.Close()
@@ -147,6 +146,7 @@ func ExecuteDomainReplayInsert(e *core.Engine, op *session.Operation, s *parser.
 			result = core.Result{}
 		}
 	}()
+	defer scope.FinishDeferred(&err)
 	if err = scope.Gate(s); err != nil {
 		return core.Result{}, err
 	}

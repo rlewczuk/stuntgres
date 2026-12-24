@@ -218,9 +218,8 @@ func (s *StatementScope) finishForeignStatements(primary error) error {
 	if len(s.foreignTablesOrZero().statements) != 0 {
 		s.ReleaseReplacementRead()
 	}
-	primary = fdw.EndStatements(s.Op.Context(), s.foreignTablesOrZero().statements, primary)
-	s.foreignTablesSlot.clearStatements()
-	return primary
+	defer s.foreignTablesSlot.clearStatements() // Also after a panic: a second end must not reach the provider.
+	return fdw.EndStatements(s.Op.Context(), s.foreignTablesOrZero().statements, primary)
 }
 
 // commitForeign commits the owner's participants after validating ref.

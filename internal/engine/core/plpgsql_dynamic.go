@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 )
 
 type plDynamicResult struct {
@@ -161,7 +162,7 @@ func (h *plHost) dynamicCommand(
 	r.plDiagnostic = identity
 	var result Result
 	var finishCommand, finishEvent func(error) error
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		err = closePLCapture(result, err, func(e error) error { return e })
 		if finishEvent != nil {
 			err = finishEvent(err)
@@ -169,8 +170,8 @@ func (h *plHost) dynamicCommand(
 		if finishCommand != nil {
 			err = finishCommand(err)
 		}
-		err = restore(err)
-	}()
+		return restore(err)
+	})
 	if err = s.parallelExecutionEligibility(statement); err != nil {
 		return out, err
 	}

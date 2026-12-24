@@ -141,6 +141,15 @@ func (s *Session) TransactionState() TxState {
 	return t.State
 }
 
+// Unlocked runs call with t.Mu released. The caller holds t.Mu and holds it
+// again afterwards, also when call panics, so that its deferred unlock is valid.
+// Callbacks of the user run only here or where t.Mu was never taken.
+func (t *TransactionOwner) Unlocked(call func()) {
+	t.Mu.Unlock()
+	defer t.Mu.Lock()
+	call()
+}
+
 func (t *TransactionOwner) Validate(ref ids.TxRef) error {
 	if ref.Domain() != t.Session.SessionToken.Domain() || ref.Session() != t.Session.SessionToken || ref.ID() == 0 || ref.Attachment() != ids.TxOwner(t) {
 		return errors.New("stuntgres: foreign or missing transaction reference")

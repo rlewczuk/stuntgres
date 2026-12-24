@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 )
 
 // The native trigger bodies' host is the statement host; AuthorizationView is
@@ -116,7 +117,7 @@ func (h *statementHost) ExecuteTriggerSQL(
 	if err != nil {
 		return 0, err
 	}
-	defer func() { err = finish(err) }()
+	defer util.FinishDeferred(&err, finish)
 	if err = s.AcquireRelation(statement, true); err != nil {
 		return 0, err
 	}

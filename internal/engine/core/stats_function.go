@@ -61,6 +61,13 @@ func (s *StatementScope) endStatsFunction(f *statsFunctionFrame, completed bool)
 	}
 }
 
+// finishStatsFunction is endStatsFunction for util.FinishDeferred: a call that
+// panicked did not complete.
+func (s *StatementScope) finishStatsFunction(f *statsFunctionFrame, err error) error {
+	s.endStatsFunction(f, err == nil)
+	return err
+}
+
 func (h *statementHost) BeginFunctionStats(ref ids.ObjectRef, procedure *catalog.Procedure, planning bool) exec.FunctionStats {
 	f := h.scope().beginStatsFunction(ref, statsFunctionLanguage(procedure), planning)
 	if f == nil {

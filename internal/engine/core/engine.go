@@ -454,7 +454,7 @@ func (e *Engine) Describe(op *session.Operation, stmt parser.Statement) (info De
 	if err != nil {
 		return Description{}, err
 	}
-	defer func() { err = scope.Finish(err) }()
+	defer scope.FinishDeferred(&err)
 	return scope.Describe(stmt)
 }
 func (e *Engine) describeOperation(scope *StatementScope, stmt parser.Statement) (Description, error) {
@@ -851,7 +851,6 @@ func (e *Engine) Execute(op *session.Operation, stmt parser.Statement, count int
 		return Result{}, err
 	}
 	defer func() {
-		err = scope.Finish(err)
 		if err != nil {
 			if result.Rows != nil {
 				result.Rows.Close()
@@ -859,5 +858,6 @@ func (e *Engine) Execute(op *session.Operation, stmt parser.Statement, count int
 			result = Result{}
 		}
 	}()
+	defer scope.FinishDeferred(&err)
 	return scope.Execute(stmt, count, importFrame)
 }

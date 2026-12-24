@@ -15,6 +15,7 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 )
 
 // Command borrows the existing statement journal and ordinary binder/executor.
@@ -80,7 +81,7 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	var result Result
 	sinkStart := 0
 	var finishCommand func(error) error
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		err = closePLCapture(result, err, failure)
 		if finishCommand != nil {
 			if completed := finishCommand(err); err == nil && completed != nil {
@@ -92,7 +93,8 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		if set && err == nil {
 			publishPLSetStatus(run, f, sinkStart)
 		}
-	}()
+		return err
+	})
 	s.sqlRoutineDemand().plPlanning = true
 	traits := session.StatementTraits(statement)
 	noTuples := func() error { return failure(plNoTuples(statement)) }
@@ -114,11 +116,12 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		}
 	}
 	var finishEvent func(error) error
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		if finishEvent != nil {
-			err = finishEvent(err)
+			return finishEvent(err)
 		}
-	}()
+		return err
+	})
 	beginEvent := func() error {
 		if e := s.utilityEligibility(statement); e != nil {
 			return e

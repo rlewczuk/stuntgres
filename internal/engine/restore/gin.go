@@ -269,11 +269,11 @@ func buildRestoreMaterializedIndex(
 		return nil, err
 	}
 	defer func() {
-		err = scope.Finish(err)
 		if err != nil {
 			root = nil
 		}
 	}()
+	defer scope.FinishDeferred(&err)
 	err = scope.WithMaintenanceOwner(parent, func(evaluation *exec.Context) error {
 		evaluation.Context = scope.ActivateRuntime(ctx)
 		method, err := exec.InitializeIndexMethod(evaluation, target.SQLIndex.MethodIdentity())

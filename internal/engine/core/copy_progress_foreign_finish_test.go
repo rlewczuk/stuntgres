@@ -100,13 +100,12 @@ func TestCopyProgressForeignFinishPanicCleanup(t *testing.T) {
 		_ = scope.Finish(nil)
 	}()
 	provider.check = nil
-	if interrupted != marker || provider.ends != 1 || scope.Finished {
-		t.Fatal("wrong terminal panic or premature completion", interrupted, provider.ends, scope.Finished)
+	if interrupted != marker || provider.ends != 1 || !scope.Finished {
+		t.Fatal("wrong terminal panic or unfinished scope", interrupted, provider.ends, scope.Finished)
 	}
-	// This is the existing failed-scope Finish used by the public COPY boundary,
-	// not a new statement, provider retry, or test-only reservation cleanup.
-	if err := scope.Finish(failure); !errors.Is(err, failure) {
-		t.Fatal("failed Finish lost primary failure", err)
+	// The panic settled the scope: a second Finish reports that and does nothing.
+	if err := scope.Finish(nil); err == nil || errors.Is(err, failure) {
+		t.Fatal("second Finish of a panicked scope", err)
 	}
 	op.Done()
 	if !scope.Finished || scope.Owner.State != session.TxIdle || scope.Owner.CopyLease != nil || scope.Owner.CopyDone != nil || scope.Owner.Ticket != nil || core.OwnerHasForeign(scope.Owner) {

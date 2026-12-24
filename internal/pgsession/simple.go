@@ -47,12 +47,15 @@ func (s *Session) executeSimple(ctx context.Context, message Message) (transport
 	}
 	batch, finished := false, false
 	defer func() {
-		if !finished {
-			if batch {
-				_ = scope.FinishMessage(errors.New("frontend output interrupted"))
-			} else {
-				_ = scope.Finish(errors.New("frontend output interrupted"))
-			}
+		interrupted := recover()
+		if interrupted != nil {
+			s.state = protocolNormal
+		}
+		if !finished { // A panic, or the frontend's output was interrupted.
+			scope.FinishUnwound()
+		}
+		if interrupted != nil {
+			panic(interrupted)
 		}
 	}()
 	err = scope.InvalidateUnnamedProtocolStatement()

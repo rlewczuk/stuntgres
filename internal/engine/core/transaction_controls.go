@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/util"
 )
 
 type controlOutcome uint8
@@ -111,7 +112,51 @@ func (e *Engine) endAdmitted(
 	installedNext := false
 	var terminalScope *StatementScope
 	var restoreTerminalOperation func()
+	committed, floorInstalled := false, false
+	// ending is set while callbacks run between the admission of the end and
+	// dispose, which ends the old incarnation. t.Mu is held outside callbacks.
+	ending := false
+	dispose := func(err error) {
+		ending = false
+		if !committed {
+			op.AwaitShutdownCancellation()
+		}
+		if err != nil && scope != nil {
+			scope.AbortStatsPopulation()
+			t.Stats.Take(&scope.Stage.Stats)
+		}
+		if !committed && scope != nil && !scope.Finished && scope.TxRef == t.Ref {
+			e.Mu.Lock()
+			t.Catalog = e.discardWritesLocked(t.Ref, t.Ticket, scope.PendingCatalog(), scope.Stage.Rows, t.Writes, t.Catalog, scope.Stage.DiscardedHeaps)
+			e.Mu.Unlock()
+		}
+		old = t.Ticket
+		t.Ticket = nil
+		captureOwnerStatementStats(t, scope)
+		t.Session.Settings.FinishTransaction(committed)
+		e.endSerializable(t.Ref, committed)
+		clearTransaction(t, old, committed)
+		t.Session.RetireTransactionTimeout()
+	}
 	defer func() {
+		if ending { // A callback panicked.
+			util.CleanUpUnwound(
+				func() {
+					if scope != nil && !committed {
+						t.Unlocked(func() { _ = scope.finishForeignStatements(util.ErrUnwound) })
+					}
+				},
+				func() {
+					if scope != nil && !committed {
+						t.Unlocked(func() { _ = scope.discardForeignHoldPromotions(util.ErrUnwound) })
+					}
+				},
+			)
+			if floorInstalled {
+				e.setCanonicalXIDFloor(t, 0)
+			}
+			dispose(util.ErrUnwound)
+		}
 		if !installedNext {
 			e.endSerializable(next, false)
 		}
@@ -184,7 +229,6 @@ func (e *Engine) endAdmitted(
 	// Invalid refs never reach disposal. An admitted failed commit, unlike a
 	// failed rollback preflight, ends the old incarnation with its original error.
 	var err error
-	committed := false
 	if commit && t.State != session.TxAborted {
 		if len(ownerExtensionOrZero(t).constraintModes.Events) != 0 || PayloadOf(op.Session).Cursors.hasCurrentHold(ref) {
 			if scope == nil || scope.Finished {
@@ -198,74 +242,76 @@ func (e *Engine) endAdmitted(
 		} else if scope != nil {
 			scope = nil
 		}
-		floorInstalled := e.enterTerminalCanonicalXIDs(t)
-		t.Mu.Unlock()
-		if chainFence {
-			e.ReplacementMu.RUnlock()
-			chainFence = false
-		}
-		err = holdPrecommit(op, t, nextStart, scope)
-		if err == nil {
-			if scope != nil {
-				err = e.checkTransactionConstraints(scope)
-			}
-		}
-		if floorInstalled {
-			t.Mu.Lock()
-			e.setCanonicalXIDFloor(t, 0)
-			t.Mu.Unlock()
-		}
-		if scope != nil && ownerHasForeign(t) {
-			scope.ReleaseReplacementRead()
-		}
-		if err != nil {
-			discardStatementStatsPortals(t)
-		}
-		if cleanupErr := disposeSQLCursors(op.Context(), PayloadOf(t.Session).Cursors.endTransaction(ref), scope); err == nil {
-			err = cleanupErr
-		}
-		hasForeign := ownerHasForeign(t)
-		if chain {
-			e.ReplacementMu.RLock()
-			chainFence = true
-			e.Mu.Lock()
-			if err == nil && next.Epoch() != e.Catalog.State.Epoch() {
-				err = ids.ErrCatalogReplaced
-			}
-			e.Mu.Unlock()
-			if hasForeign {
+		floorInstalled = e.enterTerminalCanonicalXIDs(t)
+		ending = true
+		t.Unlocked(func() {
+			if chainFence {
 				e.ReplacementMu.RUnlock()
 				chainFence = false
 			}
-		}
-		if err == nil {
-			t.Mu.Lock()
-			writes, deletes := t.Writes, t.Deletes
-			t.Mu.Unlock()
-			err = e.publishWrites(op, ref, writes, deletes, scope)
-			committed = err == nil
-		}
-		if scope != nil && len(scope.foreignTablesOrZero().statements) != 0 {
-			err = scope.finishForeignStatements(err)
-		}
-		if scope != nil {
-			if hasForeign && !committed {
-				err = scope.discardForeignHoldPromotions(err)
-			} else {
-				scope.foreignTablesSlot.clearHoldPromotions()
+			err = holdPrecommit(op, t, nextStart, scope)
+			if err == nil {
+				if scope != nil {
+					err = e.checkTransactionConstraints(scope)
+				}
 			}
-		}
-		// Old publication truth is independent of prospective CHAIN readmission.
-		if chain && hasForeign {
-			e.ReplacementMu.RLock()
-			chainFence = true
-			e.Mu.Lock()
-			if err == nil && next.Epoch() != e.Catalog.State.Epoch() {
-				err = ids.ErrCatalogReplaced
+			if floorInstalled {
+				t.Mu.Lock()
+				e.setCanonicalXIDFloor(t, 0)
+				t.Mu.Unlock()
+				floorInstalled = false
 			}
-			e.Mu.Unlock()
-		}
-		t.Mu.Lock()
+			if scope != nil && ownerHasForeign(t) {
+				scope.ReleaseReplacementRead()
+			}
+			if err != nil {
+				discardStatementStatsPortals(t)
+			}
+			if cleanupErr := disposeSQLCursors(op.Context(), PayloadOf(t.Session).Cursors.endTransaction(ref), scope); err == nil {
+				err = cleanupErr
+			}
+			hasForeign := ownerHasForeign(t)
+			if chain {
+				e.ReplacementMu.RLock()
+				chainFence = true
+				e.Mu.Lock()
+				if err == nil && next.Epoch() != e.Catalog.State.Epoch() {
+					err = ids.ErrCatalogReplaced
+				}
+				e.Mu.Unlock()
+				if hasForeign {
+					e.ReplacementMu.RUnlock()
+					chainFence = false
+				}
+			}
+			if err == nil {
+				t.Mu.Lock()
+				writes, deletes := t.Writes, t.Deletes
+				t.Mu.Unlock()
+				err = e.publishWrites(op, ref, writes, deletes, scope)
+				committed = err == nil
+			}
+			if scope != nil && len(scope.foreignTablesOrZero().statements) != 0 {
+				err = scope.finishForeignStatements(err)
+			}
+			if scope != nil {
+				if hasForeign && !committed {
+					err = scope.discardForeignHoldPromotions(err)
+				} else {
+					scope.foreignTablesSlot.clearHoldPromotions()
+				}
+			}
+			// Old publication truth is independent of prospective CHAIN readmission.
+			if chain && hasForeign {
+				e.ReplacementMu.RLock()
+				chainFence = true
+				e.Mu.Lock()
+				if err == nil && next.Epoch() != e.Catalog.State.Epoch() {
+					err = ids.ErrCatalogReplaced
+				}
+				e.Mu.Unlock()
+			}
+		})
 	} else {
 		err = e.endPreflight(op)
 		// Replacement also fences SQL recovery commits of aborted blocks.
@@ -285,42 +331,26 @@ func (e *Engine) endAdmitted(
 			e.ReplacementMu.RUnlock()
 			chainFence = false
 		}
-		t.Mu.Unlock()
-		discardStatementStatsPortals(t)
-		cleanupErr := disposeSQLCursors(op.Context(), PayloadOf(t.Session).Cursors.endTransaction(ref), scope)
-		if chain {
-			e.ReplacementMu.RLock()
-			chainFence = true
-			e.Mu.Lock()
-			if cleanupErr == nil && next.Epoch() != e.Catalog.State.Epoch() {
-				cleanupErr = ids.ErrCatalogReplaced
+		ending = true
+		var cleanupErr error
+		t.Unlocked(func() {
+			discardStatementStatsPortals(t)
+			cleanupErr = disposeSQLCursors(op.Context(), PayloadOf(t.Session).Cursors.endTransaction(ref), scope)
+			if chain {
+				e.ReplacementMu.RLock()
+				chainFence = true
+				e.Mu.Lock()
+				if cleanupErr == nil && next.Epoch() != e.Catalog.State.Epoch() {
+					cleanupErr = ids.ErrCatalogReplaced
+				}
+				e.Mu.Unlock()
 			}
-			e.Mu.Unlock()
-		}
-		t.Mu.Lock()
+		})
 		if err == nil {
 			err = cleanupErr
 		}
 	}
-	if !committed {
-		op.AwaitShutdownCancellation()
-	}
-	if err != nil && scope != nil {
-		scope.AbortStatsPopulation()
-		t.Stats.Take(&scope.Stage.Stats)
-	}
-	if !committed && scope != nil && !scope.Finished && scope.TxRef == t.Ref {
-		e.Mu.Lock()
-		t.Catalog = e.discardWritesLocked(t.Ref, t.Ticket, scope.PendingCatalog(), scope.Stage.Rows, t.Writes, t.Catalog, scope.Stage.DiscardedHeaps)
-		e.Mu.Unlock()
-	}
-	old = t.Ticket
-	t.Ticket = nil
-	captureOwnerStatementStats(t, scope)
-	t.Session.Settings.FinishTransaction(committed)
-	e.endSerializable(t.Ref, committed)
-	clearTransaction(t, old, committed)
-	t.Session.RetireTransactionTimeout()
+	dispose(err)
 	if err != nil {
 		return EndResult{Committed: committed}, err
 	}

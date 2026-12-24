@@ -48,6 +48,7 @@ func (s *Session) functionCommand(ctx context.Context, input *Input) error {
 	var field session.ProtocolField
 	var transportErr error
 	if err == nil {
+		defer scope.FinishUnwound()
 		field, err = scope.CallProtocolFunction(input)
 		err = s.flushActiveNotices(scope, err, &transportErr)
 		s.refreshEncoding()

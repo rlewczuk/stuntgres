@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 )
 
 func (r *cursorRegistry) hasCurrentHold(ref ids.TxRef) bool {
@@ -191,30 +192,32 @@ func (s *StatementScope) materializeHeldCursor(c *sqlCursor) (err error) {
 		s.autoExp.frame = auto
 		s.run.invocation = auto.observation.Context(s.executionContext())
 	}
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		auto.pause()
 		if auto != nil {
 			auto.failed = auto.failed || err != nil
 		}
 		s.autoExp.frame, s.run.invocation = previousAuto, previousContext
 		s.autoExp.family = previousFamily
-	}()
+		return err
+	})
 	frame := c.stmtStats.frame
 	previousCounters := s.stmtStats.activateStatementCounters(frame)
 	defer s.stmtStats.restoreStatementCounters(frame, previousCounters)
 	var statsStart time.Time
 	if frame != nil {
 		statsStart = time.Now()
-		defer func() {
+		defer util.FinishDeferred(&err, func(err error) error {
 			if !statsStart.IsZero() {
 				frame.elapsed += time.Since(statsStart)
 			}
 			frame.failed = frame.failed || err != nil
-		}()
+			return err
+		})
 	}
 	c.admit(s)
 	authority := c.authority
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		c.state.Source.FlushDatabaseStatistics()
 		s.RoutineAuth = AuthorizationView{}
 		s.RoutineDependencies = nil
@@ -225,7 +228,8 @@ func (s *StatementScope) materializeHeldCursor(c *sqlCursor) (err error) {
 		if err != nil {
 			_ = c.failProducer(s.Op.Context())
 		}
-	}()
+		return err
+	})
 	if err = s.authorizeSQLCursor(c); err != nil {
 		return err
 	}
@@ -337,11 +341,12 @@ func (s *StatementScope) captureSQLCursorOutput(rows *exec.FinalRows, catalog ca
 }
 
 func (s *StatementScope) fetchHeldCursor(c *sqlCursor, fetch *parser.FetchCursor) (result Result, err error) {
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		if err != nil {
 			_ = c.failProducer(s.Op.Context())
 		}
-	}()
+		return err
+	})
 	var rows *exec.FinalRows
 	if !fetch.Move {
 		rows = exec.NewFinalRows(c.schema, 0)

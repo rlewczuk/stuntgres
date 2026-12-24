@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 )
 
 var (
@@ -178,7 +179,7 @@ func (c *CatalogCell) Root(ctx context.Context, index ids.OID) (*CatalogRoot, er
 
 func (c *CatalogCell) runFlight(ctx context.Context, pos int, flight *catalogRootFlight) (*CatalogRoot, error) {
 	var root *CatalogRoot
-	var err error
+	err := util.ErrUnwound // Waiters must not take a panicked build for a root.
 	defer func() {
 		flight.root, flight.err = root, err
 		c.mu.Lock()

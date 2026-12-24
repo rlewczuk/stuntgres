@@ -222,6 +222,7 @@ type statementOutcome struct {
 	messageResult error
 	result        error
 	worked        bool
+	published     bool // Finish installed the effects: a later failure cannot discard them.
 	control       controlOutcome
 	statsIdle     bool // Command admitted before any transaction owner.
 	statsCommand  bool // Once-only control/pre-owner completion authority.

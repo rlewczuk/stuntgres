@@ -159,3 +159,26 @@ func TestExecutionPauseUnconfiguredAllocations(t *testing.T) {
 		t.Fatal("unconfigured checkpoint allocations", allocations, bytes)
 	}
 }
+
+func TestExecutionPanic(t *testing.T) {
+	marker := &struct{ name string }{"checkpoint panic"}
+	reach := func(ctx context.Context, point string) (value any, err error) {
+		defer func() { value = recover() }()
+		return nil, ExecutionCheckpoint(ctx, point)
+	}
+	inactive := WithExecutionPause(context.Background(), NewExecutionPanic("work", marker))
+	active := ActivateExecutionPause(inactive)
+	for _, miss := range []struct {
+		ctx   context.Context
+		point string
+	}{{inactive, "work"}, {active, "other"}} {
+		if value, err := reach(miss.ctx, miss.point); value != nil || err != nil {
+			t.Fatal("unmatched checkpoint", value, err)
+		}
+	}
+	for range 2 {
+		if value, err := reach(active, "work"); value != any(marker) || err != nil {
+			t.Fatal("matching checkpoint", value, err)
+		}
+	}
+}

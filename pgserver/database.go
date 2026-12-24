@@ -132,7 +132,8 @@ func bootstrapExecute(ctx context.Context, e *core.Engine, sess *session.Session
 	if err != nil {
 		return op.CommandError(err)
 	}
-	defer func() { err = op.CommandError(scope.Finish(err)) }()
+	defer func() { err = op.CommandError(err) }()
+	defer scope.FinishDeferred(&err)
 	statements, err := parser.ParseWithOptions(source, options)
 	if err != nil {
 		return err

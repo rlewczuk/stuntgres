@@ -163,11 +163,11 @@ func ImportMaterializedSnapshotRow(
 		return nil, err
 	}
 	defer func() {
-		err = scope.Finish(err)
 		if err != nil {
 			rows = nil
 		}
 	}()
+	defer scope.FinishDeferred(&err)
 	if err = scope.Gate(s); err != nil {
 		return nil, err
 	}

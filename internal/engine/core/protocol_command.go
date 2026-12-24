@@ -101,6 +101,7 @@ func (e *Engine) SyncProtocolCycle(op *session.Operation, cycle *session.Protoco
 	state, ref := t.State, t.Ref
 	cycle.Active, cycle.Executed = false, false
 	t.Mu.Unlock()
+	defer s.FinishUnwound()
 	if state == session.TxImplicit {
 		_, err = e.endAdmitted(op, t, ref, true, restartNone, true, s.statementStart, s)
 		if err == nil {

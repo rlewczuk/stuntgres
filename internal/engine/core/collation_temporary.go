@@ -149,7 +149,7 @@ func (e *Engine) removeTemporaryNamespaceCandidate(
 	if err != nil {
 		return false, err
 	}
-	defer func() { err = scope.Finish(err) }()
+	defer scope.FinishDeferred(&err)
 	if err = scope.Gate(&parser.DropCollation{Mode: parser.DropCascade}); err != nil {
 		return false, err
 	}

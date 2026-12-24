@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 	"stuntgres/internal/xml"
 )
 
@@ -83,13 +84,14 @@ func (h *statementHost) xmlCursorMapping(
 	}
 	motionComplete := false
 	portal.running = true
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		portal.running = false
 		if err != nil && !motionComplete {
 			portal.state = protocolPortalFailed
 			_ = portal.releaseExecutor(ctx)
 		}
-	}()
+		return err
+	})
 	if _, _, err = s.startProtocolPortal(portal, nil, nil, CopyProtocolHooks{}); err != nil {
 		return value, err
 	}

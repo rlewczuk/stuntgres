@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 )
 
 const plIntoAction = "at SQL statement"
@@ -52,7 +53,7 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 			live = routineLive{}
 		}
 	}()
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		err = closePLCapture(result, err, failure)
 		// Transferred CTE modifiers still execute during demand and Close.
 		// Retire their command frame only after those owners have finished.
@@ -62,8 +63,8 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 			}
 		}
 		s.appendPLNoticeContext(noticeStart, origin)
-		err = restore(err)
-	}()
+		return restore(err)
+	})
 	s.sqlRoutineDemand().plPlanning = true
 	if err = s.AcquireRelation(checked.Query, true); err != nil {
 		return failure(err)

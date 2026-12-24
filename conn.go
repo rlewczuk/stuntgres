@@ -174,13 +174,23 @@ func (c *conn) request(ctx context.Context, query string, ast parser.Statement, 
 		err = c.terminalError(op.CommandError(err))
 		return
 	}
-	batch := false
+	batch, settled := false, false
 	defer func() {
+		if !settled { // The statement or its Finish panicked.
+			r.close()
+		}
+	}()
+	defer func() {
+		if interrupted := recover(); interrupted != nil {
+			scope.FinishUnwound()
+			panic(interrupted)
+		}
 		if batch {
 			err = scope.FinishMessage(err)
 		} else {
 			err = scope.Finish(err)
 		}
+		settled = true
 		err = c.terminalError(op.CommandError(err))
 		if err != nil && !batch {
 			r.close()

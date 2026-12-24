@@ -295,7 +295,7 @@ func (parent *StatementScope) executeSQLRoutine(in executeSQLRoutineInput) (valu
 	leavePolicy := parent.activateRoutineCommandPolicy(d, in.ConstantPlanning)
 	defer leavePolicy()
 	stats := parent.beginStatsFunction(e.Catalog.Domain.Ref(read.Epoch(), d.Address()), statsFunctionLanguage(d), in.ConstantPlanning)
-	defer func() { parent.endStatsFunction(stats, err == nil) }()
+	defer util.FinishDeferred(&err, func(err error) error { return parent.finishStatsFunction(stats, err) })
 	if d.Sepgsql != nil {
 		return parent.invokeSepgsql(d, in.Frame, in.ResultUsage)
 	}
@@ -491,7 +491,7 @@ func (s *StatementScope) executeSQLRoutineCommand(
 	if err != nil {
 		return value, err
 	}
-	defer func() { err = finishCommand(err) }()
+	defer util.FinishDeferred(&err, finishCommand)
 	r := s.sqlRoutineDemand()
 	r.definition, r.terminal = activation, terminal
 	r.name = d.Name()
@@ -517,7 +517,7 @@ func (s *StatementScope) executeSQLRoutineCommand(
 		if beginErr != nil {
 			return value, beginErr
 		}
-		defer func() { err = s.FinishEventCommand(previous, err) }()
+		defer util.FinishDeferred(&err, func(err error) error { return s.FinishEventCommand(previous, err) })
 	}
 	if program != nil {
 		if err = s.admitSQLRoutineCommand(d, program, index); err != nil {

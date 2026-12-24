@@ -54,6 +54,11 @@ because admission may remain held. `Observer.SelectSQLError` must not join a liv
 reader, perform socket I/O or reenter Session; the physical owner may consult
 EndRequested-gated native Check authority.
 
+A panic in a command passes through `Dispatch` with its original value after the
+statement was finished as failed and the operation released. No message is sent
+for it. A transport owner that recovers it may go on: after an extended message
+the session skips to Sync, otherwise it accepts the next command.
+
 ## Testing
 
 ```sh

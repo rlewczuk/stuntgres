@@ -18,6 +18,7 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 
 	"stuntgres/internal/sqlstate"
 )
@@ -170,6 +171,14 @@ func (e *Engine) Begin(op *session.Operation, options session.TxOptions) (ids.Tx
 	return ref, err
 }
 
+// drainUnwoundEnd is deferred around endAdmitted. An end that panicked leaves its
+// resources to this drain.
+func drainUnwoundEnd(t *session.TransactionOwner, op *session.Operation, ended *bool) {
+	if !*ended {
+		util.CleanUpUnwound(func() { _ = drainCursorCleanup(t, op.Context(), nil) })
+	}
+}
+
 func (e *Engine) Rollback(op *session.Operation, ref ids.TxRef) (EndResult, error) {
 	if err := e.transactionAdmission(op); err != nil {
 		return EndResult{}, err
@@ -181,7 +190,10 @@ func (e *Engine) Rollback(op *session.Operation, ref ids.TxRef) (EndResult, erro
 	defer t.Admission.Unlock()
 	defer statsIdle(op.Session, false)
 	op.SnapshotNoticeThreshold()
+	ended := false
+	defer drainUnwoundEnd(t, op, &ended)
 	result, err := e.endAdmitted(op, t, ref, false, restartNone, false, time.Time{}, nil)
+	ended = true
 	if cleanupErr := drainCursorCleanupReporting(t, op.Context(), nil, op); err == nil {
 		err = cleanupErr
 	}
@@ -199,7 +211,10 @@ func (e *Engine) Commit(op *session.Operation, ref ids.TxRef) (EndResult, error)
 	}
 	defer t.Admission.Unlock()
 	defer statsIdle(op.Session, false)
+	ended := false
+	defer drainUnwoundEnd(t, op, &ended)
 	result, err := e.endAdmitted(op, t, ref, true, restartNone, false, time.Time{}, nil)
+	ended = true
 	if cleanupErr := drainCursorCleanup(t, op.Context(), nil); err == nil {
 		err = cleanupErr
 	}
@@ -490,7 +505,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 	admission, admitErr := s.admitStatementExecution(stmt, count, importFrame)
 	if admission.eventStarted {
 		previousEvent := admission.previousEvent
-		defer func() { err = s.FinishEventCommand(previousEvent, err) }()
+		defer util.FinishDeferred(&err, func(err error) error { return s.FinishEventCommand(previousEvent, err) })
 	}
 	if admission.handled {
 		return admission.result, admitErr
@@ -789,6 +804,15 @@ func drainCursorCleanupReporting(t *session.TransactionOwner, ctx context.Contex
 	cursors, failures, participants := x.cursorCleanup, x.cursorFailure, x.foreign.TakeCleanup()
 	x.cursorCleanup, x.cursorFailure = nil, nil
 	t.Mu.Unlock()
+	unwound := true
+	defer func() {
+		if unwound {
+			util.CleanUpUnwound(
+				func() { _ = cleanupSQLCursors(ctx, failures, scope, true) },
+				func() { _ = fdw.Rollback(ctx, participants) },
+			)
+		}
+	}()
 	wire := scope != nil && (scope.protocolOrZero().command || scope.protocolOrZero().simple)
 	var err error
 	cleanup := func() error {
@@ -810,6 +834,7 @@ func drainCursorCleanupReporting(t *session.TransactionOwner, ctx context.Contex
 	if failure := fdw.RollbackReporting(ctx, participants, emit); err == nil {
 		err = failure
 	}
+	unwound = false
 	if PayloadOf(t.Session).PreparedSQL == nil {
 		return err
 	}

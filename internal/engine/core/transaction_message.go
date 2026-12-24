@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/util"
 	"time"
 )
 
@@ -85,6 +86,32 @@ func (s *StatementScope) FinishMessage(err error) error {
 	if !s.ownsMessageScope() {
 		return errors.New("stuntgres: stale message admission")
 	}
+	t := s.Owner
+	s.outcome.messageResult = util.ErrUnwound
+	defer func() {
+		// Every part of the end settles itself when it panics. Only the message
+		// itself is left to release.
+		if s.outcome.messageResult != nil {
+			// The message's own commit can fail after its last statement finished.
+			s.releaseSlotsAfterError()
+		}
+		t.Mu.Lock()
+		t.RetainedMessage = false
+		finishNotificationBoundary(t)
+		t.Mu.Unlock()
+		s.Op.Session.Mu.Lock()
+		s.Op.SQLFinished = true
+		s.Op.Session.Mu.Unlock()
+		s.outcome.messageEnded = true
+		statsIdle(t.Session, false)
+		t.Admission.Unlock()
+	}()
+	err = s.endMessage(err)
+	s.outcome.messageResult = err
+	return err
+}
+
+func (s *StatementScope) endMessage(err error) error {
 	if !s.Finished {
 		err = s.Finish(err)
 	}
@@ -106,23 +133,9 @@ func (s *StatementScope) FinishMessage(err error) error {
 			err = endErr
 		}
 	}
-	if err != nil {
-		// The message's own commit can fail after its last statement finished.
-		s.releaseSlotsAfterError()
-	}
-	t.Mu.Lock()
-	t.RetainedMessage = false
-	finishNotificationBoundary(t)
-	t.Mu.Unlock()
-	s.Op.Session.Mu.Lock()
-	s.Op.SQLFinished = true
-	s.Op.Session.Mu.Unlock()
-	s.outcome.messageEnded = true
-	s.outcome.messageResult = err
-	statsIdle(t.Session, false)
-	t.Admission.Unlock()
 	return err
 }
+
 func (s *StatementScope) ownsMessageScope() bool {
 	if s.Op == nil || s.Op.Self != s.Op || s.Op.Session == nil || s.Owner != s.Op.Session.Transactions {
 		return false

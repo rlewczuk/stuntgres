@@ -22,6 +22,7 @@ type fdwSQLWriter struct {
 	orderedScans                                                                 bool
 	truncateGroups                                                               []int
 	writeHook                                                                    func(context.Context, string) error
+	markHook                                                                     func(call string) // After an owner savepoint call or a rollback.
 	rewrite                                                                      func(stuntgres.ForeignRow) (stuntgres.ForeignRow, bool)
 	resultHook                                                                   func(stuntgres.ForeignRow) stuntgres.ForeignRow
 	batchHook                                                                    func([]stuntgres.ForeignRow) []stuntgres.ForeignRow
@@ -96,28 +97,34 @@ func (t *fdwWriterTransaction) BeginStatement(ctx context.Context) error {
 	t.writer.statementBegins++
 	t.statement++
 	t.statementName = "writer_statement_" + strconv.FormatUint(t.statement, 10)
-	return t.Savepoint(ctx, t.statementName)
+	return t.command(ctx, "SAVEPOINT "+fdwQuote(t.statementName))
 }
 func (t *fdwWriterTransaction) EndStatement(ctx context.Context, success bool) error {
 	t.writer.statementEnds++
 	if !success {
-		if err := t.RollbackTo(ctx, t.statementName); err != nil {
+		if err := t.command(ctx, "ROLLBACK TO "+fdwQuote(t.statementName)); err != nil {
 			return err
 		}
 	}
-	if err := t.Release(ctx, t.statementName); err != nil {
+	if err := t.command(ctx, "RELEASE "+fdwQuote(t.statementName)); err != nil {
 		return err
 	}
 	return t.writer.writeCall(ctx, "EndStatement")
 }
 func (t *fdwWriterTransaction) Savepoint(ctx context.Context, name string) error {
-	return t.command(ctx, "SAVEPOINT "+fdwQuote(name))
+	return t.mark("Savepoint", t.command(ctx, "SAVEPOINT "+fdwQuote(name)))
 }
 func (t *fdwWriterTransaction) RollbackTo(ctx context.Context, name string) error {
-	return t.command(ctx, "ROLLBACK TO "+fdwQuote(name))
+	return t.mark("RollbackTo", t.command(ctx, "ROLLBACK TO "+fdwQuote(name)))
 }
 func (t *fdwWriterTransaction) Release(ctx context.Context, name string) error {
-	return t.command(ctx, "RELEASE "+fdwQuote(name))
+	return t.mark("Release", t.command(ctx, "RELEASE "+fdwQuote(name)))
+}
+func (t *fdwWriterTransaction) mark(call string, err error) error {
+	if t.writer.markHook != nil {
+		t.writer.markHook(call)
+	}
+	return err
 }
 func (t *fdwWriterTransaction) Commit(ctx context.Context) error {
 	if err := t.writer.writeCall(ctx, "Commit"); err != nil {
@@ -148,7 +155,7 @@ func (t *fdwWriterTransaction) Rollback(ctx context.Context) error {
 	if closeErr := t.pool.Close(); err == nil {
 		err = closeErr
 	}
-	return err
+	return t.mark("Rollback", err)
 }
 func fdwWriterTx(r stuntgres.ForeignRequest) (*fdwWriterTransaction, error) {
 	tx, ok := r.Transaction.(*fdwWriterTransaction)

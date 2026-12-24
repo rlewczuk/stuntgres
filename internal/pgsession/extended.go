@@ -16,9 +16,16 @@ func (s *Session) extendedCommand(ctx context.Context, message Message) (transpo
 		}
 	}
 	defer release()
+	// Only success leaves recovery: after an error or a panic the messages up to
+	// Sync are skipped.
+	s.state = protocolRecovery
+	defer func() {
+		if s.state != protocolExtended {
+			s.state = protocolRecovery // COPY has its own states.
+		}
+	}()
 	op, _, err := s.session.AcquireCommand(ctx)
 	if err != nil {
-		s.state = protocolRecovery
 		return s.WriteSQLError(ctx, "", err)
 	}
 	defer op.Done()
@@ -26,9 +33,9 @@ func (s *Session) extendedCommand(ctx context.Context, message Message) (transpo
 	input := Input{Body: message.Body, Encoding: s.codec.policy(), Ctx: ctx}
 	scope, err := s.engine.StartProtocolCommand(op, s.cycle)
 	if err != nil {
-		s.state = protocolRecovery
 		return s.WriteSQLError(ctx, "", op.CommandError(err))
 	}
+	defer scope.FinishUnwound()
 	var provenance session.ProtocolContext
 	var stepName string // statement or portal name, for query.log
 	var stepTarget byte // Describe/Close subtype, for query.log
@@ -208,7 +215,6 @@ func (s *Session) extendedCommand(ctx context.Context, message Message) (transpo
 		}
 	}
 	if err != nil {
-		s.state = protocolRecovery
 		if e := s.writeContextError(ctx, provenance, err); e != nil {
 			return e
 		}

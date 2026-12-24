@@ -159,9 +159,8 @@ func (s *StatementScope) executeSavepoint(control *parser.SavepointControl, coun
 		action = fdw.ReleaseMark
 	}
 	s.ReleaseReplacementRead()
-	t.Mu.Unlock()
-	hookErr := foreignSavepoint(t, s.Op.Context(), action, mark.Serial)
-	t.Mu.Lock()
+	var hookErr error
+	t.Unlocked(func() { hookErr = foreignSavepoint(t, s.Op.Context(), action, mark.Serial) })
 	if hookErr != nil {
 		return Result{}, hookErr
 	}

@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 )
 
 // MergeInput is one MERGE execution: the captured target Source and query
@@ -61,7 +62,7 @@ func ExecuteMerge(h Host, in MergeInput) (outcome Outcome, err error) {
 			return Outcome{}, err
 		}
 	}
-	defer func() {
+	defer util.FinishDeferred(&err, func(failure error) error {
 		for _, event := range [...]stored.TriggerEvent{stored.TriggerDelete, stored.TriggerUpdate, stored.TriggerInsert} {
 			if events&event == 0 {
 				continue
@@ -70,9 +71,10 @@ func ExecuteMerge(h Host, in MergeInput) (outcome Outcome, err error) {
 			if event == stored.TriggerUpdate {
 				binding.Targets = b.Merge.UpdateTargets
 			}
-			CompleteAfterStatement(h, binding, event, &outcome, &err)
+			CompleteAfterStatement(h, binding, event, &outcome, &failure)
 		}
-	}()
+		return failure
+	})
 	unique, err := BindUniqueWrite(h, b.Ref)
 	if err != nil {
 		return Outcome{}, err

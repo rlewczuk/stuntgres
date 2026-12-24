@@ -50,14 +50,7 @@ func (e *Engine) checkTransactionConstraints(s *StatementScope) error {
 			return err
 		}
 	}
-	t := s.Owner
-	t.Mu.Lock()
-	defer t.Mu.Unlock()
-	catalog := t.Catalog
-	if s.Catalog != nil {
-		catalog = s.Catalog
-	}
-	return s.mergeSegmentOwnerHeld(catalog)
+	return s.mergeSegment()
 }
 
 // EndLockOwner retires dirty exclusion visibility, then releases the ticket's

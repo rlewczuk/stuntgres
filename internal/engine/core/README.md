@@ -187,6 +187,9 @@ checks live operation, immutable transaction reference, inputs and catalog epoch
 Retained cursors/portals use each current request's context and release scoped
 contexts between pulls; workers own private state and are joined before cleanup.
 
+Code that holds `TransactionOwner.Mu` calls a provider only through
+`TransactionOwner.Unlocked`, which takes the mutex again when the callback panics.
+
 Each function's name declares its `Engine.Mu` contract (see `…Locked`, `…AndUnlock`, `…Relock` and lock bracket in the glossary). `internal/engine/lockcheck` verifies every function under `internal/engine` path by path against its own contract; its `legacy` table lists the names that are not yet honest and may only shrink. A new function that releases a lock it was entered with needs the suffix, not a table entry.
 
 ## Row mutation

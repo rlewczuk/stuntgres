@@ -18,6 +18,7 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 )
 
 type protocolPortalState uint8
@@ -166,7 +167,7 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 	p := newProtocolPortal(*entry, s.TxRef)
 	p.Birth, p.context, p.columns = births.ordinal, out, entry.Description.Results
 	r.Bind(name, &p.PreparedBinding)
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		if err == nil {
 			err = s.sessionPublishPreflight()
 		}
@@ -181,7 +182,8 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 			_ = s.protocolTerminalIO(func() error { return p.close(s.Op.Context()) })
 			r.RemoveBinding(name)
 		}
-	}()
+		return err
+	})
 	importer := func(ctx context.Context, formal analyze.ParameterInfo, frame []sqltype.Value, env sqltype.InputEnvironment) error {
 		if xmlInput, ok := env.XMLInput.(session.XMLInput); ok {
 			env.XMLInput = xmlInput.WithPortal(name)
@@ -479,12 +481,13 @@ func (s *StatementScope) executeProtocolPortal(
 	}
 	p.running = true
 	defer func() { p.running = false }()
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		if err != nil {
 			p.state = protocolPortalFailed
 			_ = s.protocolTerminalIO(func() error { return p.releaseExecutor(s.Op.Context()) })
 		}
-	}()
+		return err
+	})
 	if p.state == protocolPortalExhausted {
 		out.CommandTag = p.completionTag(0)
 		return out, nil
@@ -496,7 +499,10 @@ func (s *StatementScope) executeProtocolPortal(
 		return out, nil
 	}
 	act := p.portalObservation.activate(s)
-	defer func() { p.portalObservation.suspend(s, act, err != nil) }()
+	defer util.FinishDeferred(&err, func(err error) error {
+		p.portalObservation.suspend(s, act, err != nil)
+		return err
+	})
 	var values []sqltype.Value
 	var catalog catalog.Read
 	if p.producer != nil {

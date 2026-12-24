@@ -16,6 +16,7 @@ import (
 	"stuntgres/internal/sqltype"
 
 	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/util"
 )
 
 // Admission, not a second mutex hierarchy, protects the one session registry.
@@ -195,7 +196,14 @@ func disposeSQLCursors(ctx context.Context, cursors []*sqlCursor, scope *Stateme
 
 func cleanupSQLCursors(ctx context.Context, cursors []*sqlCursor, scope *StatementScope, producerFailure bool) error {
 	var failure error
-	for _, cursor := range cursors {
+	next := 0
+	defer func() {
+		if next < len(cursors) { // This one panicked: clean up the others.
+			util.CleanUpUnwound(func() { _ = cleanupSQLCursors(ctx, cursors[next+1:], scope, producerFailure) })
+		}
+	}()
+	for ; next < len(cursors); next++ {
+		cursor := cursors[next]
 		if scope != nil {
 			scope.captureStatementStatsTerminal(cursor.stmtStats.frame)
 			cursor.deferAutoExplain = true
@@ -474,10 +482,13 @@ func (s *StatementScope) fetchCursorPortal(c *sqlCursor, fetch *parser.FetchCurs
 		return s.fetchHeldCursor(c, fetch)
 	}
 	act := c.portalObservation.activate(s)
-	defer func() { c.portalObservation.suspend(s, act, err != nil) }()
+	defer util.FinishDeferred(&err, func(err error) error {
+		c.portalObservation.suspend(s, act, err != nil)
+		return err
+	})
 	// Live movement restrictions use the effective direction in the shared owner.
 	c.admit(s)
-	defer func() {
+	defer util.FinishDeferred(&err, func(err error) error {
 		c.state.Source.FlushDatabaseStatistics()
 		s.RoutineAuth = AuthorizationView{}
 		s.RoutineDependencies = nil
@@ -488,7 +499,8 @@ func (s *StatementScope) fetchCursorPortal(c *sqlCursor, fetch *parser.FetchCurs
 		c.state.DetachRoutineInitialization()
 		c.authority.RoutineInitialization = exec.RoutineInitialization{}
 		c.authority.RoutineCatalog = catalog.Read{}
-	}()
+		return err
+	})
 	if err := s.authorizeSQLCursor(c); err != nil {
 		return Result{}, err
 	}

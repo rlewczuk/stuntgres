@@ -2193,6 +2193,26 @@ rechecked on held execution. Captured rows own detached progress and catalog
 facts; later origin changes or native replacement do not rewrite retained rows.
 
 
+## Panics in callbacks
+
+A panic in application code that a statement calls (a host language function, a
+foreign-data wrapper, a COPY reader or writer) reaches the caller of that
+statement, COPY or `Commit` with its original value. Before that the statement
+fails like any other: it stores nothing, an explicit transaction is aborted until
+`ROLLBACK` or `ROLLBACK TO`, a panic during `COMMIT` rolls the transaction back,
+and an open cursor that panicked cannot be run again. No provider callback is
+repeated; a foreign transaction gets at most one rollback. The driver connection
+remains reusable unless its session independently ended.
+
+What happens to it then depends on the `database/sql` call that panicked:
+
+- `Exec` of `*sql.DB`, `*sql.Conn` and `*sql.Tx` keeps the connection.
+- `Conn.Raw` closes the `*sql.Conn` with `driver.ErrBadConn`: its session, open
+  transaction and temporary tables are lost. A callback that recovers the panic
+  itself keeps them. `CopyFrom` and `CopyTo` do this for you.
+- `Query`, `Exec` of a `*sql.Stmt`, `Tx.Commit` and `Tx.Rollback` never return the
+  connection to the pool, and `Conn.Close` waits for ever.
+
 ## COPY
 
 `stuntgres.CopyFrom(ctx, conn, "COPY t FROM STDIN ...", reader)` and
@@ -2204,12 +2224,8 @@ but reports no result. Read/Write callbacks must not use the same `*sql.Conn`.
 Ordinary `Exec`/`Query` of COPY fails with 0A000, and file/program endpoints are
 not available.
 
-Callback panics preserve their original value, including an `EndForeignInsert`
-panic raised during terminal completion rather than stream execution. The native
-COPY boundary completes the original scope's failed cleanup before rethrowing:
-no success result or publication, no replay of the ended terminal callback,
-and no retained COPY reservation or implicit transaction. The borrowed physical
-connection remains reusable unless its session independently ended.
+A panic in a callback fails COPY as it fails every statement: see
+[Panics in callbacks](#panics-in-callbacks).
 
 Text/CSV reader and writer bytes use `client_encoding` unless an explicit
 `ENCODING` selects a separate file encoding; the SQL statement itself remains

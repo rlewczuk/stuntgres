@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 )
 
 // plTriggerRelation resolves the firing relation's row type and names for
@@ -50,7 +51,7 @@ func (s *StatementScope) invokePLTrigger(
 	}
 	defer s.pushPLDiagnostic(diagnosticIdentity)()
 	stats := s.beginStatsFunction(read.CatalogOwner().Domain.Ref(read.Epoch(), d.Address()), statsFunctionLanguage(d), false)
-	defer func() { s.endStatsFunction(stats, err == nil) }()
+	defer util.FinishDeferred(&err, func(err error) error { return s.finishStatsFunction(stats, err) })
 	interval := s.autoExp.beginTriggerInterval(trigger.OID, trigger.Name, relation.Name())
 	defer interval.end()
 	if err := s.refreshPLPresentation(); err != nil {

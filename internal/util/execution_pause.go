@@ -19,10 +19,19 @@ type ExecutionPause struct {
 	released chan struct{}
 	entered  bool
 	resumed  bool
+	panics   any
 }
 
 func NewExecutionPause(point string) *ExecutionPause {
 	return &ExecutionPause{point: point, admitted: make(chan struct{}), released: make(chan struct{})}
+}
+
+// NewExecutionPanic panics with value, which must not be nil, at every matching
+// checkpoint instead of suspending. It stands in for failing callback code.
+func NewExecutionPanic(point string, value any) *ExecutionPause {
+	p := NewExecutionPause(point)
+	p.panics = value
+	return p
 }
 
 func WithExecutionPause(ctx context.Context, pause *ExecutionPause) context.Context {
@@ -107,6 +116,9 @@ func ExecutionCheckpoint(ctx context.Context, point string) error {
 	p, _ := ctx.Value(executionPauseKey{}).(*ExecutionPause)
 	if p == nil || p.point != point {
 		return nil
+	}
+	if p.panics != nil {
+		panic(p.panics)
 	}
 	p.mu.Lock()
 	if p.resumed {

@@ -194,6 +194,7 @@ func (e *Engine) repairRemappedGenerationsRelock(
 	if err != nil {
 		return err
 	}
+	defer scope.FinishUnwound()
 	stmt := &parser.Insert{}
 	err = scope.Gate(stmt)
 	var auth AuthorizationView

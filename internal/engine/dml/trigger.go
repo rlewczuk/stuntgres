@@ -210,8 +210,13 @@ func enterMutationStatement(h Host, b analyze.Binding, event stored.TriggerEvent
 }
 
 // CompleteAfterStatement qualifies statement conditions at producer exhaustion,
-// without draining the shared query's row or statement bodies.
+// without draining the shared query's row or statement bodies. Writers defer it
+// directly: while a panic unwinds nothing has set *failure, and a WHEN must not
+// run then, so it only lets the panic go on.
 func CompleteAfterStatement(h Host, b analyze.Binding, event stored.TriggerEvent, outcome *Outcome, failure *error) {
+	if interrupted := recover(); interrupted != nil {
+		panic(interrupted)
+	}
 	if *failure != nil {
 		return
 	}

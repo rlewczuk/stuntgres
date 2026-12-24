@@ -88,53 +88,12 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 		return err
 	}
 	t.Mu.Lock()
-	err := t.PrepareRefusal(control.GID, PayloadOf(t.Session).Cursors.hasCurrentHold(ref), ownerForeignParticipation(t))
-	var entry *session.TwoPhaseTransaction
-	var phase *session.TwoPhasePublish
-	if err == nil {
-		auth, authErr := OperationAuthorization(s.Op)
-		err = authErr
-		if err == nil {
-			entry = t.TwoPhaseEntry(control.GID, ref, auth.State.CurrentUser, s.Op.Session.DatabaseName, time.Now().UTC().Truncate(time.Microsecond))
-			e.Mu.Lock()
-			e.twoPhase.ReserveLocked()
-			e.Mu.Unlock()
-			s.attachTransactionLocked()
-			t.Mu.Unlock()
-			err = e.Locks.CheckTwoPhaseAdvisory(entry.Ticket)
-			floorInstalled := false
-			if err == nil {
-				t.Mu.Lock()
-				floorInstalled = e.enterTerminalCanonicalXIDs(t)
-				t.Mu.Unlock()
-				err = e.checkTransactionConstraints(s)
-			}
-			t.Mu.Lock()
-			if floorInstalled {
-				e.setCanonicalXIDFloor(t, 0)
-			}
-			if err == nil {
-				// Settlement may have replaced complete maps and the journal.
-				entry.Writes, entry.Deletes, entry.Catalog, entry.Stats = t.Writes, t.Deletes, t.Catalog, t.Stats
-				entry.GinRevision = t.GinRevision
-				entry.Roots, entry.Frontier = t.Roots, t.Frontier
-				phase = &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t}
-				t.Mu.Unlock()
-				err = e.publishTransaction(
-					s.Op,
-					ref,
-					entry.Writes,
-					entry.Deletes,
-					entry.Catalog,
-					s.CatalogAuthority,
-					phase,
-					s,
-				)
-				t.Mu.Lock()
-			}
+	floorInstalled, settled := false, false
+	fail := func() {
+		settled = true
+		if floorInstalled {
+			e.setCanonicalXIDFloor(t, 0)
 		}
-	}
-	if err != nil {
 		s.Op.AwaitShutdownCancellation()
 		s.AbortStatsPopulation()
 		t.Stats.Take(&s.Stage.Stats)
@@ -149,8 +108,63 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 		t.Session.Settings.FinishTransaction(false)
 		t.Mu.Unlock()
 		e.EndLockOwner(ticket)
+	}
+	defer func() {
+		if !settled { // A trigger or an index expression panicked.
+			fail()
+		}
+	}()
+	err := t.PrepareRefusal(control.GID, PayloadOf(t.Session).Cursors.hasCurrentHold(ref), ownerForeignParticipation(t))
+	var entry *session.TwoPhaseTransaction
+	var phase *session.TwoPhasePublish
+	if err == nil {
+		auth, authErr := OperationAuthorization(s.Op)
+		err = authErr
+		if err == nil {
+			entry = t.TwoPhaseEntry(control.GID, ref, auth.State.CurrentUser, s.Op.Session.DatabaseName, time.Now().UTC().Truncate(time.Microsecond))
+			e.Mu.Lock()
+			e.twoPhase.ReserveLocked()
+			e.Mu.Unlock()
+			s.attachTransactionLocked()
+			t.Unlocked(func() {
+				err = e.Locks.CheckTwoPhaseAdvisory(entry.Ticket)
+				if err == nil {
+					t.Mu.Lock()
+					floorInstalled = e.enterTerminalCanonicalXIDs(t)
+					t.Mu.Unlock()
+					err = e.checkTransactionConstraints(s)
+				}
+			})
+			if floorInstalled {
+				e.setCanonicalXIDFloor(t, 0)
+				floorInstalled = false
+			}
+			if err == nil {
+				// Settlement may have replaced complete maps and the journal.
+				entry.Writes, entry.Deletes, entry.Catalog, entry.Stats = t.Writes, t.Deletes, t.Catalog, t.Stats
+				entry.GinRevision = t.GinRevision
+				entry.Roots, entry.Frontier = t.Roots, t.Frontier
+				phase = &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t}
+				t.Unlocked(func() {
+					err = e.publishTransaction(
+						s.Op,
+						ref,
+						entry.Writes,
+						entry.Deletes,
+						entry.Catalog,
+						s.CatalogAuthority,
+						phase,
+						s,
+					)
+				})
+			}
+		}
+	}
+	if err != nil {
+		fail()
 		return err
 	}
+	settled = true
 	t.Session.Settings.FinishTransaction(true)
 	t.Mu.Unlock()
 	if len(phase.TemporaryReservations) != 0 {
@@ -186,6 +200,14 @@ func (e *Engine) completeTwoPhase(op *session.Operation, gid string, commit bool
 	if err != nil {
 		return err
 	}
+	claimed := true
+	defer func() {
+		if claimed { // Not finished, or the publication panicked.
+			e.Mu.Lock()
+			e.twoPhase.ReleaseLocked(entry)
+			e.Mu.Unlock()
+		}
+	}()
 	if commit {
 		err = e.publishTransaction(op, captured.Ref, captured.Writes, captured.Deletes, captured.Catalog, nil, &session.TwoPhasePublish{Entry: entry}, nil)
 	} else {
@@ -213,11 +235,9 @@ func (e *Engine) completeTwoPhase(op *session.Operation, gid string, commit bool
 		e.Mu.Unlock()
 	}
 	if err != nil {
-		e.Mu.Lock()
-		e.twoPhase.ReleaseLocked(entry)
-		e.Mu.Unlock()
 		return err
 	}
+	claimed = false
 	// REL_18_6 FinishPreparedTransaction calls AtEOXact_PgStat after removing
 	// the prepared entry. Only this successful claimed completion resolves the
 	// original outcome; the admitted finisher command records its own outcome.

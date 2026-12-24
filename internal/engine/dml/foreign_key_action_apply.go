@@ -20,6 +20,7 @@ import (
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 )
 
 // planForeignKeyAction is job's cached SET/CASCADE plan for the event's
@@ -219,13 +220,14 @@ func applyForeignKeyAction(
 	if err := RegisterAfterStatement(h, binding, statementEvent); err != nil {
 		return err
 	}
-	defer func() {
+	defer util.FinishDeferred(&failure, func(failure error) error {
 		if failure == nil {
 			if err := h.CompleteAfterStatement(ref, statementEvent); err != nil {
 				failure = foreignKeyActionError(h, err, job, event, action, view)
 			}
 		}
-	}()
+		return failure
+	})
 	if job.partition == nil {
 		return applyForeignKeyActionRows(ctx, h, auth, ownerAuth, job, ref, event, action, plan, nil)
 	}

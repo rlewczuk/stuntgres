@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/util"
 )
 
 // invokeNativeTrigger borrows row slots for one admitted invocation. It enters
@@ -38,7 +39,7 @@ func (s *StatementScope) invokeNativeTrigger(
 	leavePolicy := s.activateRoutineCommandPolicy(d, false)
 	defer leavePolicy()
 	stats := s.beginStatsFunction(p.Procedure, statsFunctionLanguage(d), false)
-	defer func() { s.endStatsFunction(stats, err == nil) }()
+	defer util.FinishDeferred(&err, func(err error) error { return s.finishStatsFunction(stats, err) })
 	interval := s.autoExp.beginTriggerInterval(p.OID, p.Name, relation.Name())
 	defer interval.end()
 	return nativetrig.Invoke(s.WriteHost(), d, relation, p, event, next, old, targets)

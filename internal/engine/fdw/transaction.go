@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/session"
 
 	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/util"
 )
 
 // Transaction is the transaction owner's FDW state, held in the owner's
@@ -98,14 +99,23 @@ func BeginParticipant(
 			_ = tx.Rollback(context.WithoutCancel(ctx))
 			return nil, errors.New("stuntgres: foreign savepoint capability has no implementation")
 		}
+		replayed := false
+		defer func() {
+			if !replayed {
+				util.CleanUpUnwound(func() { _ = tx.Rollback(context.WithoutCancel(ctx)) })
+			}
+		}()
 		for _, mark := range marks {
-			if err := sp.Savepoint(ctx, MarkName(mark.Serial)); err != nil {
+			err := sp.Savepoint(ctx, MarkName(mark.Serial))
+			replayed = err != nil
+			if err != nil {
 				if !policy.StockPostgres {
 					_ = tx.Rollback(context.WithoutCancel(ctx))
 				}
 				return nil, exec.ForeignCallbackError(err)
 			}
 		}
+		replayed = true
 	}
 	return &Participant{Key: key, Tx: tx, Capabilities: capabilities, policy: policy}, nil
 }
@@ -148,10 +158,21 @@ func (p *Participant) BeginStatement(ctx context.Context) error {
 // EndStatements ends the statement in each open participant, reporting
 // success while primary is nil. On failure stock has already discarded the
 // lease; a generic participant rolls back once. The error becomes primary
-// only when primary is nil. Cancellation of ctx is ignored.
+// only when primary is nil. Cancellation of ctx is ignored. A participant that
+// panics rolls back once, and the statement fails in the later ones.
 func EndStatements(ctx context.Context, participants []*Participant, primary error) error {
 	ctx = catalog.WithoutExternalSQLContext(context.WithoutCancel(ctx))
-	for _, p := range participants {
+	next := 0
+	defer func() {
+		if next < len(participants) {
+			util.CleanUpUnwound(
+				func() { _ = settle(ctx, participants[next:next+1], settleRollbackAfterMarkFailure, "", nil) },
+				func() { _ = EndStatements(ctx, participants[next+1:], util.ErrUnwound) },
+			)
+		}
+	}()
+	for ; next < len(participants); next++ {
+		p := participants[next]
 		if p.Closed {
 			continue
 		}
@@ -238,14 +259,22 @@ func (f *Transaction) TakeCleanup() []*Participant {
 
 // Commit rejects lost stock before settling any link. A failed Commit callback
 // has an unknown outcome: it is never retried or compensated, and the rest
-// roll back.
+// roll back, also when it panics.
 func (f *Transaction) Commit(ctx context.Context) error {
 	for _, p := range f.participants {
 		if p.lost {
 			return p.lossError()
 		}
 	}
-	if err := settle(ctx, f.participants, settleCommit, "", nil); err != nil {
+	unwound := true
+	defer func() {
+		if unwound {
+			util.CleanUpUnwound(func() { _ = Rollback(ctx, f.participants) })
+		}
+	}()
+	err := settle(ctx, f.participants, settleCommit, "", nil)
+	unwound = false
+	if err != nil {
 		_ = Rollback(ctx, f.participants)
 		return exec.ForeignCallbackError(err)
 	}
@@ -275,7 +304,8 @@ const (
 )
 
 // Savepoint applies action to an owner mark in every participant. If a
-// callback fails, roll back all participants after the callbacks have joined.
+// callback fails or panics, roll back all participants after the callbacks have
+// joined.
 func (f *Transaction) Savepoint(ctx context.Context, action SettlementAction, id uint64) error {
 	if !f.HasParticipants() {
 		return nil
@@ -292,7 +322,15 @@ func (f *Transaction) Savepoint(ctx context.Context, action SettlementAction, id
 			return sqlstate.New("0A000", "foreign transaction does not support savepoints")
 		}
 	}
-	if err := settle(ctx, f.participants, action, MarkName(id), nil); err != nil {
+	unwound := true
+	defer func() {
+		if unwound {
+			util.CleanUpUnwound(func() { _ = settle(ctx, f.participants, settleRollbackAfterMarkFailure, "", nil) })
+		}
+	}()
+	err := settle(ctx, f.participants, action, MarkName(id), nil)
+	unwound = false
+	if err != nil {
 		_ = settle(ctx, f.participants, settleRollbackAfterMarkFailure, "", nil)
 		return exec.ForeignCallbackError(err)
 	}
@@ -302,6 +340,7 @@ func (f *Transaction) Savepoint(ctx context.Context, action SettlementAction, id
 // settle is called under owner admission, with no publication locks. Only
 // opted-in stock links are dispatched asynchronously. The owner alone records
 // terminal attempts and lost links; workers own only their callback and result slot.
+// If a callback panics, the workers join and a rollback still visits the later links.
 func settle(ctx context.Context, participants []*Participant, action SettlementAction, name string, emit func(sqlstate.Error)) error {
 	ctx = catalog.WithoutExternalSQLContext(ctx)
 	rollback := action == settleRollback || action == settleRollbackAfterMarkFailure
@@ -313,7 +352,25 @@ func settle(ctx context.Context, participants []*Participant, action SettlementA
 	var firstWorker int
 	var first error
 	firstAt := len(participants)
+	next, dispatched := 0, false
+	defer func() {
+		if !dispatched {
+			util.CleanUpUnwound(
+				func() {
+					if group != nil {
+						group.Wait()
+					}
+				},
+				func() {
+					if rollback {
+						_ = settle(ctx, participants[next+1:], action, name, emit)
+					}
+				},
+			)
+		}
+	}()
 	for i, p := range participants {
+		next = i
 		if terminal {
 			if p.Closed {
 				continue
@@ -362,6 +419,7 @@ func settle(ctx context.Context, participants []*Participant, action SettlementA
 			}
 		}
 	}
+	dispatched = true
 	if group != nil {
 		group.Wait()
 		for j, err := range pending {

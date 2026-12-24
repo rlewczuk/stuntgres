@@ -19,6 +19,9 @@ import (
 	"stuntgres/internal/util"
 )
 
+// Finish publishes or discards the statement and releases what it holds. Its
+// callbacks (triggers, index expressions, held cursors, providers) can panic:
+// Finish then ends the statement as failed before the panic leaves it.
 func (s *StatementScope) Finish(err error) (result error) {
 	if s == nil || s.self != s {
 		return errors.New("stuntgres: foreign or missing statement scope")
@@ -29,6 +32,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 		return s.outcome.result
 	}
 	s.Op.AwaitShutdownCancellation()
+	result = util.ErrUnwound // Unless a return replaces it.
 	defer func() { s.finishStatementStats(result == nil) }()
 	defer func() {
 		if result != nil && s.outcome.topLevel {
@@ -55,7 +59,6 @@ func (s *StatementScope) Finish(err error) (result error) {
 	if err == nil && len(s.foreignConstructions) != 0 {
 		err = errors.New("stuntgres: incomplete foreign construction")
 	}
-	copyState := s.CopyFrom
 	// Finishing still consumes held cursors, foreign-action recipes and index
 	// expressions. Their borrowed admission context ends only after those users.
 	defer s.resetScopeState()
@@ -68,32 +71,91 @@ func (s *StatementScope) Finish(err error) (result error) {
 	if s.outcome.control == controlExecuted || (s.outcome.control == controlDescribed && err == nil) {
 		return s.finishControlStatement(err)
 	}
-	err = s.prepareFinishEffects(err, progress)
-	progress = nil
-	published, postgresPrivateChanged, err := s.publishOrMergeEffects(err)
-	endedTicket := s.rollbackOrAbortStatement(err, published)
-	t := s.Owner
-	e := s.Engine()
-	if s.ReplacementRead {
-		e.ReplacementMu.RUnlock()
-		s.ReplacementRead = false
+	return s.settle(err, progress)
+}
+
+// FinishUnwound finishes s, or the message it belongs to, as failed unless that
+// is done. Callers defer it where their ordinary path finishes s itself and only
+// a panic or runtime.Goexit can leave it open. It does not stop the panic.
+func (s *StatementScope) FinishUnwound() {
+	util.CleanUpUnwound(func() {
+		if s.outcome.message {
+			_ = s.FinishMessage(util.ErrUnwound)
+		} else if !s.Finished {
+			_ = s.Finish(util.ErrUnwound)
+		}
+	})
+}
+
+// FinishDeferred is Finish for a function that ends with its statement:
+//
+//	defer scope.FinishDeferred(&err)
+//
+// Nothing has failed yet when a panic unwinds, so err alone would publish the
+// effects. The panic is finished as a failure and goes on with its own value.
+func (s *StatementScope) FinishDeferred(err *error) {
+	if interrupted := recover(); interrupted != nil {
+		s.FinishUnwound()
+		*err = util.ErrUnwound
+		panic(interrupted)
 	}
+	*err = s.Finish(*err)
+}
+
+func (s *StatementScope) settle(err error, progress *copyProgress) error {
+	t, e := s.Owner, s.Engine()
+	var endedTicket *lock.Ticket
+	returned := false
+	defer func() {
+		if !returned {
+			discard := !s.Finished && !s.outcome.published
+			util.CleanUpUnwound(
+				func() {
+					if discard {
+						_ = s.prepareFinishEffects(util.ErrUnwound, nil)
+					}
+				},
+				func() {
+					if discard {
+						_, _ = s.publishOrMergeEffects(util.ErrUnwound)
+					}
+				},
+				func() {
+					if !s.Finished {
+						endedTicket = s.rollbackOrAbortStatement(util.ErrUnwound)
+					}
+				},
+				func() {
+					s.ReleaseReplacementRead()
+					_ = drainCursorCleanup(t, s.Op.Context(), s)
+				},
+			)
+			s.outcome.result = util.ErrUnwound
+		}
+		s.ReleaseReplacementRead()
+		e.EndLockOwner(endedTicket)
+		s.releaseCopyReservation()
+		if !s.outcome.message {
+			statsIdle(s.Op.Session, false)
+			t.Admission.Unlock()
+		}
+	}()
+	copyState := s.CopyFrom
+	err = s.prepareFinishEffects(err, progress)
+	postgresPrivateChanged, err := s.publishOrMergeEffects(err)
+	endedTicket = s.rollbackOrAbortStatement(err)
+	s.ReleaseReplacementRead()
 	if cleanupErr := drainCursorCleanup(t, s.Op.Context(), s); err == nil {
 		err = cleanupErr
 	}
-	if err == nil && !published && postgresPrivateChanged {
+	if err == nil && !s.outcome.published && postgresPrivateChanged {
 		err = s.invalidatePostgresPrivate()
 	}
 	s.outcome.result = err
 	if err == nil {
 		copyState.Success(s.Op)
 	}
-	e.EndLockOwner(endedTicket)
-	s.releaseCopyReservation()
-	if !s.outcome.message {
-		statsIdle(s.Op.Session, false)
-		t.Admission.Unlock()
-	}
+	returned = true
 	return err
 }
 
@@ -140,24 +202,24 @@ func (s *StatementScope) finishControlStatement(err error) error {
 	// A completed control has already settled its segment and transaction.
 	// Release terminal resources without advancing or rechecking the
 	// incarnation installed by CHAIN after its linearization.
-	if s.ReplacementRead {
-		s.Engine().ReplacementMu.RUnlock()
-		s.ReplacementRead = false
-	}
+	s.ReleaseReplacementRead()
+	s.outcome.result = util.ErrUnwound
+	defer func() {
+		s.Owner.Mu.Lock()
+		finishNotificationBoundary(s.Owner)
+		s.Owner.Mu.Unlock()
+		s.releaseTerminalScope()
+		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, s.outcome.result != nil)
+		s.releaseCopyReservation()
+		if !s.outcome.message {
+			statsIdle(s.Op.Session, false)
+			s.Owner.Admission.Unlock()
+		}
+	}()
 	if cleanupErr := drainCursorCleanup(s.Owner, s.Op.Context(), s); err == nil {
 		err = cleanupErr
 	}
-	s.Owner.Mu.Lock()
-	finishNotificationBoundary(s.Owner)
-	s.Owner.Mu.Unlock()
-	s.releaseTerminalScope()
 	s.outcome.result = err
-	s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, err != nil)
-	s.releaseCopyReservation()
-	if !s.outcome.message {
-		statsIdle(s.Op.Session, false)
-		s.Owner.Admission.Unlock()
-	}
 	return err
 }
 
@@ -217,7 +279,7 @@ func (s *StatementScope) prepareFinishEffects(err error, progress *copyProgress)
 	return err
 }
 
-func (s *StatementScope) publishOrMergeEffects(err error) (published bool, postgresPrivateChanged bool, outErr error) {
+func (s *StatementScope) publishOrMergeEffects(err error) (postgresPrivateChanged bool, outErr error) {
 	t := s.Owner
 	e := s.Engine()
 	if err == nil && s.outcome.worked {
@@ -233,7 +295,7 @@ func (s *StatementScope) publishOrMergeEffects(err error) (published bool, postg
 		if implicitFinal {
 			if !s.Completed || s.Catalog != nil {
 				err = e.publishRows(s.Op, txRef, s.Stage.Rows, s.Stage.Deletes, catalog, s.CatalogAuthority, s)
-				published = err == nil
+				s.outcome.published = err == nil
 			}
 		} else if !s.sessionCompleted || (s.Catalog != nil && s.Catalog != ownerCatalog) {
 			// A session utility can run routines (FETCH, MOVE, the parameter
@@ -243,9 +305,7 @@ func (s *StatementScope) publishOrMergeEffects(err error) (published bool, postg
 				postgresPrivateChanged = postgresFDWJournalChanged(e.PrivateCatalogLocked(ownerCatalog), e.PrivateCatalogLocked(s.Catalog), s.Catalog)
 				e.Mu.Unlock()
 			}
-			t.Mu.Lock()
-			err = s.mergeSegmentOwnerHeld(catalog)
-			t.Mu.Unlock()
+			err = s.mergeSegment()
 		}
 		if err == nil {
 			t.Mu.Lock()
@@ -272,7 +332,7 @@ func (s *StatementScope) publishOrMergeEffects(err error) (published bool, postg
 	}
 	if len(s.foreignTablesOrZero().holdPromotions) != 0 {
 		discardPromotions := false
-		if err != nil && !published {
+		if err != nil && !s.outcome.published {
 			t.Mu.Lock()
 			discardPromotions = ownerHasForeign(t)
 			t.Mu.Unlock()
@@ -283,10 +343,10 @@ func (s *StatementScope) publishOrMergeEffects(err error) (published bool, postg
 			s.foreignTablesSlot.clearHoldPromotions()
 		}
 	}
-	return published, postgresPrivateChanged, err
+	return postgresPrivateChanged, err
 }
 
-func (s *StatementScope) rollbackOrAbortStatement(err error, published bool) *lock.Ticket {
+func (s *StatementScope) rollbackOrAbortStatement(err error) *lock.Ticket {
 	t := s.Owner
 	e := s.Engine()
 	t.Mu.Lock()
@@ -294,7 +354,7 @@ func (s *StatementScope) rollbackOrAbortStatement(err error, published bool) *lo
 	if err != nil {
 		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, true)
 		s.Op.AwaitShutdownCancellation()
-		if !published {
+		if !s.outcome.published {
 			e.Mu.Lock()
 			s.finishLogicalStatementLocked(false)
 			t.Catalog = e.discardWritesLocked(s.TxRef, t.Ticket, s.PendingCatalog(), s.Stage.Rows, t.Writes, t.Catalog, s.Stage.DiscardedHeaps)
@@ -303,8 +363,10 @@ func (s *StatementScope) rollbackOrAbortStatement(err error, published bool) *lo
 		s.AbortStatsPopulation()
 		t.Stats.Take(&s.Stage.Stats)
 	}
+	// A foreign savepoint callback below can panic.
+	defer s.releaseStatementOwnerHeld(err)
 	var diagnostic *sqlstate.Error
-	admittedFailure := s.outcome.worked || errors.As(err, &diagnostic) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+	admittedFailure := s.outcome.worked || errors.Is(err, util.ErrUnwound) || errors.As(err, &diagnostic) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 	if err != nil && s.outcome.statsIdle && t.State == session.TxIdle && s.TxRef == (ids.TxRef{}) && s.Op.SQLAvailable {
 		s.statsControlOutcome(false)
 	}
@@ -321,9 +383,16 @@ func (s *StatementScope) rollbackOrAbortStatement(err error, published bool) *lo
 	} else if err != nil && admittedFailure && (t.State == session.TxActive || t.State == session.TxAborted) {
 		endedTicket = e.failExplicitTransactionOwnerHeld(s.Op, t, err)
 	}
+	return endedTicket
+}
+
+// releaseStatementOwnerHeld ends the statement after its transaction part
+// settled. t.Mu is held.
+func (s *StatementScope) releaseStatementOwnerHeld(err error) {
+	t, e := s.Owner, s.Engine()
 	if err != nil {
 		retireStatsObjects(e, t.Session, s.TxRef.Epoch(), false, s.Catalog, t.Catalog)
-	} else if published {
+	} else if s.outcome.published {
 		retireStatsObjects(e, t.Session, s.TxRef.Epoch(), true, s.Catalog)
 	}
 	e.Mu.Lock()
@@ -359,7 +428,6 @@ func (s *StatementScope) rollbackOrAbortStatement(err error, published bool) *lo
 	s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, err != nil)
 	s.outcome.result = err
 	finishNotificationBoundary(t)
-	return endedTicket
 }
 
 // failExplicitTransactionOwnerHeld is the canonical explicit failed-statement
@@ -381,14 +449,19 @@ func (e *Engine) failExplicitTransactionOwnerHeld(op *session.Operation, t *sess
 	if len(t.Savepoints) != 0 {
 		if t.State == session.TxActive {
 			mark := t.Savepoints[len(t.Savepoints)-1]
-			t.Mu.Unlock()
-			remoteErr := foreignSavepoint(t, op.Context(), fdw.RollbackToMark, mark.Serial)
-			t.Mu.Lock()
-			if remoteErr != nil {
-				ownerExtensionOf(t).foreign.RetireAborted()
-			}
-			restoreSavepoint(t, mark, t.Session.Settings.PrepareSavepointRestore(mark.Settings))
-			e.Locks.Restore(t.Ticket, mark.Locks)
+			restored := false
+			defer func() {
+				if !restored {
+					ownerExtensionOf(t).foreign.RetireAborted()
+				}
+				restoreSavepoint(t, mark, t.Session.Settings.PrepareSavepointRestore(mark.Settings))
+				e.Locks.Restore(t.Ticket, mark.Locks)
+				t.State = session.TxAborted
+			}()
+			t.Unlocked(func() {
+				restored = foreignSavepoint(t, op.Context(), fdw.RollbackToMark, mark.Serial) == nil
+			})
+			return nil
 		}
 		t.State = session.TxAborted
 		return nil
@@ -420,8 +493,21 @@ func (e *Engine) failExplicitTransactionOwnerHeld(op *session.Operation, t *sess
 	return endedTicket
 }
 
-// mergeSegmentOwnerHeld transfers the checked stage into the transaction owner.
-// Admission and t.Mu are held; callbacks temporarily release t.Mu.
+// mergeSegment transfers the checked stage into the transaction owner. Admission
+// is held, t.Mu is not.
+func (s *StatementScope) mergeSegment() error {
+	t := s.Owner
+	t.Mu.Lock()
+	defer t.Mu.Unlock()
+	catalog := t.Catalog
+	if s.Catalog != nil {
+		catalog = s.Catalog
+	}
+	return s.mergeSegmentOwnerHeld(catalog)
+}
+
+// mergeSegmentOwnerHeld is mergeSegment under t.Mu; callbacks temporarily
+// release it.
 func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 	t, e := s.Owner, s.Engine()
 	var err error
@@ -432,20 +518,20 @@ func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 	} else {
 		deletes = visibility.MergeDeletions(t.Deletes, s.Stage.Deletes)
 	}
-	t.Mu.Unlock()
-	err = s.validatePrivateIndexExpressions(catalog, deletes)
-	if s.foreignTablesOrZero().holder != nil {
-		err = s.finishForeignHolder(s.foreignTablesOrZero().holder, err)
-	}
-	if err == nil && catalog != nil {
-		for _, candidate := range index.JournalIndexesOrZero(catalog).Candidates {
-			if candidate.Root != nil && candidate.Root.Gin != nil {
-				err = util.ExecutionCheckpoint(s.ActivateRuntime(s.executionContext()), "gin.statement.validated")
-				break
+	t.Unlocked(func() {
+		err = s.validatePrivateIndexExpressions(catalog, deletes)
+		if s.foreignTablesOrZero().holder != nil {
+			err = s.finishForeignHolder(s.foreignTablesOrZero().holder, err)
+		}
+		if err == nil && catalog != nil {
+			for _, candidate := range index.JournalIndexesOrZero(catalog).Candidates {
+				if candidate.Root != nil && candidate.Root.Gin != nil {
+					err = util.ExecutionCheckpoint(s.ActivateRuntime(s.executionContext()), "gin.statement.validated")
+					break
+				}
 			}
 		}
-	}
-	t.Mu.Lock()
+	})
 	if err == nil {
 	privateForeignFence:
 		if stamp := s.IndexesOrZero(); stamp.GinSourceCaptured && stamp.GinSourceRevision != t.GinRevision {
@@ -487,9 +573,8 @@ func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 		if err == nil && len(s.foreignTablesOrZero().statements) != 0 {
 			sess.Mu.Unlock()
 			e.Mu.Unlock()
-			t.Mu.Unlock()
-			settleErr := s.finishForeignStatements(nil)
-			t.Mu.Lock()
+			var settleErr error
+			t.Unlocked(func() { settleErr = s.finishForeignStatements(nil) })
 			if settleErr == nil {
 				goto privateForeignFence
 			}
