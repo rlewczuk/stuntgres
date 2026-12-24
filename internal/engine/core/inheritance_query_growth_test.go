@@ -139,7 +139,7 @@ func TestInheritanceQueryAdmissionGrowth(t *testing.T) {
 	}
 	collectAuth.Recapture(core.InheritanceScopeCatalog(&scope.Inheritance))
 	e.Mu.Lock()
-	refs, err := e.QueryTableRefsLocked(collectAuth, collectAuth.State.CurrentUser, scope.QuerySources, nil, op.Session.SessionToken, plan.RowMark{})
+	refs, err := e.QueryTableRefsLocked(collectAuth, scope.QuerySources, nil, op.Session.SessionToken, plan.RowMark{})
 	var view *visibility.View
 	if err == nil {
 		view, err = scope.AcquireDataViewsLocked(e, refs)

@@ -50,12 +50,11 @@ type Host interface {
 	CheckRestoreEffect() error
 	// CurrentAccessLocked is the operation's current authorization, for fences.
 	CurrentAccessLocked() (access.View, error)
-	// AuthorizeViewSourceLocked authorizes a stored view source for invoker and
-	// returns its authority running as current.
+	// AuthorizeViewSourceLocked authorizes a stored view source and returns its
+	// authority running as current.
 	AuthorizeViewSourceLocked(
 		ref ids.ObjectRef,
 		definition *stored.View,
-		invoker authorization.PrincipalRef,
 		mark plan.RowMark,
 		current authorization.PrincipalRef,
 	) (Authority, error)

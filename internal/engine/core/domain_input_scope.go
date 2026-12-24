@@ -43,7 +43,7 @@ func (s *StatementScope) DecodeDomainInputRelock(
 	// Preserve the actual trusted caller captured before input, including a
 	// local RI actor; later session capture cannot substitute another principal.
 	if routineAuth := RoutineAuthorityView(eval); routineAuth != nil {
-		current.State.CurrentUser = routineAuth.State.CurrentUser
+		current.State.CurrentUser, current.StatementUser = routineAuth.State.CurrentUser, routineAuth.StatementUser
 		if err := current.Roles.ValidatePrincipal(current.State.CurrentUser); err != nil {
 			return sqltype.Value{}, err
 		}

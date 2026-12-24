@@ -338,7 +338,7 @@ func (h *BindingHost) DecodeDomainLiteral(
 		}
 	}
 	if owner.RoutineAuth.live() && owner.ForeignKeyActionAuth == nil {
-		authority.State.CurrentUser = owner.RoutineAuth.State.CurrentUser
+		authority.State.CurrentUser, authority.StatementUser = owner.RoutineAuth.State.CurrentUser, owner.RoutineAuth.StatementUser
 		if err := authority.Roles.ValidatePrincipal(authority.State.CurrentUser); err != nil {
 			return sqltype.Value{}, err
 		}

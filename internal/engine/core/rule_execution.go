@@ -46,9 +46,6 @@ func (e *Engine) executeRuleProgramAndUnlock(
 	if err == nil {
 		refs, err = e.admitRuleCommandsRelock(scope, stmt, &program)
 	}
-	if err == nil && len(refs) != 0 {
-		_, err = scope.AcquireDataViewsLocked(e, refs)
-	}
 	e.Mu.Unlock()
 	if err != nil {
 		return Result{}, err
@@ -61,7 +58,7 @@ func (e *Engine) executeRuleProgramAndUnlock(
 	}
 	originalMutation := scope.ActiveMutation
 	originalWrites, originalDeletes := scope.OwnWrites, scope.OwnDeletes
-	originalView := scope.View
+	var originalView *visibility.View
 	defer func() {
 		scope.installRuleScratch(original)
 		scope.ActiveMutation = originalMutation
@@ -83,6 +80,7 @@ func (e *Engine) executeRuleProgramAndUnlock(
 		}
 	}()
 	admitted := make([]admittedCTEProgram, len(program.Commands))
+	policies := make([][]*rowSecurityProgram, len(program.Commands))
 	captures := &exec.FoldCaptureCandidate{}
 	if candidate.FoldPlanning != nil {
 		captures = candidate.FoldPlanning.Group
@@ -121,10 +119,13 @@ func (e *Engine) executeRuleProgramAndUnlock(
 				SpecializeRuleParameters: true,
 			},
 		}
+		first := len(scope.rls.programs)
 		e.Mu.Lock()
 		if _, err := e.admitCTECommandsAndUnlock(scope, command.Syntax, command.Binding, commandAuth, parameters, evaluation, nil, nil, &admitted[i]); err != nil {
 			return Result{}, err
 		}
+		policies[i] = scope.rls.programs[first:]
+		holdPolicySources(policies[i], true)
 	}
 	scope.stmtStats.statementStatsPlanBuilt()
 	e.Mu.Lock()
@@ -147,10 +148,22 @@ func (e *Engine) executeRuleProgramAndUnlock(
 		// executor ran. Its empty Result is not an execution completion.
 		scope.stmtStats.frame.reported = true
 	}
+	if len(refs) != 0 {
+		scope.installRuleScratch(original)
+		scope.ActiveMutation = originalMutation
+		e.Mu.Lock()
+		err := scope.acquireProgramViewLocked(e, refs)
+		e.Mu.Unlock()
+		if err != nil {
+			return Result{}, err
+		}
+	}
+	originalView = scope.View
 	for i, command := range program.Commands {
 		if err := scope.Op.Context().Err(); err != nil {
 			return Result{}, err
 		}
+		holdPolicySources(policies[i], false)
 		scope.ActiveMutation = admitted[i].MainMutation
 		scope.installRuleScratch(admitted[i].MainScratch)
 		// Immutable prefix roots are visible to this program only. No owner merge
@@ -162,7 +175,7 @@ func (e *Engine) executeRuleProgramAndUnlock(
 				data.Own = make(map[ids.ObjectAddress][]storage.RowVersion, len(scope.Stage.Rows))
 			}
 			for address, rows := range scope.Stage.Rows {
-				data.Own[address] = visibility.MergePrivateRows(originalWrites[address], rows, false)
+				data.Own[address] = visibility.MergePrivateRows(originalWrites[address], rows, scope.Stage.Replacing)
 			}
 			data.Deleted = visibility.MergeDeletions(originalDeletes, scope.Stage.Deletes)
 			if scope.View != originalView {

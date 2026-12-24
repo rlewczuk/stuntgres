@@ -34,11 +34,11 @@ func (r *Renderer) sourceDetails(tree *Tree, source *plan.SourceNode, relation *
 		if definition == nil {
 			return fmt.Errorf("stuntgres: missing stored EXPLAIN source")
 		}
-		current := principal
+		current := r.scope.auth.InvokerRole()
 		if !definition.Invoker() {
 			current = relation.Owner
 		}
-		full, err := r.host.AuthorizeViewSourceLocked(source.Ref, definition, principal, leaf.Mark, current)
+		full, err := r.host.AuthorizeViewSourceLocked(source.Ref, definition, leaf.Mark, current)
 		if err != nil {
 			return err
 		}
@@ -84,7 +84,7 @@ func (r *Renderer) sourceDetails(tree *Tree, source *plan.SourceNode, relation *
 		r.property(tree, "Output", outputs)
 	}
 	command, reads := catalog.PolicySelect, false
-	if leaf.Mark.Mode != 0 {
+	if leaf.Mark.Mode != 0 || leaf.RuleUpdate {
 		command, reads = catalog.PolicyUpdate, true
 	}
 	if source.Occurrence < 0 && relation.Address() == r.scope.policyTarget {
@@ -122,7 +122,7 @@ func (r *Renderer) rowSecurity(
 		return nil, nil
 	}
 	auth := r.scope.auth
-	auth.State.CurrentUser = principal
+	auth.ActAsOwner(principal)
 	selection, err := access.SelectRowSecurity(auth.Roles, relation, principal, command, proposed, reads)
 	if err != nil || selection.Count == 0 {
 		return nil, err

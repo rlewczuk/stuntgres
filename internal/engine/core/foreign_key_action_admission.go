@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"slices"
+	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/ids"
@@ -61,13 +62,14 @@ func (s *StatementScope) writeAuthorizationLocked(e *Engine) (AuthorizationView,
 	// authority and RI owner substitution remain local to the returned view.
 	s.RoutineAuth = auth
 	if s.ruleAction.Auth != nil {
-		auth.State.CurrentUser = s.ruleAction.Auth.State.CurrentUser
+		auth.ActAsOwner(s.ruleAction.Auth.State.CurrentUser)
 		if err = auth.Roles.ValidatePrincipal(auth.State.CurrentUser); err != nil {
 			return AuthorizationView{}, err
 		}
 	}
 	if s.ForeignKeyActionAuth != nil {
-		auth.State.CurrentUser = s.ForeignKeyActionAuth.State.CurrentUser
+		// A referential action really changes the current user.
+		auth.State.CurrentUser, auth.StatementUser = s.ForeignKeyActionAuth.State.CurrentUser, authorization.PrincipalRef{}
 		if err = auth.Roles.ValidatePrincipal(auth.State.CurrentUser); err != nil {
 			return AuthorizationView{}, err
 		}

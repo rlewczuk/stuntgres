@@ -126,7 +126,7 @@ func TestPGNamespaceViewStoragePrecedence(t *testing.T) {
 		leaf := exec.Leaf{Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), address), Relation: relation}
 		before, sequence, oid, revision := e.Catalog.State, e.Visibility.CommitSeq(), e.Catalog.NextOID(), e.Catalog.NextRevision()
 		e.Mu.Lock()
-		refs, err := e.QueryTableRefsLocked(auth, auth.State.CurrentUser, []exec.Leaf{leaf}, nil, peer.SessionToken, plan.RowMark{})
+		refs, err := e.QueryTableRefsLocked(auth, []exec.Leaf{leaf}, nil, peer.SessionToken, plan.RowMark{})
 		e.Mu.Unlock()
 		defaultUnitDiagnostic(t, err, code, message)
 		if len(refs) != 0 || e.Catalog.State != before || e.Visibility.CommitSeq() != sequence || e.Catalog.NextOID() != oid || e.Catalog.NextRevision() != revision || e.Storage.Relations[base] != store || !storage.SameVersionRoot(store.Versions, root) || store.Ends != ends || peer.TemporaryNamespace != (ids.ObjectAddress{}) || peer.Transactions.AccessedTemporary {

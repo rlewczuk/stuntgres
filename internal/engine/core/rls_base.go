@@ -30,11 +30,11 @@ func (e *Engine) configureRowSecurityRelock(scope *StatementScope, b analyze.Bin
 		return err
 	}
 	if scope.ruleAction.Auth != nil {
-		auth.State.CurrentUser = scope.ruleAction.Auth.State.CurrentUser
+		auth.ActAsOwner(scope.ruleAction.Auth.State.CurrentUser)
 	}
 	auth.Catalog = e.PrivateCatalogLocked(scope.PendingCatalog())
 	auth.Recapture(auth.Catalog)
-	principal := access.RowSecurityPrincipal(auth.State.CurrentUser, view.RowSecurityLayers(auth.Catalog, b))
+	principal := access.RowSecurityPrincipal(auth.State.CurrentUser, auth.InvokerRole(), view.RowSecurityLayers(auth.Catalog, b))
 	if _, merge := stmt.(*parser.Merge); merge || b.Insert.Conflict != nil {
 		scope.RLS, err = view.SelectAdjacentRowSecurity(scope.RLS, auth.View, scope.RowSecurity, b, stmt, command)
 		return err

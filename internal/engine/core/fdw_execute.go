@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/view"
 	"stuntgres/internal/sqltype"
 )
 
@@ -19,7 +20,7 @@ func (e *Engine) executeForeignCommandAndUnlock(
 	execution *admittedCommand,
 	parameters []sqltype.Value,
 ) (Result, error) {
-	invoker := dml.ForeignCommandInvoker(&b, execution.auth.State.CurrentUser)
+	invoker := view.ViewWriteOf(b.ViewWrite).TargetPrincipal(execution.auth.View)
 	var stock *dml.PostgresForeignWrite
 	var uses []int
 	if execution.postgresFDW {

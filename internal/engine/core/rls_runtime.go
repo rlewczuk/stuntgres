@@ -47,7 +47,7 @@ func (e *Engine) captureRowSecurityRelock(
 	if principal == (authorization.PrincipalRef{}) {
 		principal = auth.State.CurrentUser
 	}
-	auth.State.CurrentUser = principal
+	auth.ActAsOwner(principal)
 	if err := access.RowSecuritySettingGuard(s.RowSecurity, auth.Roles, d, principal); err != nil {
 		return nil, err
 	}
@@ -56,14 +56,15 @@ func (e *Engine) captureRowSecurityRelock(
 		return nil, err
 	}
 	admission := &rowSecurityProgram{
-		RLSProgram: exec.RLSProgram{Table: d.Name()},
-		relation:   d,
-		principal:  principal,
-		command:    command,
-		proposed:   proposed,
-		selectRead: selectRead,
-		selection:  selection,
-		roles:      auth.Roles,
+		RLSProgram:    exec.RLSProgram{Table: d.Name()},
+		relation:      d,
+		principal:     principal,
+		statementUser: auth.StatementUser,
+		command:       command,
+		proposed:      proposed,
+		selectRead:    selectRead,
+		selection:     selection,
+		roles:         auth.Roles,
 	}
 	s.rls.programs = append(s.rls.programs, admission)
 	if selection.Count == 0 {

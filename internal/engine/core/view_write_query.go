@@ -38,7 +38,7 @@ func (e *Engine) attachViewWriteSourcesLocked(scope *StatementScope, b *analyze.
 				current := auth.Catalog.MustRelation(layer.Ref.Address)
 				source.Principal = current.Owner
 				if stored.ViewOf(current).Invoker() {
-					source.Principal = auth.State.CurrentUser
+					source.Principal = auth.InvokerRole()
 				}
 				break
 			}

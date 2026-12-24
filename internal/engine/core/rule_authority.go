@@ -48,7 +48,7 @@ func restrictedRelations(store *session.SettingsStore) settings.RestrictedRelati
 
 // AsUser returns a copy whose current user is principal; v is unchanged.
 func (v AuthorizationView) AsUser(principal authorization.PrincipalRef) view.RuleAuthority {
-	v.State.CurrentUser = principal
+	v.ActAsOwner(principal)
 	return v
 }
 

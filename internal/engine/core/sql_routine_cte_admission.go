@@ -64,7 +64,7 @@ func (s *StatementScope) admitSQLRoutineCTETargetsRelock(program *view.RuleProgr
 	for i := range program.Commands {
 		command := &program.Commands[i]
 		current := fresh
-		current.State.CurrentUser = command.Auth.Access().State.CurrentUser
+		current.ActAsOwner(command.Auth.Access().State.CurrentUser)
 		if err := current.Roles.ValidatePrincipal(current.State.CurrentUser); err != nil {
 			return nil, err
 		}

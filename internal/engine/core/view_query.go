@@ -2,7 +2,6 @@ package core
 
 import (
 	"stuntgres/internal/engine/analyze"
-	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
@@ -17,13 +16,12 @@ func (e *Engine) PrepareStoredQueryAndUnlock(
 	scope *StatementScope,
 	ref ids.ObjectRef,
 	definition *stored.View,
-	invoker authorization.PrincipalRef,
 	mark plan.RowMark,
 	locks *exec.LockContext,
 	outputUses []int,
 ) (plan.Node, *exec.Source, error) {
 	scope.rls.depth++
-	prepared, err := e.prepareStoredSourceRelock(scope, ref, definition, invoker, mark, outputUses, catalog.Read{})
+	prepared, err := e.prepareStoredSourceRelock(scope, ref, definition, mark, outputUses, catalog.Read{})
 	err = e.endRowSecurityAdmissionRelock(scope, err)
 	if err == nil {
 		err = e.materializePolicySourcesLocked(scope)
@@ -53,7 +51,6 @@ func (e *Engine) prepareStoredSourceRelock(
 	scope *StatementScope,
 	ref ids.ObjectRef,
 	definition *stored.View,
-	invoker authorization.PrincipalRef,
 	mark plan.RowMark,
 	outputUses []int,
 	topology catalog.Read,
@@ -62,7 +59,7 @@ func (e *Engine) prepareStoredSourceRelock(
 	if scope.authority == nil {
 		scope.authority = &exec.Authority{Host: HostOf(scope)}
 	}
-	auth, err := e.authorizeViewSourceLocked(scope, ref, definition, invoker, mark)
+	auth, err := e.authorizeViewSourceLocked(scope, ref, definition, mark)
 	if err != nil {
 		return nil, err
 	}
@@ -100,14 +97,14 @@ func (e *Engine) prepareStoredSourceRelock(
 	if err != nil {
 		return nil, err
 	}
-	if auth, err = e.authorizeViewSourceLocked(scope, ref, definition, invoker, mark); err != nil {
+	if auth, err = e.authorizeViewSourceLocked(scope, ref, definition, mark); err != nil {
 		return nil, err
 	}
 	catalog = e.PrivateCatalogLocked(scope.PendingCatalog())
 	consumer = catalog.MustRelation(ref.Address)
 	relationPrincipal := consumer.Owner
 	if definition.Invoker() {
-		relationPrincipal = invoker
+		relationPrincipal = auth.InvokerRole()
 	}
 	leaves := make([]exec.Leaf, len(definition.Sources()))
 	for i, leaf := range definition.Sources() {
@@ -139,7 +136,7 @@ func (e *Engine) prepareStoredSourceRelock(
 		scope.Inquiry.visibilityDemand = scope.Inquiry.visibilityDemand || definition.Query().VisibilitySnapshot
 		scope.snap.exportRootDemand = scope.snap.exportRootDemand || definition.Query().ExportRoots
 	}
-	sources, err := e.prepareQuerySourcesRelock(scope, leaves, len(leaves) == 0, invoker, plan.RowMark{}, querySourceTopology{read: topology})
+	sources, err := e.prepareQuerySourcesRelock(scope, leaves, len(leaves) == 0, relationPrincipal, plan.RowMark{}, querySourceTopology{read: topology})
 	if err != nil {
 		return nil, err
 	}

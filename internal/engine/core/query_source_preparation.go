@@ -26,7 +26,7 @@ type querySourcePreparation struct {
 	refs        []ids.ObjectRef
 	topology    catalog.Read
 	singleton   bool
-	invoker     authorization.PrincipalRef
+	invoker     authorization.PrincipalRef // The role of a leaf without a Principal.
 	inherited   plan.RowMark
 	single      [1]querySourceOccurrence
 	occurrences []querySourceOccurrence
@@ -90,7 +90,7 @@ func (e *Engine) prepareQuerySourcesRelock(
 		topology.read = auth.Catalog
 	}
 	p.topology = topology.read
-	p.refs, err = e.queryTableRefsLocked(auth, invoker, leaves, nil, s.Op.Session.SessionToken, inherited, topology)
+	p.refs, err = e.queryTableRefsLocked(auth, leaves, nil, s.Op.Session.SessionToken, inherited, topology)
 	if err != nil {
 		return nil, err
 	}
@@ -101,10 +101,11 @@ func (e *Engine) prepareQuerySourcesRelock(
 		}
 		mark := exec.EffectiveQueryRowMark(leaf.Relation, plan.MergeQueryRowMark(inherited, leaf.Mark))
 		command := catalog.PolicySelect
-		if mark.Mode != 0 {
+		updates := mark.Mode != 0 || leaf.RuleUpdate
+		if updates {
 			command = catalog.PolicyUpdate
 		}
-		p.occurrences[i].program, err = e.captureRowSecurityRelock(s, leaf.Relation, leaf.Principal, command, false, mark.Mode != 0)
+		p.occurrences[i].program, err = e.captureRowSecurityRelock(s, leaf.Relation, leaf.Principal, command, false, updates)
 		if err != nil {
 			return nil, err
 		}
@@ -184,11 +185,7 @@ func (e *Engine) prepareQuerySourcesRelock(
 		active := s.viewCreation()
 		active.Active = append(active.Active, leaf.Relation.Address())
 		uses := leaf.DemandedColumns()
-		sourceInvoker := invoker
-		if s.ruleAction.Auth != nil && leaf.Principal != (authorization.PrincipalRef{}) {
-			sourceInvoker = leaf.Principal
-		}
-		p.occurrences[i].view, err = e.prepareStoredSourceRelock(s, leaf.Ref, stored.ViewOf(leaf.Relation), sourceInvoker, mark, uses, p.topology)
+		p.occurrences[i].view, err = e.prepareStoredSourceRelock(s, leaf.Ref, stored.ViewOf(leaf.Relation), mark, uses, p.topology)
 		active.Active = active.Active[:len(active.Active)-1]
 		if err != nil {
 			return nil, err
@@ -224,13 +221,12 @@ func (e *Engine) prepareCommandSourcesRelock(s *StatementScope, bRef ids.ObjectR
 	if err != nil {
 		return err
 	}
-	auth.State.CurrentUser = command.auth.State.CurrentUser
+	auth.ActAsOwner(command.auth.State.CurrentUser)
 	auth.Recapture(s.inheritanceRead(e.PrivateCatalogLocked(s.PendingCatalog())))
 	deletion, deleting := command.syntax.(*parser.Delete)
 	if binding.Relation != nil && (binding.Relation.RelationKind.Stored() || deleting && binding.Relation.Partition != nil) {
 		s.rlsDataRefs, err = e.QueryTableRefsLocked(
 			auth,
-			auth.State.CurrentUser,
 			nil,
 			append(s.rlsDataRefs, s.Command.TargetRefs(bRef, binding.Relation)...),
 			s.Op.Session.SessionToken,
@@ -241,7 +237,7 @@ func (e *Engine) prepareCommandSourcesRelock(s *StatementScope, bRef ids.ObjectR
 		}
 	} else if binding.Relation != nil && binding.Relation.RelationKind == catalog.PartitionedRelation {
 		target := [1]exec.Leaf{{Ref: binding.Ref, Relation: binding.Relation}}
-		s.rlsDataRefs, err = e.QueryTableRefsLocked(auth, auth.State.CurrentUser, target[:], s.rlsDataRefs, s.Op.Session.SessionToken, plan.RowMark{})
+		s.rlsDataRefs, err = e.QueryTableRefsLocked(auth, target[:], s.rlsDataRefs, s.Op.Session.SessionToken, plan.RowMark{})
 		if err != nil {
 			return err
 		}
@@ -251,7 +247,7 @@ func (e *Engine) prepareCommandSourcesRelock(s *StatementScope, bRef ids.ObjectR
 		for i := range uses {
 			uses[i] = i
 		}
-		command.viewTarget, err = e.prepareStoredSourceRelock(s, binding.Ref, stored.ViewOf(binding.Relation), auth.State.CurrentUser, plan.RowMark{}, uses, catalog.Read{})
+		command.viewTarget, err = e.prepareStoredSourceRelock(s, binding.Ref, stored.ViewOf(binding.Relation), plan.RowMark{}, uses, catalog.Read{})
 		if err != nil {
 			return err
 		}
@@ -279,6 +275,9 @@ func (e *Engine) materializePolicySourcesLocked(s *StatementScope) error {
 		}
 	}
 	for _, program := range s.rls.programs {
+		if program.held {
+			continue
+		}
 		for i := range program.sources {
 			pending := &program.sources[i]
 			if pending.sources == nil {

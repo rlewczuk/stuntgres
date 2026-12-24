@@ -430,7 +430,7 @@ func (e *Engine) installRoutineAuthorizationLocked(
 ) (AuthorizationView, error) {
 	routineAuth := auth
 	if scope.ruleAction.Auth != nil {
-		routineAuth.State.CurrentUser = scope.RoutineAuth.State.CurrentUser
+		routineAuth.State.CurrentUser, routineAuth.StatementUser = scope.RoutineAuth.State.CurrentUser, scope.RoutineAuth.StatementUser
 		if err := routineAuth.Roles.ValidatePrincipal(routineAuth.State.CurrentUser); err != nil {
 			return AuthorizationView{}, err
 		}
@@ -744,7 +744,7 @@ func (e *Engine) reauthorizePreflightedCommandRelock(
 		return AuthorizationView{}, err
 	}
 	if scope.ruleAction.Auth != nil {
-		auth.State.CurrentUser = scope.ruleAction.Auth.State.CurrentUser
+		auth.ActAsOwner(scope.ruleAction.Auth.State.CurrentUser)
 		if err = auth.Roles.ValidatePrincipal(auth.State.CurrentUser); err != nil {
 			return AuthorizationView{}, err
 		}

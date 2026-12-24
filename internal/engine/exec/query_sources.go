@@ -503,6 +503,7 @@ type Leaf struct {
 	Storage             *storage.Relation
 	Only                bool
 	Principal           authorization.PrincipalRef // Relation authority, not expression/session identity.
+	RuleUpdate          bool                       // The row an UPDATE changes: a rule action reads it under the UPDATE policies too.
 	FrozenAttributes    []int32                    // Execution-owned stored-view subquery layout.
 	Uses                []int
 	FilterUses          []int   // Columns read only by a view's qualification or a partial assignment: no SELECT right.

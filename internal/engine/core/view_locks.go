@@ -62,7 +62,7 @@ func (s *StatementScope) AcquireViewSources(retainProviders bool) (providers []e
 		if err = e.CaptureCommentSnapshotLocked(s); err == nil {
 			collectAuth := s.Inquiry.deparseAuth
 			collectAuth.Recapture(catalogView)
-			physical, err = e.QueryTableRefsLocked(collectAuth, collectAuth.State.CurrentUser, leaves, nil, s.Op.Session.SessionToken, plan.RowMark{})
+			physical, err = e.QueryTableRefsLocked(collectAuth, leaves, nil, s.Op.Session.SessionToken, plan.RowMark{})
 		}
 		if err == nil {
 			var view *visibility.View

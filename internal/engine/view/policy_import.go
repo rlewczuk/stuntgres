@@ -167,7 +167,7 @@ func CheckPolicyAuthority(a access.View, env access.Environment, consumer *catal
 			}
 		}
 		if relation.RelationKind == catalog.ViewRelation && (leaf.Mark.Mode != 0 || stored.ViewHasRowMarks(relation, a.Catalog)) {
-			if err := CheckRowMarks(a, env, relation, leaf.Mark, a.State.CurrentUser); err != nil {
+			if err := CheckRowMarks(a, env, relation, leaf.Mark); err != nil {
 				return err
 			}
 		}

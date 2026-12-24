@@ -113,3 +113,65 @@ func TestReferenceViewUpdatableDiagnostics(t *testing.T) {
 		run(fixture.Select("SELECT id,a FROM t", []string{"id", "a"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(10)}}))
 	})
 }
+
+// A conditional DO INSTEAD rule leaves the rows it does not take to the view
+// itself, which PostgreSQL does not rewrite automatically.
+func TestReferenceViewUpdatableConditionalRules(t *testing.T) {
+	const reason = "Views with conditional DO INSTEAD rules are not automatically updatable."
+	viewWriteRoutes(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, held bool) {
+		b.DB.SetMaxOpenConns(1)
+		run := func(s fixture.Step) { viewWriteRun(t, p, b, held, s) }
+		rows := func(want ...[]any) {
+			t.Helper()
+			run(viewWriteBag("SELECT id,a FROM t", []string{"id", "a"}, []string{"INT4", "INT4"}, want))
+		}
+		run(fixture.Exec("CREATE TABLE t(id INT,a INT)", 0))
+		run(fixture.Exec("INSERT INTO t VALUES(1,10)", 1))
+		run(fixture.Exec("CREATE VIEW v AS SELECT id,a FROM t", 0))
+		run(fixture.Exec("CREATE VIEW w AS SELECT id,a FROM v", 0))
+		run(fixture.Exec("CREATE RULE ri AS ON INSERT TO v WHERE new.id<0 DO INSTEAD NOTHING", 0))
+		run(fixture.Exec("CREATE RULE ru AS ON UPDATE TO v WHERE old.id<0 DO INSTEAD NOTHING", 0))
+		run(fixture.Exec("CREATE RULE rd AS ON DELETE TO v WHERE old.id<0 DO INSTEAD NOTHING", 0))
+		for _, view := range []string{"v", "w"} {
+			run(viewWriteReadonly("INSERT INTO "+view+" VALUES(2,20)", "INSERT", "v", reason))
+			run(viewWriteReadonly("UPDATE "+view+" SET a=0", "UPDATE", "v", reason))
+			run(viewWriteReadonly("DELETE FROM "+view, "DELETE", "v", reason))
+		}
+		rows([]any{int64(1), int64(10)})
+		// A rule that does not fire for the session replication role does not count.
+		run(fixture.Exec("SET session_replication_role=replica", 0))
+		run(fixture.Exec("INSERT INTO w VALUES(2,20)", 1))
+		run(fixture.Exec("UPDATE v SET a=a+1 WHERE id=2", 1))
+		run(fixture.Exec("DELETE FROM v WHERE id=2", 1))
+		run(fixture.Exec("SET session_replication_role=origin", 0))
+		// An unconditional DO INSTEAD rule takes every row.
+		run(fixture.Exec("CREATE RULE rn AS ON UPDATE TO v DO INSTEAD NOTHING", 0))
+		run(fixture.Exec("UPDATE v SET a=0", 0))
+		// An INSTEAD OF trigger takes the rows the rule leaves.
+		run(fixture.Exec("CREATE FUNCTION tg() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN DELETE FROM t WHERE id=old.id; RETURN old; END'", 0))
+		run(fixture.Exec("CREATE TRIGGER tg INSTEAD OF DELETE ON v FOR EACH ROW EXECUTE FUNCTION tg()", 0))
+		run(fixture.Exec("DELETE FROM v", 1))
+		rows()
+	})
+}
+
+// The rules of a view with INSTEAD OF triggers are expanded once: the trigger
+// takes the rows that they leave.
+func TestReferenceViewUpdatableTriggeredRules(t *testing.T) {
+	viewWriteRoutes(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, held bool) {
+		run := func(s fixture.Step) { viewWriteRun(t, p, b, held, s) }
+		run(fixture.Exec("CREATE TABLE t(id INT,a INT)", 0))
+		run(fixture.Exec("CREATE TABLE lg(s TEXT)", 0))
+		run(fixture.Exec("INSERT INTO t VALUES(1,10),(-1,0)", 2))
+		run(fixture.Exec("CREATE VIEW v AS SELECT id,a FROM t", 0))
+		run(fixture.Exec("CREATE FUNCTION tg() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN INSERT INTO lg VALUES (TG_OP || coalesce(new.id, old.id)); IF TG_OP = ''DELETE'' THEN RETURN old; END IF; RETURN new; END'", 0))
+		run(fixture.Exec("CREATE TRIGGER tg INSTEAD OF INSERT OR UPDATE OR DELETE ON v FOR EACH ROW EXECUTE FUNCTION tg()", 0))
+		run(fixture.Exec("CREATE RULE ri AS ON INSERT TO v DO ALSO INSERT INTO lg VALUES ('also' || new.id)", 0))
+		run(fixture.Exec("CREATE RULE ru AS ON UPDATE TO v WHERE old.id<0 DO INSTEAD INSERT INTO lg VALUES ('rule' || old.id)", 0))
+		run(fixture.Exec("CREATE RULE rd AS ON DELETE TO v DO ALSO INSERT INTO lg VALUES ('also' || old.id)", 0))
+		run(fixture.Exec("INSERT INTO v VALUES(5,5)", 1))
+		run(fixture.Exec("UPDATE v SET a=1", 1))
+		run(fixture.Exec("DELETE FROM v WHERE id=1", 1))
+		run(viewWriteBag("SELECT s FROM lg", []string{"s"}, []string{"TEXT"}, [][]any{{"INSERT5"}, {"also5"}, {"UPDATE1"}, {"rule-1"}, {"DELETE1"}, {"also1"}}))
+	})
+}

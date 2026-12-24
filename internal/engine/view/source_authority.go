@@ -15,7 +15,7 @@ import (
 )
 
 // AuthorizeSource checks a stored view occurrence: SELECT on each source
-// leaf under the view owner or invoker, then its row marks. The source
+// leaf under the view owner or a.InvokerRole, then its row marks. The source
 // collector and execution fences use the same captured owner/invoker
 // checks; neither substitutes a live role/catalog sample during recursion.
 func AuthorizeSource(
@@ -23,7 +23,6 @@ func AuthorizeSource(
 	env RelationAdmission,
 	ref ids.ObjectRef,
 	definition *stored.View,
-	invoker authorization.PrincipalRef,
 	mark plan.RowMark,
 	restricted settings.RestrictedRelationKinds,
 ) error {
@@ -36,9 +35,9 @@ func AuthorizeSource(
 	}
 	principal := d.Owner
 	if definition.Invoker() {
-		principal = invoker
+		principal = a.InvokerRole()
 	}
-	a.State.CurrentUser = principal
+	a.ActAsOwner(principal)
 	for _, leaf := range definition.Sources() {
 		source, ok := a.Catalog.Relation(leaf.Ref.Address)
 		if !ok || !stored.ViewReferenceValid(a.Catalog, d, leaf.Ref) {
@@ -89,7 +88,7 @@ func AuthorizeSource(
 		}
 	}
 	if NeedsRowMarkValidation(a.Catalog, d, mark) {
-		return CheckRowMarks(a, env, d, mark, invoker)
+		return CheckRowMarks(a, env, d, mark)
 	}
 	return nil
 }
@@ -113,9 +112,11 @@ func authorizePreflightViewRead(c *exec.Context, node *plan.SourceNode, relation
 		if err != nil {
 			return err
 		}
-		if !definition.Invoker() {
-			auth.State.CurrentUser = parent.Owner
+		principal := parent.Owner
+		if definition.Invoker() {
+			principal = auth.InvokerRole()
 		}
+		auth.ActAsOwner(principal)
 	}
 	// QuerySourceReadUses uses nil for full projection. CheckColumns instead
 	// uses both nil and empty for any-column permission (e.g. count(*)).
@@ -134,15 +135,15 @@ func authorizePreflightViewRead(c *exec.Context, node *plan.SourceNode, relation
 }
 
 // CheckRowMarks validates d's read graph, then checks the stored and
-// inherited row marks of its sources under each view's owner or invoker.
-func CheckRowMarks(a access.View, env access.Environment, d *catalog.Relation, inherited plan.RowMark, invoker authorization.PrincipalRef) error {
+// inherited row marks of its sources under each view's owner or a.InvokerRole.
+func CheckRowMarks(a access.View, env access.Environment, d *catalog.Relation, inherited plan.RowMark) error {
 	if _, err := stored.ValidateViewReadGraph(a.Catalog, []exec.Leaf{{Relation: d}}, 0); err != nil {
 		return err
 	}
-	return checkRowMarksExpanded(a, env, d, inherited, invoker)
+	return checkRowMarksExpanded(a, env, d, inherited)
 }
 
-func checkRowMarksExpanded(a access.View, env access.Environment, d *catalog.Relation, inherited plan.RowMark, invoker authorization.PrincipalRef) error {
+func checkRowMarksExpanded(a access.View, env access.Environment, d *catalog.Relation, inherited plan.RowMark) error {
 	if d.RelationKind != catalog.ViewRelation {
 		return nil
 	}
@@ -151,9 +152,9 @@ func checkRowMarksExpanded(a access.View, env access.Environment, d *catalog.Rel
 	}
 	principal := d.Owner
 	if stored.ViewOf(d).Invoker() {
-		principal = invoker
+		principal = a.InvokerRole()
 	}
-	a.State.CurrentUser = principal
+	a.ActAsOwner(principal)
 	for i, leaf := range stored.ViewOf(d).Sources() {
 		mark := stored.ViewLeafRowMark(stored.ViewOf(d), i, inherited)
 		child, ok := a.Catalog.Relation(leaf.Ref.Address)
@@ -188,7 +189,7 @@ func checkRowMarksExpanded(a access.View, env access.Environment, d *catalog.Rel
 		}); err != nil {
 			return err
 		}
-		if err := checkRowMarksExpanded(a, env, child, mark, invoker); err != nil {
+		if err := checkRowMarksExpanded(a, env, child, mark); err != nil {
 			return err
 		}
 	}
@@ -199,20 +200,20 @@ func checkRowMarksExpanded(a access.View, env access.Environment, d *catalog.Rel
 // through stored views, to each source under the layer's principal.
 // stored.ValidateViewReadGraph has already rejected active-path cycles. Each layer's
 // invoker is the executing user, not the owner of an enclosing definer view.
-func checkRowSecuritySource(auth access.View, relation *catalog.Relation, principal, invoker authorization.PrincipalRef) error {
+func checkRowSecuritySource(auth access.View, relation *catalog.Relation, principal authorization.PrincipalRef) error {
 	if relation.RelationKind != catalog.ViewRelation {
 		return access.RowSecuritySettingGuard(false, auth.Roles, relation, principal)
 	}
 	principal = relation.Owner
 	if stored.ViewOf(relation).Invoker() {
-		principal = invoker
+		principal = auth.InvokerRole()
 	}
 	for _, source := range stored.ViewOf(relation).Sources() {
 		child, ok := auth.Catalog.Relation(source.Ref.Address)
 		if !ok || !stored.ViewReferenceValid(auth.Catalog, relation, source.Ref) {
 			return ids.ErrCatalogReplaced
 		}
-		if err := checkRowSecuritySource(auth, child, principal, invoker); err != nil {
+		if err := checkRowSecuritySource(auth, child, principal); err != nil {
 			return err
 		}
 	}

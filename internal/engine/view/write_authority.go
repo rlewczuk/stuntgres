@@ -11,16 +11,17 @@ import (
 	"stuntgres/internal/parser"
 )
 
-// targetPrincipal returns the role whose rights admit the write's target: the
-// owner of the innermost view, or invoker without a view or for a security
-// invoker one. w may be nil.
-func (w *Write) targetPrincipal(invoker authorization.PrincipalRef) authorization.PrincipalRef {
+// TargetPrincipal returns the role whose rights admit the write's target, and
+// whose user mapping writes a foreign one: a.CurrentUser without a view, else
+// the owner of the innermost view, or a.InvokerRole for a security invoker
+// one. w may be nil.
+func (w *Write) TargetPrincipal(a access.View) authorization.PrincipalRef {
 	if w == nil || len(w.Layers) == 0 {
-		return invoker
+		return a.State.CurrentUser
 	}
 	relation := w.Layers[len(w.Layers)-1].Relation
 	if relation.View != nil && stored.ViewOf(relation).Invoker() {
-		return invoker
+		return a.InvokerRole()
 	}
 	return relation.Owner
 }
@@ -28,13 +29,13 @@ func (w *Write) targetPrincipal(invoker authorization.PrincipalRef) authorizatio
 // CheckWrite checks a write through an auto-updatable view. Caller rights
 // are checked on the original logical target through binding, which also
 // checks its query sources; a and env check each layer. Each nested layer
-// uses its current owner or the original invoker, never the outer owner.
+// uses its current owner or a.InvokerRole, never the outer owner.
 func CheckWrite(binding analyze.Privileges, a access.View, env RelationAdmission, b analyze.Binding, stmt parser.Statement) error {
 	w := ViewWriteOf(b.ViewWrite)
 	if err := analyze.CheckBinding(binding, w.Logical, stmt); err != nil {
 		return err
 	}
-	invoker := a.State.CurrentUser
+	invoker := a.InvokerRole()
 	check := func(authority access.View, req analyze.Requirement) error {
 		return authority.Check(env, req.AccessRequirement())
 	}
@@ -43,11 +44,12 @@ func CheckWrite(binding analyze.Privileges, a access.View, env RelationAdmission
 		if !ok || current.View != layer.Relation.View {
 			return ids.ErrCatalogReplaced
 		}
-		authority := a
-		authority.State.CurrentUser = current.Owner
+		principal := current.Owner
 		if current.View != nil && stored.ViewOf(current).Invoker() {
-			authority.State.CurrentUser = invoker
+			principal = invoker
 		}
+		authority := a
+		authority.ActAsOwner(principal)
 		source, ok := a.Catalog.Relation(layer.SourceRef.Address)
 		if !ok || !index.SameRelationRowShape(source, layer.Source) {
 			return ids.ErrCatalogReplaced
@@ -94,7 +96,7 @@ func CheckWrite(binding analyze.Privileges, a access.View, env RelationAdmission
 				return err
 			}
 			if leaf.Relation.RelationKind == catalog.ViewRelation {
-				if err := CheckRowMarks(authority, env, leaf.Relation, leaf.Mark, invoker); err != nil {
+				if err := CheckRowMarks(authority, env, leaf.Relation, leaf.Mark); err != nil {
 					return err
 				}
 			}

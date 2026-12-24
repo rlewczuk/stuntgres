@@ -1,7 +1,6 @@
 package core
 
 import (
-	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
@@ -13,18 +12,16 @@ import (
 // The view and catalog owner checks stay here; view.QueryTableRefs walks.
 func (e *Engine) QueryTableRefsLocked(
 	auth AuthorizationView,
-	invoker authorization.PrincipalRef,
 	leaves []exec.Leaf,
 	refs []ids.ObjectRef,
 	token ids.SessionToken,
 	inherited plan.RowMark,
 ) ([]ids.ObjectRef, error) {
-	return e.queryTableRefsLocked(auth, invoker, leaves, refs, token, inherited, querySourceTopology{})
+	return e.queryTableRefsLocked(auth, leaves, refs, token, inherited, querySourceTopology{})
 }
 
 func (e *Engine) queryTableRefsLocked(
 	auth AuthorizationView,
-	invoker authorization.PrincipalRef,
 	leaves []exec.Leaf,
 	refs []ids.ObjectRef,
 	token ids.SessionToken,
@@ -35,5 +32,5 @@ func (e *Engine) queryTableRefsLocked(
 	if auth.CatalogOwner != &e.Catalog.Owner || read.CatalogOwner() != &e.Catalog.Owner || read.State() == nil {
 		return nil, ids.ErrCatalogReplaced
 	}
-	return view.QueryTableRefs(auth.View, auth, invoker, leaves, refs, token, inherited, auth.RestrictedRelations(), topology.read, topology.check)
+	return view.QueryTableRefs(auth.View, auth, leaves, refs, token, inherited, auth.RestrictedRelations(), topology.read, topology.check)
 }

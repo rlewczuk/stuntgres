@@ -390,9 +390,16 @@ func (rw RuleRewriter) expandResidualLocked(
 	if err := BindViewWrite(rw.CatalogOwner, auth.Access().Catalog, auth.RuleReplica(), auth.RestrictedRelations(), &b, stmt, b.Ref); err != nil {
 		return -1, err
 	}
-	if b.ViewWrite != nil && prior != nil {
-		ViewWriteOf(b.ViewWrite).Layers = append(slices.Clone(prior.Layers), ViewWriteOf(b.ViewWrite).Layers...)
-		ViewWriteOf(b.ViewWrite).Logical = prior.Logical
+	// An INSTEAD OF trigger of the view takes the rows that its rules, already
+	// expanded, leave.
+	w := ViewWriteOf(b.ViewWrite)
+	triggered := w != nil && w.Instead && len(w.Layers) == 0 && prior == nil
+	if w != nil && prior != nil {
+		w.Layers = append(slices.Clone(prior.Layers), w.Layers...)
+		w.Logical = prior.Logical
+	}
+	if triggered {
+		return appendRuleCommand(program, auth, stmt, b)
 	}
 	return rw.ExpandLocked(auth, stmt, b, ancestry, program)
 }

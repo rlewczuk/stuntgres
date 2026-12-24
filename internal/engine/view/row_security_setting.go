@@ -19,7 +19,7 @@ func CheckRowSecurityBinding(rowSecurity bool, v access.View, b analyze.Binding)
 		return nil
 	}
 	if relation := PhysicalBinding(b).Relation; relation != nil {
-		principal := access.RowSecurityPrincipal(v.State.CurrentUser, RowSecurityLayers(v.Catalog, b))
+		principal := access.RowSecurityPrincipal(v.State.CurrentUser, v.InvokerRole(), RowSecurityLayers(v.Catalog, b))
 		if err := access.RowSecuritySettingGuard(false, v.Roles, relation, principal); err != nil {
 			return err
 		}
@@ -29,7 +29,7 @@ func CheckRowSecurityBinding(rowSecurity bool, v access.View, b analyze.Binding)
 		if principal == (authorization.PrincipalRef{}) {
 			principal = v.State.CurrentUser
 		}
-		if err := checkRowSecuritySource(v, leaf.Relation, principal, v.State.CurrentUser); err != nil {
+		if err := checkRowSecuritySource(v, leaf.Relation, principal); err != nil {
 			return err
 		}
 	}

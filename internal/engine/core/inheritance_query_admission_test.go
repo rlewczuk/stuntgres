@@ -156,7 +156,7 @@ func TestInheritanceQueryAdmissionReplacement(t *testing.T) {
 	}
 	collectAuth.Recapture(core.InheritanceScopeCatalog(&fresh.Inheritance))
 	e.Mu.Lock()
-	refs, err := e.QueryTableRefsLocked(collectAuth, collectAuth.State.CurrentUser, fresh.QuerySources, nil, freshOp.Session.SessionToken, plan.RowMark{})
+	refs, err := e.QueryTableRefsLocked(collectAuth, fresh.QuerySources, nil, freshOp.Session.SessionToken, plan.RowMark{})
 	var view *visibility.View
 	if err == nil {
 		view, err = fresh.AcquireDataViewsLocked(e, refs)

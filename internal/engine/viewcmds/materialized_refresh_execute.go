@@ -214,7 +214,7 @@ func materializedRefreshRowsAndUnlock(scope *core.StatementScope, ref ids.Object
 		e.Mu.Unlock()
 		return nil, err
 	}
-	root, source, err := e.PrepareStoredQueryAndUnlock(scope, ref, stored.ViewOf(d), d.Owner, plan.RowMark{}, nil, nil)
+	root, source, err := e.PrepareStoredQueryAndUnlock(scope, ref, stored.ViewOf(d), plan.RowMark{}, nil, nil)
 	if err != nil {
 		return nil, err
 	}

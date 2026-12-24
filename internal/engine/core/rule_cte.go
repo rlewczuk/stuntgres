@@ -53,7 +53,7 @@ func (e *Engine) admitRuleCTEsRelock(scope *StatementScope, statement parser.Sta
 	}
 	for _, rewrite := range view.RuleCTEsOf(b.Rule.CTEs) {
 		caller := fresh
-		caller.State.CurrentUser = rewrite.Caller.Access().State.CurrentUser
+		caller.ActAsOwner(rewrite.Caller.Access().State.CurrentUser)
 		if err := caller.Roles.ValidatePrincipal(caller.State.CurrentUser); err != nil {
 			return nil, err
 		}
@@ -64,7 +64,7 @@ func (e *Engine) admitRuleCTEsRelock(scope *StatementScope, statement parser.Sta
 	}
 	for _, rewrite := range view.RuleCTEsOf(b.Rule.CTEs) {
 		caller := fresh
-		caller.State.CurrentUser = rewrite.Caller.Access().State.CurrentUser
+		caller.ActAsOwner(rewrite.Caller.Access().State.CurrentUser)
 		mutation, _ := analyze.MutationBinding(rewrite.Definition)
 		if err := analyze.CheckBinding(caller, *mutation, rewrite.Definition.Statement); err != nil {
 			return nil, err

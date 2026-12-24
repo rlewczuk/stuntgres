@@ -151,17 +151,18 @@ func TestViewTemporaryNamespaceOnlyFromEnvironment(t *testing.T) {
 func TestRowSecurityPrincipalFollowsInnermostDefiner(t *testing.T) {
 	domain := &authorization.Domain{}
 	current, outer, inner := domain.Principal(100), domain.Principal(101), domain.Principal(102)
+	invoker := domain.Principal(103)
 	for name, tc := range map[string]struct {
 		layers []RowSecurityLayer
 		want   authorization.PrincipalRef
 	}{
 		"direct write":         {nil, current},
 		"definer view":         {[]RowSecurityLayer{{Owner: outer}}, outer},
-		"invoker view":         {[]RowSecurityLayer{{Owner: outer, Invoker: true}}, current},
+		"invoker view":         {[]RowSecurityLayer{{Owner: outer, Invoker: true}}, invoker},
 		"definer over definer": {[]RowSecurityLayer{{Owner: outer}, {Owner: inner}}, inner},
 		"invoker over definer": {[]RowSecurityLayer{{Owner: outer, Invoker: true}, {Owner: inner}}, inner},
 	} {
-		if got := RowSecurityPrincipal(current, tc.layers); got != tc.want {
+		if got := RowSecurityPrincipal(current, invoker, tc.layers); got != tc.want {
 			t.Errorf("%s: got %v want %v", name, got, tc.want)
 		}
 	}

@@ -104,7 +104,7 @@ func TestQuerySetStoredLockAuthority(t *testing.T) {
 		auth := enginetest.CatalogAuthorization(e, e.CatalogRead())
 		auth.State.CurrentUser = reader
 		d := e.Catalog.State.MustRelation(refs[name].Address)
-		err := view.CheckRowMarks(auth.View, auth, d, inherited, reader)
+		err := view.CheckRowMarks(auth.View, auth, d, inherited)
 		if denied == "" {
 			if err != nil {
 				t.Fatal(name, err)

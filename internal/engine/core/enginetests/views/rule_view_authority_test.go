@@ -61,8 +61,8 @@ func TestRuleViewSourceCollectionAuthority(t *testing.T) {
 				e.Catalog.PublishLocked(next)
 				root = &outer
 			}
-			// A nested invoker retains the ORIGINAL source invoker even below
-			// a definer. A nested definer still reads its base as its own owner.
+			// A nested invoker checks the statement's user even below a
+			// definer. A nested definer still reads its base as its own owner.
 			callerReads := shape == "invoker" || shape == "definer_over_invoker"
 			reader, other := owner.Ref, actor.Ref
 			if callerReads {
@@ -70,38 +70,42 @@ func TestRuleViewSourceCollectionAuthority(t *testing.T) {
 			}
 			base.Security.ACL = grant(reader)
 			auth.Recapture(e.Catalog.Current())
-			auth.State.CurrentUser = owner.Ref
-			leaf := exec.Leaf{Ref: enginetest.RuleUnitRef(e, root), Relation: root, Principal: actor.Ref}
-			collect := func(view core.AuthorizationView, invoker authorization.PrincipalRef, leaves ...exec.Leaf) ([]ids.ObjectRef, error) {
+			// A rule or policy owner's rights are in effect for the statement's
+			// user, actor. Neither they nor the occurrence's principal is a
+			// view's invoker.
+			auth.State.CurrentUser = actor.Ref
+			auth.ActAsOwner(owner.Ref)
+			leaf := exec.Leaf{Ref: enginetest.RuleUnitRef(e, root), Relation: root, Principal: owner.Ref}
+			collect := func(view core.AuthorizationView, leaves ...exec.Leaf) ([]ids.ObjectRef, error) {
 				t.Helper()
 				e.Mu.Lock()
 				defer e.Mu.Unlock()
-				return e.QueryTableRefsLocked(view, invoker, leaves, nil, ids.SessionToken{}, plan.RowMark{})
+				return e.QueryTableRefsLocked(view, leaves, nil, ids.SessionToken{}, plan.RowMark{})
 			}
-			assertCollected := func(invoker authorization.PrincipalRef, leaves ...exec.Leaf) {
+			assertCollected := func(leaves ...exec.Leaf) {
 				t.Helper()
-				refs, err := collect(auth, invoker, leaves...)
+				refs, err := collect(auth, leaves...)
 				if err != nil || !reflect.DeepEqual(refs, []ids.ObjectRef{baseRef}) {
 					t.Fatalf("canonical collection lost source authority or physical closure: refs=%v err=%v", refs, err)
 				}
 			}
-			assertCollected(owner.Ref, leaf)
-			fallback := leaf
-			fallback.Principal = authorization.PrincipalRef{}
-			assertCollected(actor.Ref, fallback)
+			assertCollected(leaf)
+			// The same view in a statement of the owner's own.
+			direct := auth
+			direct.State.CurrentUser, direct.StatementUser = owner.Ref, authorization.PrincipalRef{}
+			refs, err := collect(direct, leaf)
 			if callerReads {
-				// The same executable view appears under two different principals;
-				// collecting the first must not permission-cache the second.
-				refs, err := collect(auth, owner.Ref, leaf, fallback)
 				defaultUnitDiagnostic(t, err, "42501", "permission denied for table src")
 				if len(refs) != 0 {
 					t.Fatal("denied occurrence published a physical closure", refs)
 				}
-				fallback.AnalysisOnly = true
-				assertCollected(owner.Ref, leaf, fallback)
-			} else {
-				// Supplied or retained invokers cannot replace a definer's owner.
-				assertCollected(owner.Ref, fallback)
+				analysis := leaf
+				analysis.AnalysisOnly = true
+				if _, err := collect(direct, analysis); err != nil {
+					t.Fatal("analysis-only occurrence was permission checked", err)
+				}
+			} else if err != nil {
+				t.Fatal("the statement's user replaced a definer's owner", err)
 			}
 			// Capture a genuinely new catalog ACL snapshot. Collection must use
 			// that snapshot, while an already paired snapshot remains unchanged.
@@ -111,13 +115,13 @@ func TestRuleViewSourceCollectionAuthority(t *testing.T) {
 			next.SetDescriptor(base.Address(), &revoked)
 			current := auth
 			current.Recapture(e.Catalog.Read(next))
-			refs, err := collect(current, owner.Ref, leaf)
+			refs, err = collect(current, leaf)
 			defaultUnitDiagnostic(t, err, "42501", "permission denied for table src")
 			if len(refs) != 0 {
 				t.Fatal("current grant denial published a physical closure", refs)
 			}
-			assertCollected(owner.Ref, leaf)
-			if leaf.Principal != actor.Ref || fallback.Principal != (authorization.PrincipalRef{}) {
+			assertCollected(leaf)
+			if leaf.Principal != owner.Ref {
 				t.Fatal("collection changed caller-owned source recipes")
 			}
 		})

@@ -117,7 +117,7 @@ func (e *Engine) openViewSourceAndUnlock(scope *StatementScope, in openRelationS
 	views := scope.viewCreation()
 	views.Active = append(views.Active, d.Address())
 	defer func() { views.Active = views.Active[:len(views.Active)-1] }()
-	root, source, err := e.PrepareStoredQueryAndUnlock(scope, in.Ref, stored.ViewOf(d), in.Invoker, in.Mark, in.Locks, in.OutputUses)
+	root, source, err := e.PrepareStoredQueryAndUnlock(scope, in.Ref, stored.ViewOf(d), in.Mark, in.Locks, in.OutputUses)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +152,6 @@ func (e *Engine) authorizeViewSourceLocked(
 	scope *StatementScope,
 	ref ids.ObjectRef,
 	definition *stored.View,
-	invoker authorization.PrincipalRef,
 	mark plan.RowMark,
 ) (AuthorizationView, error) {
 	auth, err := e.AuthorizationLocked(scope.Op)
@@ -161,5 +160,5 @@ func (e *Engine) authorizeViewSourceLocked(
 	}
 	auth.Catalog = e.PrivateCatalogLocked(scope.PendingCatalog())
 	auth.Recapture(auth.Catalog)
-	return auth, view.AuthorizeSource(auth.View, auth, ref, definition, invoker, mark, auth.RestrictedRelations())
+	return auth, view.AuthorizeSource(auth.View, auth, ref, definition, mark, auth.RestrictedRelations())
 }

@@ -38,7 +38,10 @@ type View struct {
 	// CURRENT_USER and $user in the statement still name that user. Zero
 	// otherwise.
 	ReplayedUser authorization.PrincipalRef
-	Revision     uint64
+	// The current user of the statement while State.CurrentUser is a rule or
+	// policy owner, zero otherwise. See InvokerRole.
+	StatementUser authorization.PrincipalRef
+	Revision      uint64
 	// Only command admission can retain an actually installed, unnamed role ID.
 	// Arbitrary stale/retired actor substitutions do not acquire this authority.
 	MissingCurrent authorization.PrincipalRef
@@ -101,6 +104,22 @@ func (v *View) Recapture(catalog catalog.Read) {
 	v.Catalog = catalog
 	v.PairedCatalog = catalog
 	v.Roles = RoleRead(v.CatalogOwner, v.CatalogOwner.Principals, catalog, v.RoleRecord)
+}
+
+// ActAsOwner makes the rights of owner, of a rule or a policy, check the
+// relations read from now on. As in PostgreSQL the current user of the
+// statement does not change: security_invoker views still check it.
+func (v *View) ActAsOwner(owner authorization.PrincipalRef) {
+	v.StatementUser = v.InvokerRole()
+	v.State.CurrentUser = owner
+}
+
+// InvokerRole returns the role that a security_invoker view checks.
+func (v View) InvokerRole() authorization.PrincipalRef {
+	if v.StatementUser != (authorization.PrincipalRef{}) {
+		return v.StatementUser
+	}
+	return v.State.CurrentUser
 }
 
 // DescriptorACL returns the owner, ACL and column ACLs that decide access to d.

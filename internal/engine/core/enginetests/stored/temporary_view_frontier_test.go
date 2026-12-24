@@ -77,8 +77,8 @@ func TestTemporaryViewRetainedSourceFrontier(t *testing.T) {
 			auth := enginetest.NamespaceCapturedAuthorization(t, owner)
 			auth.Recapture(current)
 			e.Mu.Lock()
-			refs, err := e.QueryTableRefsLocked(auth, auth.State.CurrentUser, []exec.Leaf{{Ref: use, Relation: original}}, nil, owner.SessionToken, plan.RowMark{})
-			_, staleErr := e.QueryTableRefsLocked(auth, auth.State.CurrentUser, []exec.Leaf{{Ref: oldBase, Relation: current.MustRelation(baseAddress)}}, nil, ids.SessionToken{}, plan.RowMark{})
+			refs, err := e.QueryTableRefsLocked(auth, []exec.Leaf{{Ref: use, Relation: original}}, nil, owner.SessionToken, plan.RowMark{})
+			_, staleErr := e.QueryTableRefsLocked(auth, []exec.Leaf{{Ref: oldBase, Relation: current.MustRelation(baseAddress)}}, nil, ids.SessionToken{}, plan.RowMark{})
 			e.Mu.Unlock()
 			if err != nil || len(refs) != 1 || refs[0].Address != baseAddress || refs[0].Epoch != current.Epoch() {
 				t.Fatal("retained frontier", refs, err)

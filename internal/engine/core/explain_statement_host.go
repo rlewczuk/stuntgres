@@ -50,16 +50,15 @@ func (h *statementHost) CurrentAccessLocked() (access.View, error) {
 func (h *statementHost) AuthorizeViewSourceLocked(
 	ref ids.ObjectRef,
 	definition *stored.View,
-	invoker authorization.PrincipalRef,
 	mark plan.RowMark,
 	current authorization.PrincipalRef,
 ) (explain.Authority, error) {
 	s := h.scope()
-	auth, err := s.Engine().authorizeViewSourceLocked(s, ref, definition, invoker, mark)
+	auth, err := s.Engine().authorizeViewSourceLocked(s, ref, definition, mark)
 	if err != nil {
 		return nil, err
 	}
-	auth.State.CurrentUser = current
+	auth.ActAsOwner(current)
 	return auth, nil
 }
 

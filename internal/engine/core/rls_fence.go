@@ -18,11 +18,21 @@ type rowSecurityProgram struct {
 	exec.RLSProgram
 	relation                       *catalog.Relation
 	principal                      authorization.PrincipalRef
+	statementUser                  authorization.PrincipalRef // The current user of the statement that admitted the program.
 	command                        catalog.PolicyCommand
 	proposed, selectRead, complete bool
 	selection                      access.RLSSelection
 	roles                          authorization.Read        // Statement-local applicability proof, never row truth or privilege.
 	sources                        []policySourcePreparation // Metadata-only until the complete shared snapshot exists.
+	held                           bool                      // The program's rule command waits for the commands before it.
+}
+
+// holdPolicySources keeps the policy subqueries of a rule command from reading
+// their tables before the commands ahead of it have run.
+func holdPolicySources(programs []*rowSecurityProgram, held bool) {
+	for _, p := range programs {
+		p.held = held
+	}
 }
 
 // All three admission entry points share this depth: target OLD/NEW, program
@@ -49,7 +59,7 @@ func (e *Engine) refreshPolicyAuthorityLocked(
 		return auth, err
 	}
 	auth.Recapture(e.PrivateCatalogLocked(s.PendingCatalog()))
-	auth.State.CurrentUser = principal
+	auth.ActAsOwner(principal)
 	return auth, view.CheckPolicyAuthority(auth.View, auth, consumer, policy)
 }
 
@@ -106,7 +116,7 @@ func (e *Engine) fenceRowSecurityProgramsRelock(s *StatementScope) error {
 	// Preserve the original live invoker/rule principal, never a policy owner.
 	routineAuth := auth
 	if s.RoutineAuth.live() {
-		routineAuth.State.CurrentUser = s.RoutineAuth.State.CurrentUser
+		routineAuth.State.CurrentUser, routineAuth.StatementUser = s.RoutineAuth.State.CurrentUser, s.RoutineAuth.StatementUser
 	}
 	if err := routineAuth.Roles.ValidatePrincipal(routineAuth.State.CurrentUser); err != nil {
 		return err
@@ -118,8 +128,10 @@ func (e *Engine) fenceRowSecurityProgramsRelock(s *StatementScope) error {
 		}
 		readmit := func(selected []access.RLSClause, runtime []exec.RLSRuntimeClause) error {
 			for i, clause := range selected {
+				// The user running now can be that of a definer function or a
+				// referential action, which admitted other programs.
 				fresh := auth
-				fresh.State.CurrentUser = p.principal
+				fresh.State.CurrentUser, fresh.StatementUser = p.principal, p.statementUser
 				if err := view.CheckPolicyAuthority(fresh.View, fresh, p.relation, stored.PolicyOf(clause.Payload)); err != nil {
 					return err
 				}
@@ -158,7 +170,7 @@ func checkPolicyImportCommandAuthorityLocked(s *StatementScope, auth Authorizati
 	if command == nil || command.policyWaits == s.rls.importWaits {
 		return nil
 	}
-	auth.State.CurrentUser = command.auth.State.CurrentUser
+	auth.State.CurrentUser, auth.StatementUser = command.auth.State.CurrentUser, command.auth.InvokerRole()
 	if err := analyze.CheckBinding(auth, command.binding, command.syntax); err != nil {
 		return err
 	}

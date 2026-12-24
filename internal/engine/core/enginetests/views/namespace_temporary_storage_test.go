@@ -60,7 +60,7 @@ func TestPGNamespaceForeignTemporaryStorageCapture(t *testing.T) {
 		}
 		auth.Recapture(view)
 		e.Mu.Lock()
-		refs, err := e.QueryTableRefsLocked(auth, auth.State.CurrentUser, []exec.Leaf{leaf}, nil, token, plan.RowMark{})
+		refs, err := e.QueryTableRefsLocked(auth, []exec.Leaf{leaf}, nil, token, plan.RowMark{})
 		e.Mu.Unlock()
 		return refs, err
 	}
@@ -76,7 +76,7 @@ func TestPGNamespaceForeignTemporaryStorageCapture(t *testing.T) {
 		}
 	}
 	e.Mu.Lock()
-	seeded, seededErr := e.QueryTableRefsLocked(peerAuth, peerAuth.State.CurrentUser, nil, []ids.ObjectRef{e.Catalog.Domain.Ref(catalogView.Epoch(), foreign.Address())}, peer.SessionToken, plan.RowMark{})
+	seeded, seededErr := e.QueryTableRefsLocked(peerAuth, nil, []ids.ObjectRef{e.Catalog.Domain.Ref(catalogView.Epoch(), foreign.Address())}, peer.SessionToken, plan.RowMark{})
 	e.Mu.Unlock()
 	defaultUnitDiagnostic(t, seededErr, "0A000", "cannot access temporary tables of other sessions")
 	if len(seeded) != 0 {

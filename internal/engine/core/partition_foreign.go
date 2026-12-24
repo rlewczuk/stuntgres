@@ -23,11 +23,9 @@ func (h *statementHost) CaptureForeignPartition(ref ids.ObjectRef) (*exec.Foreig
 	if !ok || relation.RelationKind != catalog.ForeignRelation || e.PrivateCatalogLocked(s.PendingCatalog()).Get(ref.Address) != relation {
 		return nil, ids.ErrCatalogReplaced
 	}
-	auth, err := e.AuthorizationLocked(s.Op)
-	if err != nil {
-		return nil, err
-	}
-	source, err := e.captureForeignSourceLocked(s, ref, relation, auth.State.CurrentUser, nil, plan.RowMark{})
+	// The role that checks the named target writes every leaf.
+	role := s.ViewWrite.TargetPrincipal(state.Authority)
+	source, err := e.captureForeignSourceLocked(s, ref, relation, role, nil, plan.RowMark{})
 	if err != nil {
 		return nil, err
 	}

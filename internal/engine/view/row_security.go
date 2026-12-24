@@ -62,7 +62,7 @@ func SelectAdjacentRowSecurity(
 	stmt parser.Statement,
 	command catalog.PolicyCommand,
 ) (RowSecurity, error) {
-	principal := access.RowSecurityPrincipal(v.State.CurrentUser, RowSecurityLayers(v.Catalog, b))
+	principal := access.RowSecurityPrincipal(v.State.CurrentUser, v.InvokerRole(), RowSecurityLayers(v.Catalog, b))
 	if err := access.RowSecuritySettingGuard(enabled, v.Roles, b.Relation, principal); err != nil {
 		return r, err
 	}

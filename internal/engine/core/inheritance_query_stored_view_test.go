@@ -274,7 +274,7 @@ func TestInheritanceQueryStoredViewAdmission(t *testing.T) {
 			e.Mu.Lock()
 			catalog := core.ScopeInheritanceRead(scope, e.PrivateCatalogLocked(scope.Owner.Catalog))
 			collectAuth.Recapture(catalog)
-			refs, captureErr := e.QueryTableRefsLocked(collectAuth, collectAuth.State.CurrentUser, scope.QuerySources, nil, op.Session.SessionToken, plan.RowMark{})
+			refs, captureErr := e.QueryTableRefsLocked(collectAuth, scope.QuerySources, nil, op.Session.SessionToken, plan.RowMark{})
 			var snapshot *visibility.View
 			if captureErr == nil {
 				snapshot, captureErr = scope.AcquireDataViewsLocked(e, refs)

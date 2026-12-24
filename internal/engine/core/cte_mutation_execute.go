@@ -260,12 +260,12 @@ func (e *Engine) executeAdmittedCTECommandsAndUnlock(
 	leaves := cteMutationReadLeaves(scope, &admitted.binding)
 	collectAuth := auth
 	collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
-	refs, err := e.QueryTableRefsLocked(collectAuth, auth.State.CurrentUser, leaves, normalizedRefs, scope.Op.Session.SessionToken, plan.RowMark{})
+	refs, err := e.QueryTableRefsLocked(collectAuth, leaves, normalizedRefs, scope.Op.Session.SessionToken, plan.RowMark{})
 	if err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}
-	if _, err := scope.AcquireDataViewsLocked(e, refs); err != nil {
+	if err := scope.acquireProgramViewLocked(e, refs); err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}

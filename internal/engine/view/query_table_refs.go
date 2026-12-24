@@ -2,7 +2,6 @@ package view
 
 import (
 	"stuntgres/internal/engine/access"
-	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
@@ -24,7 +23,6 @@ import (
 func QueryTableRefs(
 	a access.View,
 	env RelationAdmission,
-	invoker authorization.PrincipalRef,
 	leaves []exec.Leaf,
 	refs []ids.ObjectRef,
 	token ids.SessionToken,
@@ -39,8 +37,8 @@ func QueryTableRefs(
 	// source or target. Only the recursion path detects cycles; shared views
 	// retain each occurrence's row marks without a permission cache.
 	var active []ids.ObjectRef
-	var authorize func(ids.ObjectRef, authorization.PrincipalRef, plan.RowMark) error
-	authorize = func(ref ids.ObjectRef, sourceInvoker authorization.PrincipalRef, mark plan.RowMark) error {
+	var authorize func(ids.ObjectRef, plan.RowMark) error
+	authorize = func(ref ids.ObjectRef, mark plan.RowMark) error {
 		relation, ok := read.Relation(ref.Address)
 		if !ok || ref.Domain() != domain || ref.Epoch != read.Epoch() {
 			return ids.ErrCatalogReplaced
@@ -54,7 +52,7 @@ func QueryTableRefs(
 			}
 		}
 		mark = exec.EffectiveQueryRowMark(relation, mark)
-		if err := AuthorizeSource(a, env, ref, stored.ViewOf(relation), sourceInvoker, mark, restricted); err != nil {
+		if err := AuthorizeSource(a, env, ref, stored.ViewOf(relation), mark, restricted); err != nil {
 			return err
 		}
 		active = append(active, ref)
@@ -67,9 +65,8 @@ func QueryTableRefs(
 			if err != nil {
 				return err
 			}
-			// Nested invoker views retain this occurrence's original invoker;
-			// each definer view selects its own owner in the canonical check.
-			if err := authorize(use, sourceInvoker, stored.ViewLeafRowMark(stored.ViewOf(relation), i, mark)); err != nil {
+			// Each definer view selects its own owner in the canonical check.
+			if err := authorize(use, stored.ViewLeafRowMark(stored.ViewOf(relation), i, mark)); err != nil {
 				return err
 			}
 		}
@@ -77,11 +74,7 @@ func QueryTableRefs(
 	}
 	for _, leaf := range leaves {
 		if !leaf.AnalysisOnly {
-			principal := leaf.Principal
-			if principal == (authorization.PrincipalRef{}) {
-				principal = invoker
-			}
-			if err := authorize(leaf.Ref, principal, plan.MergeQueryRowMark(inherited, leaf.Mark)); err != nil {
+			if err := authorize(leaf.Ref, plan.MergeQueryRowMark(inherited, leaf.Mark)); err != nil {
 				return nil, err
 			}
 		}

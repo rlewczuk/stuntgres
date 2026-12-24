@@ -205,7 +205,6 @@ func (e *Engine) captureMergeSourcesRelock(
 	collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
 	refs, err := e.QueryTableRefsLocked(
 		collectAuth,
-		auth.State.CurrentUser,
 		b.QuerySources,
 		[]ids.ObjectRef{b.Ref},
 		scope.Op.Session.SessionToken,
@@ -287,7 +286,6 @@ func (e *Engine) captureUpdateSourcesRelock(
 		collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
 		refs, collectErr := e.QueryTableRefsLocked(
 			collectAuth,
-			auth.State.CurrentUser,
 			b.QuerySources,
 			scope.Command.TargetRefs(b.Ref, b.Relation),
 			scope.Op.Session.SessionToken,
@@ -337,7 +335,6 @@ func (e *Engine) executeDeleteAndUnlock(scope *StatementScope, b analyze.Binding
 		collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
 		refs, err := e.QueryTableRefsLocked(
 			collectAuth,
-			auth.State.CurrentUser,
 			b.QuerySources,
 			scope.Command.TargetRefs(b.Ref, b.Relation),
 			scope.Op.Session.SessionToken,

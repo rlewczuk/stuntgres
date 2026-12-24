@@ -3,9 +3,7 @@ package core
 import (
 	"slices"
 	"stuntgres/internal/engine/analyze"
-	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
@@ -73,33 +71,9 @@ func (e *Engine) admitRuleCommandsRelock(scope *StatementScope, statement parser
 		commandAuth := ruleAuthorizationOf(command.Auth)
 		collectAuth := commandAuth
 		collectAuth.Recapture(scope.inheritanceRead(commandAuth.Catalog))
-		principal := func(leaf exec.Leaf) authorization.PrincipalRef {
-			if leaf.Principal != (authorization.PrincipalRef{}) {
-				return leaf.Principal
-			}
-			return commandAuth.State.CurrentUser
-		}
-		var queryRefs []ids.ObjectRef
-		for start := 0; start < len(command.Binding.QuerySources); {
-			invoker := principal(command.Binding.QuerySources[start])
-			end := start + 1
-			for end < len(command.Binding.QuerySources) && principal(command.Binding.QuerySources[end]) == invoker {
-				end++
-			}
-			collectAuth.State.CurrentUser = invoker
-			var err error
-			queryRefs, err = e.QueryTableRefsLocked(
-				collectAuth,
-				invoker,
-				command.Binding.QuerySources[start:end],
-				queryRefs,
-				scope.Op.Session.SessionToken,
-				plan.RowMark{},
-			)
-			if err != nil {
-				return nil, err
-			}
-			start = end
+		queryRefs, err := e.QueryTableRefsLocked(collectAuth, command.Binding.QuerySources, nil, scope.Op.Session.SessionToken, plan.RowMark{})
+		if err != nil {
+			return nil, err
 		}
 		for _, ref := range queryRefs {
 			requests = append(requests, struct {
@@ -148,7 +122,7 @@ func (e *Engine) admitRuleCommandsRelock(scope *StatementScope, statement parser
 	for i := range commands {
 		principal := commands[i].Auth.Access().State.CurrentUser
 		current := fresh
-		current.State.CurrentUser = principal
+		current.ActAsOwner(principal)
 		if i < len(program.Commands) {
 			program.Commands[i].Auth = current
 		}

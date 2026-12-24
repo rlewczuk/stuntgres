@@ -874,7 +874,8 @@ func ComposeRuleAction(auth RuleAuthority, original analyze.Binding, event strin
 	// to the event owner's context for stored action refresh and composition.
 	caller := auth.Access().State.CurrentUser
 	if event != "INSERT" && len(p.Sources) != 0 {
-		p.Sources[0].Principal = ViewWriteOf(original.ViewWrite).targetPrincipal(caller)
+		p.Sources[0].Principal = ViewWriteOf(original.ViewWrite).TargetPrincipal(auth.Access())
+		p.Sources[0].RuleUpdate = event == "UPDATE"
 	}
 	auth = auth.AsUser(original.Relation.Owner)
 	b, err := refreshRuleActionBinding(auth, original, action)

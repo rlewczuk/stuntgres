@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/view"
 	"stuntgres/internal/sqltype"
 )
 
@@ -206,7 +207,7 @@ func (r *Renderer) foreignModifyRelock(tree *Tree, binding *analyze.Binding, ope
 		planned := dml.PlanPostgresForeignWrite(binding, operation)
 		planned.Spec.Direct = r.planPostgresDirect(binding, &planned.Spec)
 		r.scope.postgresModify = &planned
-		principal := dml.ForeignCommandInvoker(binding, r.scope.auth.State.CurrentUser)
+		principal := view.ViewWriteOf(binding.ViewWrite).TargetPrincipal(r.scope.auth.View)
 		handler, request, err = fdw.ExplainPostgresModifyRequest(r.scope.auth.View, principal, relation, planned.ScanSlots, r.scope.auth.RestrictedRelations())
 	} else {
 		handler, request, err = fdw.ScanRequest(r.scope.auth.View, r.scope.policyPrincipal, relation, nil, r.scope.auth.RestrictedRelations())

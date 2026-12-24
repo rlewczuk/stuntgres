@@ -74,7 +74,7 @@ func updateFromBoundSources(t *testing.T, e *core.Engine, session *session.Sessi
 	}
 	var refs []ids.ObjectRef
 	if err == nil {
-		refs, err = e.QueryTableRefsLocked(auth, auth.State.CurrentUser, b.QuerySources, []ids.ObjectRef{b.Ref}, scope.Op.Session.SessionToken, plan.RowMark{})
+		refs, err = e.QueryTableRefsLocked(auth, b.QuerySources, []ids.ObjectRef{b.Ref}, scope.Op.Session.SessionToken, plan.RowMark{})
 	}
 	if err == nil {
 		_, err = scope.AcquireDataViewsLocked(e, refs)

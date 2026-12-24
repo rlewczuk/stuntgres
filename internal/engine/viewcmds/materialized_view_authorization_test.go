@@ -60,7 +60,7 @@ func TestMaterializedViewAuthorization(t *testing.T) {
 		t.Fatalf("base unexpectedly readable: %v", err)
 	}
 	e.Mu.Lock()
-	refs, err := e.QueryTableRefsLocked(auth, auth.State.CurrentUser, mvSources, nil, ids.SessionToken{}, plan.RowMark{})
+	refs, err := e.QueryTableRefsLocked(auth, mvSources, nil, ids.SessionToken{}, plan.RowMark{})
 	e.Mu.Unlock()
 	if err != nil || !reflect.DeepEqual(refs, []ids.ObjectRef{mvRef}) {
 		t.Fatalf("physical read expanded frozen source references: %v %v", refs, err)

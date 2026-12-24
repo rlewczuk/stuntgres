@@ -128,7 +128,7 @@ func (v AuthorizationView) CheckColumns(ref ids.ObjectRef, relation *catalog.Rel
 // $user entry of its reference path. The principal is validated after the
 // switch, as the query source walker always did.
 func (v AuthorizationView) WithCurrentUser(principal authorization.PrincipalRef) (analyze.Privileges, error) {
-	v.State.CurrentUser = principal
+	v.ActAsOwner(principal)
 	return v, v.Roles.ValidatePrincipal(principal)
 }
 
@@ -149,12 +149,12 @@ func (v AuthorizationView) inheritsPredefined(name string) (bool, error) {
 }
 
 // CheckViewRowMarks checks the stored and inherited row marks of a view
-// source with the current user as invoker. Without either it checks nothing.
+// source under v.InvokerRole. Without either it checks nothing.
 func (v AuthorizationView) CheckViewRowMarks(relation *catalog.Relation, mark plan.RowMark) error {
 	if !view.NeedsRowMarkValidation(v.Catalog, relation, mark) {
 		return nil
 	}
-	return view.CheckRowMarks(v.View, v, relation, mark, v.State.CurrentUser)
+	return view.CheckRowMarks(v.View, v, relation, mark)
 }
 
 // TemporaryNamespace implements access.Environment: the session's own TEMP

@@ -473,9 +473,8 @@ func arrayStrictNullStoredView(t *testing.T) {
 	}
 	// Exercise the complete production source lane too: it constructs its own
 	// context/authority and captures sources after metadata preflight/admission.
-	principal := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("array_strict_reader")
 	e.Mu.Lock()
-	prepared, source, err := e.PrepareStoredQueryAndUnlock(readerScope, literalRef, definition, principal, plan.RowMark{}, nil, []int{0})
+	prepared, source, err := e.PrepareStoredQueryAndUnlock(readerScope, literalRef, definition, plan.RowMark{}, nil, []int{0})
 	if source != nil {
 		source.Close()
 	}
@@ -531,7 +530,7 @@ func arrayStrictNullStoredView(t *testing.T) {
 			t.Fatal("ancillary preflight erased a surviving nextval control", name)
 		}
 		e.Mu.Lock()
-		_, source, err = e.PrepareStoredQueryAndUnlock(readerScope, controlRef, control, principal, plan.RowMark{}, nil, []int{0})
+		_, source, err = e.PrepareStoredQueryAndUnlock(readerScope, controlRef, control, plan.RowMark{}, nil, []int{0})
 		if source != nil {
 			source.Close()
 		}

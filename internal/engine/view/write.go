@@ -184,6 +184,13 @@ func BindViewWrite(
 			// retain checks already imposed by automatic outer layers.
 			break
 		}
+		// Rule expansion leaves this view the rows that its conditional
+		// INSTEAD rules do not take.
+		if len(consumed) != 0 && consumed[0] == ref && slices.ContainsFunc(stored.RulesOf(d), func(r stored.Rule) bool {
+			return r.Event() == stored.RuleEvent(stmt) && r.Mode().Fires(replica) && r.Instead() && r.Condition() != nil
+		}) {
+			return viewWriteError(d, operation, "Views with conditional DO INSTEAD rules are not automatically updatable.")
+		}
 		if seen[ref] {
 			return sqlstate.New("42P17", fmt.Sprintf("infinite recursion detected in rules for relation %q", d.Name()))
 		}

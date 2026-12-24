@@ -140,6 +140,7 @@ func (e *Engine) CaptureQuerySourcesRelock(scope *StatementScope, leaves []exec.
 				prior.Mark != leaf.Mark ||
 				prior.Only != leaf.Only ||
 				prior.Principal != leaf.Principal ||
+				prior.RuleUpdate != leaf.RuleUpdate ||
 				prior.AnalysisOnly != leaf.AnalysisOnly {
 				return nil, ids.ErrCatalogReplaced
 			}
@@ -294,7 +295,7 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 		return nil, ids.ErrCatalogReplaced
 	}
 	prepared.consumed = true
-	leaves, singleton, invoker, inherited := prepared.leaves, prepared.singleton, prepared.invoker, prepared.inherited
+	leaves, singleton, inherited := prepared.leaves, prepared.singleton, prepared.inherited
 	if locks == nil {
 		locks = scope.QueryLockContext
 	}
@@ -357,8 +358,14 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 		mark := exec.EffectiveQueryRowMark(leaf.Relation, plan.MergeQueryRowMark(inherited, leaf.Mark))
 		var source *exec.Source
 		program := prepared.occurrences[i].program
+		// The role that checks the relation, behind a view the owner or the
+		// invoker of the view, also gives the user mapping.
+		mapped := leaf.Principal
+		if mapped == (authorization.PrincipalRef{}) {
+			mapped = prepared.invoker
+		}
 		captureForeign := func(child exec.Leaf) (*exec.Source, error) {
-			captured, captureErr := e.captureForeignSourceLocked(scope, child.Ref, child.Relation, invoker, nil, mark)
+			captured, captureErr := e.captureForeignSourceLocked(scope, child.Ref, child.Relation, mapped, nil, mark)
 			if captured != nil {
 				borrowQueryAuthority(captured, scope)
 			}
@@ -409,7 +416,7 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 					if uses == nil {
 						uses = []int{}
 					}
-					source, err = e.captureForeignSourceLocked(scope, leaf.Ref, leaf.Relation, invoker, uses, mark)
+					source, err = e.captureForeignSourceLocked(scope, leaf.Ref, leaf.Relation, mapped, uses, mark)
 				} else {
 					source, err = table.CaptureInheritanceQueryPrefix(
 						scope.inheritanceRead(scope.Inquiry.CommentCatalog),
@@ -478,10 +485,6 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 				// A nonnil empty slice means this occurrence consumes presence
 				// only, unlike nil's full-projection callers.
 				uses := leaf.DemandedColumns()
-				sourceInvoker := invoker
-				if scope.ruleAction.Auth != nil && leaf.Principal != (authorization.PrincipalRef{}) {
-					sourceInvoker = leaf.Principal
-				}
 				capture := true
 				if leaf.Relation.RelationKind == catalog.CatalogRelation {
 					var rejects bool
@@ -509,7 +512,6 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 				}
 				source, err = e.openRelationSourceAndUnlock(scope, openRelationSourceAndUnlockInput{
 					Ref:                     leaf.Ref,
-					Invoker:                 sourceInvoker,
 					Mark:                    mark,
 					Locks:                   locks,
 					OutputUses:              uses,

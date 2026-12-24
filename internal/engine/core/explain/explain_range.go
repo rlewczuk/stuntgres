@@ -35,7 +35,6 @@ type rangeScope struct {
 
 type rangeEnvironment struct {
 	auth             access.View
-	invoker          authorization.PrincipalRef
 	leaves           []exec.Leaf
 	queries          map[rangeQueryKey]*rangeScope
 	frames           map[rangeCoordinate]*rangeScope
@@ -58,10 +57,9 @@ type rangeWrite struct {
 	layer     int
 }
 
-func (c *rangeCapture) environment(a access.View, leaves []exec.Leaf, invoker authorization.PrincipalRef, inherited *rangeEnvironment) *rangeEnvironment {
+func (c *rangeCapture) environment(a access.View, leaves []exec.Leaf, inherited *rangeEnvironment) *rangeEnvironment {
 	env := &rangeEnvironment{
 		auth:    a,
-		invoker: invoker,
 		leaves:  leaves,
 		queries: make(map[rangeQueryKey]*rangeScope),
 		frames:  make(map[rangeCoordinate]*rangeScope),
@@ -212,7 +210,7 @@ func (c *rangeCapture) binding(s *rangeScope, a access.View, statement parser.St
 	if binding.ViewWrite != nil {
 		logical = view.ViewWriteOf(binding.ViewWrite).Logical
 	}
-	env := c.environment(a, logical.QuerySources, a.State.CurrentUser, inherited)
+	env := c.environment(a, logical.QuerySources, inherited)
 	if local := view.RuleCTEsOf(binding.Rule.CTEs); len(local) != 0 {
 		if len(env.rewrites) == 0 {
 			env.rewrites = local
@@ -308,11 +306,12 @@ func (c *rangeCapture) view(
 	if definition == nil {
 		return ids.ErrCatalogReplaced
 	}
-	a := env.auth
-	a.State.CurrentUser = relation.Owner
+	principal := relation.Owner
 	if definition.Invoker() {
-		a.State.CurrentUser = env.invoker
+		principal = env.auth.InvokerRole()
 	}
+	a := env.auth
+	a.ActAsOwner(principal)
 	leaves := make([]exec.Leaf, len(definition.Sources()))
 	for i := range leaves {
 		var err error
@@ -323,7 +322,7 @@ func (c *rangeCapture) view(
 	}
 	child := c.scope("view", s, e)
 	e["Child Scope ID"] = child.id
-	next := c.environment(a, leaves, env.invoker, nil)
+	next := c.environment(a, leaves, nil)
 	next.demand = demand
 	next.queries[rangeQueryKey{definition.Query(), child}] = child
 	return c.queryNodes(child, next, definition.Query().Root)
@@ -347,11 +346,12 @@ func (c *rangeCapture) writeLayer(
 		return ids.ErrCatalogReplaced
 	}
 	definition := stored.ViewOf(relation)
-	a := env.auth
-	a.State.CurrentUser = relation.Owner
+	principal := relation.Owner
 	if definition.Invoker() {
-		a.State.CurrentUser = env.invoker
+		principal = env.auth.InvokerRole()
 	}
+	a := env.auth
+	a.ActAsOwner(principal)
 	leaves := make([]exec.Leaf, len(definition.Sources()))
 	for i := range leaves {
 		leaf, included, err := view.WriteSourceRequirementLeaf(a, b, relation, layer, i)
@@ -369,7 +369,7 @@ func (c *rangeCapture) writeLayer(
 	}
 	s := c.scope("view", parent, owner)
 	owner["Child Scope ID"] = s.id
-	next := c.environment(a, leaves, env.invoker, nil)
+	next := c.environment(a, leaves, nil)
 	next.write = &rangeWrite{binding: b, statement: statement, layer: index}
 	next.queries[rangeQueryKey{definition.Query(), s}] = s
 	if err := c.queryNodes(s, next, definition.Query().Root); err != nil {

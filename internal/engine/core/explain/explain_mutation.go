@@ -34,7 +34,7 @@ func (r *Renderer) mutationPolicyScope(statement parser.Statement, binding *anal
 			view.ViewWriteOf(binding.ViewWrite).Logical.SystemAttributeRead ||
 			view.ViewWriteOf(binding.ViewWrite).Logical.WholeRowRead
 	}
-	r.scope.policyPrincipal = access.RowSecurityPrincipal(r.scope.auth.State.CurrentUser, view.RowSecurityLayers(r.scope.auth.Catalog, *binding))
+	r.scope.policyPrincipal = access.RowSecurityPrincipal(r.scope.auth.State.CurrentUser, r.scope.auth.InvokerRole(), view.RowSecurityLayers(r.scope.auth.Catalog, *binding))
 	r.scope.policyTarget = binding.Ref.Address
 	r.scope.policyCommand = catalog.PolicySelect
 	r.scope.targetOnly = false

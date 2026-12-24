@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"slices"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -34,6 +35,19 @@ func (s *StatementScope) acquireDataViewLocked(e *Engine, ref ids.ObjectRef) (*v
 
 func (s *StatementScope) AcquireDataViewsLocked(e *Engine, refs []ids.ObjectRef) (*visibility.View, error) {
 	return s.CaptureDataViewsAtLocked(e, refs, false, nil)
+}
+
+// acquireProgramViewLocked captures the one view of a program of several
+// commands, all of them admitted. It covers refs and the tables that the
+// policies of every command read, which refs does not name.
+func (s *StatementScope) acquireProgramViewLocked(e *Engine, refs []ids.ObjectRef) error {
+	if s.View == nil && len(s.rlsDataRefs) != 0 {
+		if _, err := s.captureDataRootsAtLocked(e, slices.Concat(refs, s.rlsDataRefs), false, nil, false); err != nil {
+			return err
+		}
+	}
+	_, err := s.AcquireDataViewsLocked(e, refs)
+	return err
 }
 
 // A dynamic relation extends the active snapshot locally, never the outer

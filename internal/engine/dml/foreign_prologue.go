@@ -2,13 +2,10 @@ package dml
 
 import (
 	"stuntgres/internal/engine/analyze"
-	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/settings"
-	"stuntgres/internal/engine/stored"
-	"stuntgres/internal/engine/view"
 
 	"stuntgres/internal/sqlstate"
 )
@@ -51,18 +48,4 @@ func AdmitForeignTarget(read catalog.Read, relation *catalog.Relation, operation
 		return false, err
 	}
 	return fdw.IsPostgresFDWHandler(handler), nil
-}
-
-// The last view layer owns the effective mapping unless it is security_invoker.
-func ForeignCommandInvoker(b *analyze.Binding, current authorization.PrincipalRef) authorization.PrincipalRef {
-	invoker := current
-	if b.ViewWrite != nil {
-		for _, layer := range view.ViewWriteOf(b.ViewWrite).Layers {
-			invoker = layer.Relation.Owner
-			if stored.ViewOf(layer.Relation).Invoker() {
-				invoker = current
-			}
-		}
-	}
-	return invoker
 }

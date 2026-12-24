@@ -110,14 +110,14 @@ type RowSecurityLayer struct {
 }
 
 // RowSecurityPrincipal returns the role whose policies apply to the base
-// relation: the innermost view's owner, or current for an invoker view or a
-// direct write.
-func RowSecurityPrincipal(current authorization.PrincipalRef, layers []RowSecurityLayer) authorization.PrincipalRef {
+// relation: current for a direct write, else the innermost view's owner, or
+// invoker (View.InvokerRole) for an invoker view.
+func RowSecurityPrincipal(current, invoker authorization.PrincipalRef, layers []RowSecurityLayer) authorization.PrincipalRef {
 	principal := current
 	for _, layer := range layers {
 		principal = layer.Owner
 		if layer.Invoker {
-			principal = current
+			principal = invoker
 		}
 	}
 	return principal
