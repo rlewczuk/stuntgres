@@ -10,7 +10,7 @@ Paths are under `internal/engine/` unless they start with `docs/` or `reference/
 4. B-tree equality on plain leading keys comes first, for SELECT, then for UPDATE and DELETE, on today's structures. Ranges, joins, GIN and new structures follow separately.
 5. The B-tree root becomes a persistent B+tree and the heap rows a persistent vector, so that a commit copies only what it changes.
 
-Not decided here: join order and a cost model for joins, index-only scans, merge joins, and stopping early for `ORDER BY key LIMIT n`.
+Not decided here: index-only scans and stopping early for `ORDER BY key LIMIT n`. Join order and join algorithms are decided in [JOIN-EXECUTION](PG18-ARCH-JOIN-EXECUTION.md) § 5: an order rule without estimates, and no merge join.
 
 New terms are defined in the [glossary](../GLOSSARY.md): *access path*, *probe value*, *scan position*.
 
@@ -149,7 +149,7 @@ The filter is split at AND only. A conjunct that no index can answer stays in th
 
 **Conversions of the key** belong to the first step, because both waiting projects use them:
 
-- `varchar` keys: the analyzer compares `(id)::text = 'x'::text`. The conversion from `varchar` to `text` only relabels, so the key matches. JOIN-VARCHAR-KEYS needs the same test for joins; whoever lands second uses the function of the first. `char(n)` to `text` strips blanks and does not match.
+- `varchar` keys: the analyzer compares `(id)::text = 'x'::text`. The conversion from `varchar` to `text` only relabels, so the key matches. Joins need the same test: it is part of `KeyFor` in [JOIN-EXECUTION](PG18-ARCH-JOIN-EXECUTION.md) § 5.4, and whoever lands second uses the function of the first. `char(n)` to `text` strips blanks and does not match.
 - Integer keys compared with another integer type (`bigint_column = 77`): the probe value is converted to the key's type. A value outside its range matches no row.
 - The collation of the comparison must be the collation of the key.
 
@@ -172,14 +172,15 @@ A key prefix is useful alone: `shard_id = $1 AND task_id >= $2` already narrows 
 |---|---|---|
 | SELECT, with and without `FOR UPDATE`/`FOR SHARE`, cursors, CTEs and subqueries on one table | the filter node over a table source (`exec/query_open.go`) | INDEX-LOOKUP-EQ |
 | UPDATE, DELETE without FROM/USING | `collectUpdateCandidates` (`dml/update.go`) and `ExecuteDelete` (`dml/delete.go`) loop over the positions instead of `source.Count()` | INDEX-LOOKUP-DML |
-| Nested loop inner side, LATERAL, correlated subqueries | the outer row's values are probe values; positions are computed again for each outer row, index and conditions only once | INDEX-LOOKUP-JOIN |
-| UPDATE ... FROM, DELETE ... USING, MERGE | for each source row, probe the target | INDEX-LOOKUP-DML-JOIN |
+| Join step, LATERAL, correlated subqueries | the values of the joined rows and of the outer row are probe values; positions are computed again for each of them, index and conditions only once. An index is one more prober of a step beside the hash and the sorted build side of [JOIN-EXECUTION](PG18-ARCH-JOIN-EXECUTION.md) §§ 5.5 and 5.6 | INDEX-LOOKUP-JOIN |
+| UPDATE ... FROM, DELETE ... USING, MERGE | they consume the same join, with the target as an input ([JOIN-EXECUTION](PG18-ARCH-JOIN-EXECUTION.md) § 5.7); for each source row, probe the target | INDEX-LOOKUP-DML-JOIN |
 | FK actions and checks on the referencing table | `ForeignKeyRows.Each` (`table/foreign_key_writes.go`) visits the positions of an index on the referencing columns, if there is one | INDEX-LOOKUP-FK |
 | FK checks on the referenced table, uniqueness, ON CONFLICT | keep `ProbeForeignKeyIndex` and `UniqueRootStart`. They need the current state, not a snapshot, and always have their index. They share only the seek of section 7 | INDEX-ROOT-TREE |
 
 - **Row locks and rechecks do not change.** UPDATE freezes its set of rows before the first wait. After a wait, READ COMMITTED evaluates the filter on the new version of the same row; a row that starts to match only through another transaction's commit is not found, as in PostgreSQL.
 - **UPDATE and DELETE must capture index roots in the window that captures the data view.** `executeDelete` builds its source after releasing `Engine.Mu`, so the capture has to be passed to it.
 - `WHERE CURRENT OF` addresses a row directly and never probes.
+- **Below a row security policy or a `security_barrier` an index is probed only with a leakproof comparison,** because it compares the key before the policy has run. This holds for a filter and for a join.
 - `TABLESAMPLE` keeps the full scan.
 
 ## 6. Correctness
@@ -342,8 +343,8 @@ Rejected: always return index order. It saves the sort, but changes the output o
 | INDEX-EXPR-PARTIAL | expression keys, partial indexes with a condition on the first key | INDEX-SCAN-BTREE | implied and not implied predicates |
 | INDEX-PARTIAL-WALK | partial indexes without such a condition; removes the mask | INDEX-EXPR-PARTIAL | the same results as the mask |
 | INDEX-XID-PATH | implication by parameter values; removes the xid path | INDEX-EXPR-PARTIAL, INDEX-KEY-TYPES | `xid_range_test.go` |
-| INDEX-LOOKUP-JOIN | outer values as probe values | INDEX-LOOKUP-EQ | inner rows read for each outer row do not depend on `n` |
-| INDEX-LOOKUP-DML-JOIN | FROM, USING, MERGE | INDEX-LOOKUP-DML, INDEX-LOOKUP-JOIN | the same for the target |
+| INDEX-LOOKUP-JOIN | outer values as probe values | INDEX-LOOKUP-EQ; REGION-RUNNER, PLAN-PASS, LOOKUPS and REOPEN-KEEP of [JOIN-EXECUTION](PG18-ARCH-JOIN-EXECUTION.md) § 11 | inner rows read for each outer row do not depend on `n` |
+| INDEX-LOOKUP-DML-JOIN | FROM, USING, MERGE | INDEX-LOOKUP-DML, INDEX-LOOKUP-JOIN; DML-JOIN-1 and DML-JOIN-2 of JOIN-EXECUTION | the same for the target |
 | INDEX-LOOKUP-FK | FK actions and checks on the referencing table | INDEX-LOOKUP-EQ | referencing rows read do not depend on `n` |
 | HEAP-LAZY-VISIBILITY | visibility for each row, roots kept with a snapshot | INDEX-LOOKUP-DML | no walk after writes; REPEATABLE READ keeps the index |
 | PERSISTENT-TREE | the container in `internal/util` | — | copies O(log n) nodes; old versions unchanged |
@@ -357,7 +358,7 @@ Rejected: always return index order. It saves the sort, but changes the output o
 
 - **First:** INDEX-LOOKUP-EQ, then INDEX-LOOKUP-DML, before anything else. They carry most of the gain and change no structure. One Issue for both would exceed a session.
 - **COMMIT-CATALOG-SCAN is not needed first.** Step one walks the index roots once for each source, collects the indexes of the table and gives them to the present captures too, which now walk the roots several times each. The cost under the mutex falls. When the lookup from a table to its indexes from COMMIT-CATALOG-SCAN exists, it replaces that walk; whoever lands second does this.
-- **Parallel work:** PERSISTENT-TREE conflicts with nothing. INDEX-LOOKUP-JOIN, INDEX-LOOKUP-FK and INDEX-ROOT-TREE touch different code. INDEX-SCAN-BTREE and HEAP-LAZY-VISIBILITY both change the common probing code and should run one after the other. HEAP-ROW-VECTOR touches about 140 files and should run alone.
+- **Parallel work:** PERSISTENT-TREE conflicts with nothing. INDEX-LOOKUP-JOIN (after the join rework), INDEX-LOOKUP-FK and INDEX-ROOT-TREE touch different code. INDEX-SCAN-BTREE and HEAP-LAZY-VISIBILITY both change the common probing code and should run one after the other. HEAP-ROW-VECTOR touches about 140 files and should run alone.
 
 ### What each waiting project gets
 

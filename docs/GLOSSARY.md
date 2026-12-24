@@ -127,6 +127,23 @@ atomically.
 | **access path** | How a statement finds the rows of one table that its filter may accept: the index, the conjuncts that index answers and their cost, or a full scan. Chosen from definitions and estimates, before any index root is read. |
 | **probe value** | The value an access path compares with an index key, computed from the operand of a conjunct that reads no column of the table. |
 | **scan position** | The place of one heap row that an access path proposes to the filter. It says nothing about visibility or about a match. Not called a candidate. |
+| **conjunct** | One operand of the topmost AND of a WHERE or ON condition. Conditions are placed conjunct by conjunct. |
+| **join input** | A leaf of the FROM tree as the join planner sees it: a table, derived table, view, CTE reference, function, VALUES, LATERAL item, or a whole outer join. |
+| **bounded input** | A join input whose kind guarantees that it returns no more rows than the tables, VALUES lists and stores that it reads hold together, such as a table. |
+| **join unit** | A join input that is not bounded: a join, an operator over one, also DISTINCT and GROUP BY, a function in FROM, a recursive CTE that is read once. Short form in the join design: unit. |
+| **region** | A maximal group of join inputs connected by inner joins in any syntax. Its conditions form one list, and its inputs are ordered together. |
+| **join step** | The part of a region that adds one join input: its lookups, its residual conditions and its join kind. Not a query stage. |
+| **prefix row** | The row of the join inputs that the steps so far have joined. |
+| **gate** | A conjunct that reads no join input and is not volatile. It is evaluated once for each opening of its region, before any input is read. |
+| **residual** | A conjunct that a join step tests on each candidate row, because no lookup answers it completely. |
+| **lookup** | A comparison between an expression over the added join input and an expression over what is known before it, answered from a hash table, a sorted build side or an index. |
+| **cover** | The alternatives of lookups derived from a condition, such that the condition can be true for a pair only if all lookups of one alternative hit. It only proposes candidates and never decides a match. |
+| **build side** | The rows that a join step keeps and looks up: those of a bounded input or of an input that holds its rows anyway, such as a function in FROM, or of the side that ended first in a race. |
+| **race** | How a join step adds a join unit: it reads both sides in turns until one has ended. That side is kept, the other one passes. |
+| **unit budget** | How many rows of a join unit a statement may store before it knows that they are the smaller side: a multiple of the rows of the unit's tables, with a lower limit in rows and an upper one in bytes. Past it the unit is read again instead of kept. |
+| **key domain** | The common set of values into which both sides of a comparison are mapped before a hash table or a sorted build side is made. Always written with "key"; the bare word "domain" is the engine instance. |
+| **kept part** | A piece of a subquery or LATERAL item that is not built again when the item is opened for the next outer row, because it reads nothing that changed. |
+| **lent row** | A row that a cursor hands to its reader until the next call. The reader copies what it needs for longer. |
 | **kernel** | The pure computation behind a function or operator, free of engine state. |
 | **lexical child** | An expression child that is evaluated in its parent's own query frame. A subquery's plan is not a lexical child. `plan.ExpressionChildren` enumerates the lexical children of any node. |
 | **call node** | A node that applies one selected provider to its lexical children and implements `expr.Composite`: every node in `functions` and the engine's routine nodes in `plan`. Walkers handle call nodes in one generic branch. |
