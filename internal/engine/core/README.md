@@ -49,7 +49,7 @@ timer refers to the cluster weakly, not through a connection or catalog root.
 - `plHost`: `proc.PLHost`.
 - `sessionHost`: `session.Host`.
 - `statementHost`: `exec.Host`, `exec.NestedSQL`, `dml.Host`, `dml.FinishHost`,
-  `index.WriteHost`, `partition.RecipeHost`, `table.CheckRecipeHost`,
+  `index.WriteHost`, `index.MaintenanceHost`, `partition.RecipeHost`, `table.CheckRecipeHost`,
   `regobj.NoticeHost`, `fdw.WriteRuntime`, `explain.Host`, `index.UtilitySnapshotHost`, `analyze.AcceptedDefaultHost`, `inquiry.CatalogHost`,
   `inquiry.SessionHost`, `contrib.Host[AuthorizationView]`,
   `nativetrig.Host[AuthorizationView]`, `plannerstats.Host[AuthorizationView]`,
@@ -83,6 +83,30 @@ two-phase controls build this refusal themselves.
 
 A block-only command that stays in one transaction ends with
 `CommitAfterExecute`, so another one can follow in the same extended cycle.
+
+## Owner environment of maintenance commands
+
+Code that a relation's owner supplied never runs as the role of the maintenance
+command. `StatementScope.EnterMaintenanceOwner` (or its `WithMaintenanceOwner`
+wrappers) switches to the owner, sets `search_path` to `pg_catalog, pg_temp` and
+detaches the settings. Every evaluation enters it, not every command: index
+builds and predicates, the comparison of amcheck, expressions of extended
+statistics, the population of materialized views. Merges of rows that a
+statement wrote stay with its role. Inside, `op.Restricted` refuses SET ROLE and
+SET SESSION AUTHORIZATION, temporary relations, deferred constraint events and
+session-level commands such as PREPARE, DISCARD and WITH HOLD cursors. Defer
+`leave` at once: it restores everything on success, error, cancellation and
+panic, and cannot fail. Take `Engine.Mu` and capture authority again after
+entering, and publish after leaving.
+
+`Engine.AuthorizationLocked` answers as the innermost frame: the actor of a
+running referential action (`ForeignKeyActionAuth`, the referencing table's
+owner), else the definer or maintenance owner, else the session's role. Entering
+a definer function or a maintenance owner clears an enclosing actor. `RoutineAuth`
+and the visibility capture outlive an action and use `invokerAuthorizationLocked`,
+which leaves the actor out. `CaptureCommentSnapshotLocked` captures the actor's
+rights and path, so an action has its own `Inquiry`, spellings and catalog input
+resolvers at every isolation level (`BeginForeignKeyActionSnapshot`).
 
 ## Statement scope layout
 

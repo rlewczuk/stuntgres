@@ -95,12 +95,15 @@ func TestRoleSettingsPersistedValidation(t *testing.T) {
 		}
 		state := op.RoleState()
 		mark := s.Settings.Savepoint()
-		op.EffectiveUser = &session.EffectiveUserInvocation{Owner: identity.CurrentUser}
-		for _, restricted := range []bool{false, true} {
-			contextName := "security-definer function"
-			if restricted {
+		for _, frame := range []struct{ definer, restricted bool }{{true, false}, {false, true}, {true, true}} {
+			// As in PostgreSQL, the definer function is named first.
+			contextName := "security-restricted operation"
+			if frame.restricted {
 				op.Restricted = &session.RestrictedInvocation{Owner: identity.CurrentUser}
-				contextName = "security-restricted operation"
+			}
+			if frame.definer {
+				op.EffectiveUser = &session.EffectiveUserInvocation{Owner: identity.CurrentUser}
+				contextName = "security-definer function"
 			}
 			for _, input := range []*string{nil, &value} {
 				_, _, err := e.ValidatePersistedSetting(op, "role", input)
@@ -112,9 +115,8 @@ func TestRoleSettingsPersistedValidation(t *testing.T) {
 					t.Fatal("denied role validation changed physical authority")
 				}
 			}
-			op.Restricted = nil
+			op.Restricted, op.EffectiveUser = nil, nil
 		}
-		op.EffectiveUser = nil
 	}
 	s.Mu.Lock()
 	s.Authorization.State = identity

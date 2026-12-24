@@ -274,26 +274,14 @@ func buildRestoreMaterializedIndex(
 			root = nil
 		}
 	}()
-	r.stage.Mu.Lock()
-	authority, err := r.stage.AuthorizationLocked(op)
-	r.stage.Mu.Unlock()
-	if err != nil {
-		return nil, err
-	}
-	evaluation := exec.Context{
-		EvalStatement: exec.EvalStatement{
-			Context: scope.ActivateRuntime(ctx),
-			Host:    core.HostOf(scope),
-			Input:   scope.Input,
-			Output:  scope.Output,
-			Catalog: authority.Catalog,
-		},
-		EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1},
-	}
-	evaluation.RoutineAuthority = &authority
-	method, err := exec.InitializeIndexMethod(&evaluation, target.SQLIndex.MethodIdentity())
-	if err != nil {
-		return nil, err
-	}
-	return index.BuildRelationIndexRoot(&evaluation, parent, target, method, store, nil)
+	err = scope.WithMaintenanceOwner(parent, func(evaluation *exec.Context) error {
+		evaluation.Context = scope.ActivateRuntime(ctx)
+		method, err := exec.InitializeIndexMethod(evaluation, target.SQLIndex.MethodIdentity())
+		if err != nil {
+			return err
+		}
+		root, err = index.BuildRelationIndexRoot(evaluation, parent, target, method, store, nil)
+		return err
+	})
+	return root, err
 }

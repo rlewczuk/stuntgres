@@ -13,19 +13,16 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// restoreReplay is an operation's native Restore replay and materialized
-// population state. Only Restore and materialized population write it, so
-// ordinary statements keep a nil slot.
+// restoreReplay is an operation's native Restore replay state. Only Restore
+// writes it, so ordinary statements keep a nil slot.
 type restoreReplay struct {
-	CommentAuthority       bool
-	MaterializedPopulation bool                        // Operation-local execution path, never session settings.
-	MaterializedOwner      authorization.PrincipalRef  // Population-only effective principal; session_user is unchanged.
-	DomainReplay           *DomainReplayCapture        // Exact private native INSERT's immutable captured cells.
-	DomainDefault          *DomainDefaultReplayCapture // Paired CREATE only; no ordinary SQL authority.
-	Run                    ReplayRun
-	Ambient                ReplayAmbient
-	Execution              ReplayExecution
-	Statement              ReplayStatement
+	CommentAuthority bool
+	DomainReplay     *DomainReplayCapture        // Exact private native INSERT's immutable captured cells.
+	DomainDefault    *DomainDefaultReplayCapture // Paired CREATE only; no ordinary SQL authority.
+	Run              ReplayRun
+	Ambient          ReplayAmbient
+	Execution        ReplayExecution
+	Statement        ReplayStatement
 }
 
 // ReplayRun is the replay state of one whole Restore: the host sets it when

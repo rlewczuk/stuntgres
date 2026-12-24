@@ -45,77 +45,24 @@ func RefreshMaterializedAndUnlock(
 		return core.Result{}, ids.ErrCatalogReplaced
 	}
 	concurrent := stmt.Concurrent.Character != 0
-	var indices []*catalog.Relation
-	var previous storage.Relation
-	var oldEntries []storage.IndexEntry
-	var ownRows []storage.RowVersion
-	var ownDeletes *visibility.PrivateDeletes
-	frontier := e.Visibility.CommitSeq()
-	if concurrent {
-		indices = view.MaterializedEligibleIndexes(caller.Catalog, d)
-		previous = *scope.LockedStorage
-		var root *storage.IndexRoot
-		if len(indices) != 0 {
-			root = index.EffectiveRoot(e.Storage.IndexRoots, scope.PendingCatalog(), indices[0].Address())
-		}
-		if root == nil {
-			e.Mu.Unlock()
-			return core.Result{}, fmt.Errorf("stuntgres: concurrent materialized index root is missing")
-		}
-		oldEntries = root.Entries
-		ownRows, ownDeletes = scope.ColumnProjectionRoots(d.Address())
-	}
-	stage := e.BeginAuthorizedCatalogStage(caller, scope.Op.Session)
-	stage.QuerySources = scope.MaterializedOrZero().Sources
-	materializedStage(stage).SourceView = scope.MaterializedOrZero().SourceView
-	stage.Indexes().Output = scope.Output
-	defer e.DiscardCatalogStage(stage)
-	var rows [][]sqltype.Value
-	if stmt.NoData {
-		e.Mu.Unlock()
-	} else {
-		var err error
-		rows, err = materializedRefreshRowsAndUnlock(scope, ref, d)
-		if err != nil {
-			return core.Result{}, err
-		}
-	}
 	// Concurrent reconciliation may change the replacement row vector, but the
 	// command processed the population query's actual output before that diff.
-	processed := int64(len(rows))
+	var processed int64
+	var rows [][]sqltype.Value
 	var stats view.MaterializedCounts
-	_, _, statsPolicy := scope.Op.EffectiveSettings().StatsConfiguration()
-	var collect *view.MaterializedCounts
-	if statsPolicy.Counts {
-		collect = &stats
-	}
-	if concurrent {
+	var stage *core.CatalogStage
+	if stmt.NoData {
+		stage = beginRefreshStageLocked(scope, caller, scope.Output)
+		defer e.DiscardCatalogStage(stage)
+		e.Mu.Unlock()
+	} else {
+		// Entering the owner's environment takes Engine.mu.
+		e.Mu.Unlock()
 		var err error
-		evaluation := exec.Context{
-			EvalStatement: exec.EvalStatement{Context: scope.Op.Context(), Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: caller.Catalog},
-			EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		stage, rows, processed, err = refreshRowsAsOwner(scope, caller, ref, d, concurrent, &stats)
+		if stage != nil {
+			defer e.DiscardCatalogStage(stage)
 		}
-		evaluation.RoutineAuthority = &caller
-		if len(ownRows) != 0 || ownDeletes != nil {
-			previous = view.ConcurrentPrevious(previous, ownRows, ownDeletes, frontier)
-			oldEntries, err = index.BuildIndexEntries(&evaluation, d, indices[0].SQLIndex, &previous, nil)
-			if err != nil {
-				return core.Result{}, err
-			}
-		}
-		rows, err = view.MaterializedConcurrentRows(
-			scope.Op.Context(),
-			caller.Catalog,
-			d,
-			&previous,
-			frontier,
-			oldEntries,
-			indices,
-			rows,
-			scope.Output,
-			collect,
-			&evaluation,
-		)
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -146,25 +93,98 @@ func RefreshMaterializedAndUnlock(
 	return core.Result{UtilityRows: processed}, nil
 }
 
-// Population's effective principal and expression identity are restored before
-// any stage validation/publication. No session settings or session_user change.
+func beginRefreshStageLocked(scope *core.StatementScope, caller core.AuthorizationView, output sqltype.OutputEnvironment) *core.CatalogStage {
+	stage := scope.Engine().BeginAuthorizedCatalogStage(caller, scope.Op.Session)
+	stage.QuerySources = scope.MaterializedOrZero().Sources
+	materializedStage(stage).SourceView = scope.MaterializedOrZero().SourceView
+	stage.Indexes().Output = output
+	return stage
+}
+
+// refreshRowsAsOwner runs the population query, and for CONCURRENTLY the
+// comparison with the rows of before, as the view's owner in a restricted
+// operation. The stage belongs to the caller of the command, who publishes it
+// after the return. It is also returned with an error, once it has begun.
+func refreshRowsAsOwner(
+	scope *core.StatementScope,
+	caller core.AuthorizationView,
+	ref ids.ObjectRef,
+	d *catalog.Relation,
+	concurrent bool,
+	stats *view.MaterializedCounts,
+) (stage *core.CatalogStage, rows [][]sqltype.Value, processed int64, err error) {
+	e := scope.Engine()
+	output := scope.Output
+	evaluation, leave, err := scope.EnterMaintenanceOwner(d.Owner)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	defer leave()
+	e.Mu.Lock()
+	// Engine.mu was free since the checks of the command. One window from here
+	// covers the target, the stage base and the sources of the query.
+	current, err := e.AuthorizationLocked(scope.Op)
+	if err == nil && (current.Catalog.Epoch() != caller.Catalog.Epoch() ||
+		current.Catalog.Get(ref.Address) != d || current.StorageLocked(ref.Address) != scope.LockedStorage) {
+		err = ids.ErrCatalogReplaced
+	}
+	if err != nil {
+		e.Mu.Unlock()
+		return nil, nil, 0, err
+	}
+	var indices []*catalog.Relation
+	var previous storage.Relation
+	var oldEntries []storage.IndexEntry
+	var ownRows []storage.RowVersion
+	var ownDeletes *visibility.PrivateDeletes
+	frontier := e.Visibility.CommitSeq()
+	if concurrent {
+		indices = view.MaterializedEligibleIndexes(current.Catalog, d)
+		previous = *scope.LockedStorage
+		var root *storage.IndexRoot
+		if len(indices) != 0 {
+			root = index.EffectiveRoot(e.Storage.IndexRoots, scope.PendingCatalog(), indices[0].Address())
+		}
+		if root == nil {
+			e.Mu.Unlock()
+			return nil, nil, 0, fmt.Errorf("stuntgres: concurrent materialized index root is missing")
+		}
+		oldEntries = root.Entries
+		ownRows, ownDeletes = scope.ColumnProjectionRoots(d.Address())
+	}
+	stage = beginRefreshStageLocked(scope, caller, output)
+	rows, err = materializedRefreshRowsAndUnlock(scope, ref, d)
+	if err != nil {
+		return stage, nil, 0, err
+	}
+	processed = int64(len(rows))
+	if !concurrent {
+		return stage, rows, processed, nil
+	}
+	if len(ownRows) != 0 || ownDeletes != nil {
+		previous = view.ConcurrentPrevious(previous, ownRows, ownDeletes, frontier)
+		oldEntries, err = index.BuildIndexEntries(evaluation, d, indices[0].SQLIndex, &previous, nil)
+		if err != nil {
+			return stage, nil, 0, err
+		}
+	}
+	_, _, statsPolicy := scope.Op.EffectiveSettings().StatsConfiguration()
+	if !statsPolicy.Counts {
+		stats = nil
+	}
+	rows, err = view.MaterializedConcurrentRows(
+		scope.Op.Context(), current.Catalog, d, &previous, frontier, oldEntries, indices, rows, scope.Output, stats, evaluation)
+	return stage, rows, processed, err
+}
+
+// The caller is in the environment of the view's owner. The recaptured input is
+// that of the stored query only.
 func materializedRefreshRowsAndUnlock(scope *core.StatementScope, ref ids.ObjectRef, d *catalog.Relation) ([][]sqltype.Value, error) {
 	e := scope.Engine()
 	op := scope.Op
-	population, owner := core.OperationReplayOrZero(op).MaterializedPopulation, core.OperationReplayOrZero(op).MaterializedOwner
-	identity, schema := scope.Identity, scope.Inquiry.CurrentSchemaResult
 	input := scope.Input
-	core.OperationReplay(op).MaterializedPopulation, core.OperationReplay(op).MaterializedOwner = true, d.Owner
-	scope.Inquiry.CurrentSchemaResult = sqltype.Value{}
-	defer func() {
-		core.OperationReplay(op).MaterializedPopulation, core.OperationReplay(op).MaterializedOwner = population, owner
-		scope.Identity, scope.Inquiry.CurrentSchemaResult = identity, schema
-		scope.Input = input
-	}()
+	defer func() { scope.Input = input }()
 	auth, err := e.AuthorizationLocked(op)
-	if err == nil {
-		err = scope.CaptureIdentityLocked(auth)
-	}
 	if err == nil {
 		// Preserve operation settings, but never borrow caller catalog authority
 		// for the population owner's restricted reference path.

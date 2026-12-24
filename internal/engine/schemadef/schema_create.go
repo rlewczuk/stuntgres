@@ -64,10 +64,6 @@ func StageCreateSchema(h SchemaHost, auth ddl.Authority, s *parser.CreateSchema,
 // initial creation and conditional-name readmission after a real lock wait.
 func ResolveSchemaCreation(h ddl.AuthorityAccess, auth ddl.Authority, s *parser.CreateSchema) (authorization.PrincipalRef, string, error) {
 	view := h.AccessView(auth)
-	actor, err := view.Roles.Descriptor(view.State.CurrentUser)
-	if err != nil {
-		return authorization.PrincipalRef{}, "", err
-	}
 	owner, err := access.SchemaOwner(view, s.Authorization, s.AuthorizationIdentity)
 	if err != nil {
 		return authorization.PrincipalRef{}, "", err
@@ -83,8 +79,8 @@ func ResolveSchemaCreation(h ddl.AuthorityAccess, auth ddl.Authority, s *parser.
 	if err = checkDatabaseCreate(view, auth); err != nil {
 		return authorization.PrincipalRef{}, "", err
 	}
-	if !actor.Superuser && owner != actor.Ref {
-		return authorization.PrincipalRef{}, "", sqlstate.New("42501", fmt.Sprintf(`must be able to SET ROLE "%s"`, s.Authorization))
+	if err = access.OwnershipSuccessor(view, owner); err != nil {
+		return authorization.PrincipalRef{}, "", err
 	}
 	if err = schemaReserved(name); err != nil {
 		return authorization.PrincipalRef{}, "", err

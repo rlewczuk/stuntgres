@@ -332,7 +332,7 @@ func (h *BindingHost) DecodeDomainLiteral(
 		authority = h.view(auth)
 	} else {
 		var err error
-		authority, err = h.Engine.AuthorizationLocked(h.Op)
+		authority, err = h.Engine.invokerAuthorizationLocked(h.Op)
 		if err != nil {
 			return sqltype.Value{}, err
 		}

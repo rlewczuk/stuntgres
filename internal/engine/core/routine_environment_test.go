@@ -173,7 +173,9 @@ func TestRoutineEffectiveUserEnvironment(t *testing.T) {
 				if op.Restricted == nil || op.EffectiveSettings() == sess.Settings {
 					t.Fatal("maintenance semantics were weakened")
 				}
-				assertIdentityRestriction("security-restricted operation")
+				// PostgreSQL keeps the definer flag inside the restricted operation
+				// and tests it first.
+				assertIdentityRestriction("security-definer function")
 				nestedLeave, err := core.ScopeEnterRoutineEnvironment(scope, &catalog.Procedure{Owner: before.CurrentUser, SecurityDefiner: true})
 				if err != nil {
 					return err

@@ -19,7 +19,7 @@ func (s *StatementScope) CaptureIdentityLocked(auth AuthorizationView) error {
 // Match current_user's expression identity, not the view's relation check owner.
 func expressionPrincipal(c *exec.Context) authorization.PrincipalRef {
 	s := ScopeOf(c.LiveHost())
-	if s.Op.Restricted == nil && s.ForeignKeyActionAuth != nil {
+	if s.ForeignKeyActionAuth != nil {
 		return s.ForeignKeyActionAuth.State.CurrentUser
 	}
 	if _, active := s.Op.EffectiveUserOwner(); active {

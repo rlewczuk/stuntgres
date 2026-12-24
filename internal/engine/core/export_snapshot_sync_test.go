@@ -49,3 +49,17 @@ func EngineExpireSnapshots(e *Engine, ref ids.TxRef) {
 	defer e.Mu.Unlock()
 	e.expireSnapshotsLocked(ref)
 }
+
+// CaptureAndCopyCatalogInput captures the catalog inputs of s's user and copies
+// them as a referential action does.
+func CaptureAndCopyCatalogInput(s *StatementScope) (captured, copied sqltype.InputEnvironment, err error) {
+	e := s.Engine()
+	e.Mu.Lock()
+	defer e.Mu.Unlock()
+	auth, err := s.RoutineAuthorizationLocked()
+	if err == nil {
+		err = e.captureCatalogInputLocked(auth, s.Op, &captured)
+	}
+	copyCatalogInput(&copied, captured)
+	return captured, copied, err
+}

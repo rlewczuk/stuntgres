@@ -61,6 +61,10 @@ func CreateTableAndUnlock(
 		e.Mu.Unlock()
 		return core.Result{}, ddl.CreationError(err, s.Name)
 	}
+	if err = core.CheckRestrictedPersistence(op, persistence); err != nil {
+		e.Mu.Unlock()
+		return core.Result{}, err
+	}
 	command := *s
 	command.Persistence = parser.Persistence(persistence)
 	s = &command
@@ -198,10 +202,5 @@ func SchemaTableLocked(
 	input sqltype.InputEnvironment,
 	foreignTargets []ids.ObjectRef,
 ) error {
-	if op != nil && op.Restricted != nil {
-		if namespace, ok := stage.Get(ns).(*catalog.Namespace); ok && namespace.Temporary != (ids.SessionToken{}) {
-			return sqlstate.New("42501", "cannot create temporary table within security-restricted operation")
-		}
-	}
 	return table.StageCreateTable(NewTableHost(e, op, stage), auth, s, ns, owner, input, foreignTargets, catalog.TableRelation)
 }

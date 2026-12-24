@@ -505,6 +505,9 @@ func (s *StatementScope) fireAfterTrigger(event afterTriggerEvent) error {
 	if c := event.definition.Parts().Constraint; c.OID != 0 {
 		modes := s.constraintModes()
 		if modes.Deferred(c.OID, c.Deferrable, c.InitiallyDeferred) {
+			if err := s.admitDeferredEvent(c.OID, c.Deferrable, c.InitiallyDeferred); err != nil {
+				return err
+			}
 			payload := &index.UserTriggerEvent{
 				Definition: event.definition, Relation: event.relation, Read: event.read,
 				Event: event.event, Old: event.old, Next: event.next, Targets: event.targets,

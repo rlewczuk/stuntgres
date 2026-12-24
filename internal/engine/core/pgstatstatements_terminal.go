@@ -30,13 +30,10 @@ func (s *StatementScope) captureStatementStatsTerminal(frame *statementStatsFram
 		return
 	}
 	user := s.Op.RoleState().CurrentUser
-	if owner := OperationReplayOrZero(s.Op).MaterializedOwner; owner != (authorization.PrincipalRef{}) {
-		user = owner
-	}
 	if owner, active := s.Op.EffectiveUserOwner(); active {
 		user = owner
 	}
-	if s.Op.Restricted == nil && s.ForeignKeyActionAuth != nil {
+	if s.ForeignKeyActionAuth != nil {
 		user = s.ForeignKeyActionAuth.State.CurrentUser
 	}
 	topLevel := s.stmtStats.depth == 0

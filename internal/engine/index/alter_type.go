@@ -249,7 +249,11 @@ func PrepareAlterIndexRoots(
 		if !ok || !SameIndexKeySemantics(build.Index, index) {
 			return ids.ErrCatalogReplaced
 		}
-		root, err := build.BaselineRoot(evaluation, index, baseline, positions)
+		var root *storage.IndexRoot
+		err := asMaintenanceOwner(evaluation, parent, func(local *exec.Context) (err error) {
+			root, err = build.BaselineRoot(local, index, baseline, positions)
+			return err
+		})
 		if err != nil {
 			return err
 		}
@@ -274,7 +278,11 @@ func PrepareAlterIndexRoots(
 				continue
 			}
 		}
-		root, err := BuildRelationIndexRoot(evaluation, parent, index, index.SQLIndex.Method, baseline, nil)
+		var root *storage.IndexRoot
+		err := asMaintenanceOwner(evaluation, parent, func(local *exec.Context) (err error) {
+			root, err = BuildRelationIndexRoot(local, parent, index, index.SQLIndex.Method, baseline, nil)
+			return err
+		})
 		if err != nil {
 			return err
 		}

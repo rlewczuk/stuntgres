@@ -161,7 +161,7 @@ func probeExclusionRow(
 	if err != nil {
 		return uniqueConflict{}, err
 	}
-	oid, deferrable, _, found := index.IndexConstraintTiming(binding.Parent, idx)
+	oid, deferrable, initiallyDeferred, found := index.IndexConstraintTiming(binding.Parent, idx)
 	if !found {
 		return uniqueConflict{}, ids.ErrCatalogReplaced
 	}
@@ -200,6 +200,9 @@ func probeExclusionRow(
 		return conflict, nil
 	}
 	if deferrable && potential {
+		if err := h.AdmitDeferredEvent(oid, deferrable, initiallyDeferred); err != nil {
+			return uniqueConflict{}, err
+		}
 		event := index.ConstraintEvent{
 			Parent:     ref,
 			Index:      ref.Domain().Ref(ref.Epoch, idx.Address()),

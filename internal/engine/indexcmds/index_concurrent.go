@@ -191,42 +191,11 @@ func runConcurrentIndexBuildAttempt(attempt concurrentIndexBuildAttempt) (bool, 
 	e := attempt.scope.Engine()
 	defer e.DiscardCatalogStage(attempt.stage)
 
-	evaluation := exec.Context{
-		EvalStatement: exec.EvalStatement{
-			Context: attempt.scope.ActivateRuntime(attempt.scope.Op.Context()),
-			Host:    core.HostOf(attempt.scope),
-			Input:   attempt.scope.Input,
-			Output:  attempt.scope.Output,
-			Catalog: attempt.auth.Catalog,
-		},
-		EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1},
-	}
-	evaluation.RoutineAuthority = attempt.auth
-	method, err := exec.InitializeIndexMethod(&evaluation, attempt.next.SQLIndex.MethodIdentity())
-	if err != nil {
-		return false, err
-	}
-	root, err := index.BuildRelationIndexRoot(
-		&evaluation,
-		attempt.parent,
-		attempt.next,
-		method,
-		attempt.snapshot,
-		attempt.stage.Indexes().Progress.Capture(attempt.address),
-	)
-	if err == nil {
-		err = (index.KeyCheck{
-			Parent:   attempt.parent,
-			Index:    attempt.next,
-			Schema:   attempt.namespace,
-			Output:   attempt.scope.Output,
-			View:     &attempt.auth.View,
-			Env:      core.DisclosureEnv(attempt.auth),
-			Building: attempt.first,
-			Input:    evaluation.FunctionInput(),
-		}).Root(attempt.scope.Op.Context(), root)
-	}
-	if err != nil {
+	var root *storage.IndexRoot
+	if err := attempt.scope.WithMaintenanceOwnerOver(attempt.auth.Catalog, attempt.parent, func(evaluation *exec.Context, owner *core.AuthorizationView) (err error) {
+		root, err = buildConcurrentIndexRoot(attempt, evaluation, owner)
+		return err
+	}); err != nil {
 		return false, err
 	}
 	attempt.stage.Indexes().Candidates = map[ids.ObjectAddress]index.RootCandidate{
@@ -239,7 +208,7 @@ func runConcurrentIndexBuildAttempt(attempt concurrentIndexBuildAttempt) (bool, 
 			Length:     len(attempt.snapshot.Versions),
 		},
 	}
-	err = attempt.stage.Replace(attempt.next)
+	err := attempt.stage.Replace(attempt.next)
 	if err == nil {
 		var validated *core.ValidatedCatalogPublish
 		validated, err = e.ValidateCatalogStage(attempt.scope.Op.Context(), attempt.stage)
@@ -251,6 +220,35 @@ func runConcurrentIndexBuildAttempt(attempt concurrentIndexBuildAttempt) (bool, 
 		return true, err
 	}
 	return false, err
+}
+
+// buildConcurrentIndexRoot runs in the owner environment of the table.
+func buildConcurrentIndexRoot(attempt concurrentIndexBuildAttempt, evaluation *exec.Context, owner *core.AuthorizationView) (*storage.IndexRoot, error) {
+	method, err := exec.InitializeIndexMethod(evaluation, attempt.next.SQLIndex.MethodIdentity())
+	if err != nil {
+		return nil, err
+	}
+	root, err := index.BuildRelationIndexRoot(
+		evaluation,
+		attempt.parent,
+		attempt.next,
+		method,
+		attempt.snapshot,
+		attempt.stage.Indexes().Progress.Capture(attempt.address),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return root, (index.KeyCheck{
+		Parent:   attempt.parent,
+		Index:    attempt.next,
+		Schema:   attempt.namespace,
+		Output:   attempt.scope.Output,
+		View:     &owner.View,
+		Env:      core.DisclosureEnv(owner),
+		Building: attempt.first,
+		Input:    evaluation.FunctionInput(),
+	}).Root(attempt.scope.Op.Context(), root)
 }
 
 func stageConcurrentIndexValidLocked(scope *core.StatementScope, syntax *parser.CreateIndex, address ids.ObjectAddress) (concurrentPhase, error) {

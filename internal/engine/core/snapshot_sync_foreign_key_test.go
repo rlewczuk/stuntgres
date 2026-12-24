@@ -144,14 +144,29 @@ func TestSnapshotSyncForeignActionPair(t *testing.T) {
 				if restore == nil || childSnapshot == parentSnapshot || childFrontier <= parentFrontier || reflect.ValueOf(childRoots).Pointer() == reflect.ValueOf(parentRoots).Pointer() {
 					t.Fatal("generated action did not acquire a fresh coherent pair")
 				}
-				restore()
-			} else if restore != nil || childSnapshot != parentSnapshot || childFrontier != parentFrontier {
+			} else if restore == nil || childSnapshot != parentSnapshot || childFrontier != parentFrontier {
 				t.Fatal("stable action replaced transaction pair")
 			}
+			restore()
 			restoredRoots, _, restoredSnapshot, restoredFrontier := core.ScopeExportCapture(s)
 			if restoredSnapshot != parentSnapshot || restoredFrontier != parentFrontier || reflect.ValueOf(restoredRoots).Pointer() != reflect.ValueOf(parentRoots).Pointer() {
 				t.Fatal("action unwind replaced parent authority")
 			}
 		})
+	}
+}
+
+// A referential action exchanges the statement's catalog inputs for its own:
+// the copy has to cover every field that the capture sets.
+func TestForeignActionCopiesEveryCatalogInput(t *testing.T) {
+	captured, copied, err := core.CaptureAndCopyCatalogInput(snapshotSyncScope(t, engine.New(), false, session.ReadCommitted))
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, to := reflect.ValueOf(captured), reflect.ValueOf(copied)
+	for i := range from.NumField() {
+		if from.Field(i).IsZero() != to.Field(i).IsZero() {
+			t.Errorf("%s is captured but not copied", from.Type().Field(i).Name)
+		}
 	}
 }

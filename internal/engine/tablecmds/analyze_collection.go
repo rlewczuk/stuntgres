@@ -231,7 +231,11 @@ func (r *analyzeRun) collect(inherited bool, visits []*analyzeSegment, sampled *
 		}
 		completed := 0
 		for i := range r.extended {
-			fact, err := r.buildExtended(&evaluation, &r.extended[i], inherited, visits, sampled)
+			var fact *storage.ExtendedStatistics
+			err := r.asOwner(func(evaluation *exec.Context) (err error) {
+				fact, err = r.buildExtended(evaluation, &r.extended[i], inherited, visits, sampled)
+				return err
+			})
 			if err != nil {
 				return nil, 0, err
 			}
@@ -247,4 +251,12 @@ func (r *analyzeRun) collect(inherited bool, visits []*analyzeSegment, sampled *
 		}
 	}
 	return stats, count, nil
+}
+
+// asOwner evaluates an expression of the analyzed relation as its owner. The
+// command keeps its own role for the authority checks and the publication.
+func (r *analyzeRun) asOwner(work func(*exec.Context) error) error {
+	return r.s.WithMaintenanceOwnerOver(r.auth.Catalog, r.relation, func(evaluation *exec.Context, _ *core.AuthorizationView) error {
+		return work(evaluation)
+	})
 }

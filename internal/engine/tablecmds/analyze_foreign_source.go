@@ -301,8 +301,8 @@ func (r *analyzeRun) collectForeign(f *analyzeForeignSource, options table.Analy
 
 // Build one whole definition after scalar completion. Expressions are evaluated
 // once per accepted row and shared by all requested kinds through the collector.
-func (pass *analyzeForeignPass) buildExtended(input *capturedExtendedInput) (*storage.ExtendedStatistics, error) {
-	if err := pass.evaluation.Context.Err(); err != nil {
+func (pass *analyzeForeignPass) buildExtended(evaluation *exec.Context, input *capturedExtendedInput) (*storage.ExtendedStatistics, error) {
+	if err := evaluation.Context.Err(); err != nil {
 		return nil, err
 	}
 	captured := input.ExtendedInput
@@ -312,14 +312,14 @@ func (pass *analyzeForeignPass) buildExtended(input *capturedExtendedInput) (*st
 		return nil, err
 	}
 	for _, row := range pass.rows {
-		if err := pass.evaluation.Context.Err(); err != nil {
+		if err := evaluation.Context.Err(); err != nil {
 			return nil, err
 		}
-		if err := input.add(&pass.evaluation, collector, row); err != nil {
+		if err := input.add(evaluation, collector, row); err != nil {
 			return nil, err
 		}
 	}
-	return collector.Finish(pass.evaluation.Context)
+	return collector.Finish(evaluation.Context)
 }
 
 // Acceptance owns a complete typed definition delta, not a published statistic.

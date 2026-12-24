@@ -14,7 +14,10 @@ import (
 
 // Enlist only the check-side and NO ACTION work. Referential actions have
 // already run. Trigger suppression was captured at row admission, not here.
-func enlistForeignKeyEvent(h FinishHost, auth Authority, job ForeignKeyJob, transition ForeignKeyActionTransition, parentEvent bool) {
+func enlistForeignKeyEvent(h FinishHost, auth Authority, job ForeignKeyJob, transition ForeignKeyActionTransition, parentEvent bool) error {
+	if err := h.AdmitDeferredEvent(job.Definition.OID, job.Definition.Deferrable, job.Definition.InitiallyDeferred); err != nil {
+		return err
+	}
 	view := auth.Access().Catalog
 	owner := transition.Owner
 	if owner.ID() == 0 {
@@ -42,6 +45,7 @@ func enlistForeignKeyEvent(h FinishHost, auth Authority, job ForeignKeyJob, tran
 		ForeignKey: payload,
 	}
 	h.IndexScope(true).AppendConstraintEvent(event)
+	return nil
 }
 
 func foreignEventRow(row storage.RowVersion) storage.RowVersion {

@@ -102,7 +102,9 @@ func CheckForeignKeys(h FinishHost) (err error) {
 				}
 			}
 			if f.Deferrable && event.Old.Row == 0 {
-				enlistForeignKeyEvent(h, auth, *job, event, false)
+				if err := enlistForeignKeyEvent(h, auth, *job, event, false); err != nil {
+					return err
+				}
 				continue
 			}
 			any, all := table.ForeignKeyNullState(job.Comparisons, row.Values)
@@ -140,7 +142,9 @@ func CheckForeignKeys(h FinishHost) (err error) {
 				}
 			}
 			if f.Deferrable {
-				enlistForeignKeyEvent(h, auth, *job, event, false)
+				if err := enlistForeignKeyEvent(h, auth, *job, event, false); err != nil {
+					return err
+				}
 				continue
 			}
 			if any {
@@ -200,7 +204,9 @@ func CheckForeignKeys(h FinishHost) (err error) {
 				action = f.UpdateAction
 			}
 			if f.Deferrable && action == parser.ForeignKeyNoAction {
-				enlistForeignKeyEvent(h, auth, *job, event, true)
+				if err := enlistForeignKeyEvent(h, auth, *job, event, true); err != nil {
+					return err
+				}
 				continue
 			}
 			if job.partition != nil {

@@ -113,16 +113,18 @@ func (snapshot *Snapshot) Repair(
 		if store == nil {
 			return ids.ErrCatalogReplaced
 		}
-		method, err := exec.InitializeIndexMethod(evaluation, index.SQLIndex.MethodIdentity())
-		if err != nil {
-			return err
-		}
 		build := index
 		if source.Root != nil && source.Root.Brin != nil {
 			build = BrinBuildWidth(index, source.Root.Brin.EffectivePagesPerRange)
 		}
-		root, err := BuildRelationIndexRoot(evaluation, parent, build, method, store, nil)
-		if err != nil {
+		var root *storage.IndexRoot
+		if err := asMaintenanceOwner(evaluation, parent, func(local *exec.Context) error {
+			method, err := exec.InitializeIndexMethod(local, index.SQLIndex.MethodIdentity())
+			if err == nil {
+				root, err = BuildRelationIndexRoot(local, parent, build, method, store, nil)
+			}
+			return err
+		}); err != nil {
 			return err
 		}
 		if root.Brin != nil && source.Root != nil && source.Root.Brin != nil {

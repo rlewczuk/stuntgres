@@ -16,6 +16,7 @@ import (
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqltype"
 	"stuntgres/internal/util"
 	"stuntgres/internal/workadmission"
 )
@@ -146,28 +147,70 @@ func (h *statementHost) DeleteForeignKeyAction(ref ids.ObjectRef, old storage.Ro
 	return h.Stage.deleteForeignKeyAction(ref, old)
 }
 
+// enterForeignKeyActionCaptures sets the statement's captures aside for those of
+// a referential action, which captureForeignKeyAction then makes, and returns
+// the function that puts them back. The other fields of Input and Output stay
+// shared: a SET in the action's triggers has to keep its effect on them.
+func (s *StatementScope) enterForeignKeyActionCaptures() func() {
+	inquiry, presentation, input, output := s.Inquiry, s.presentationSlot, s.Input, s.Output
+	s.Inquiry, s.presentationSlot = inquirySnapshot{}, nil
+	return func() {
+		s.Inquiry, s.presentationSlot = inquiry, presentation
+		copyCatalogInput(&s.Input, input)
+		copyCatalogOutput(&s.Output, output)
+	}
+}
+
+// captureForeignKeyAction captures all that the action's expressions read from
+// the catalog as the installed actor, the owner of the referencing table. Any
+// CHECK, domain, WHEN condition or default may need any of it, so nothing is
+// left to demand.
+func (s *StatementScope) captureForeignKeyAction() error {
+	e := s.Engine()
+	e.Mu.Lock()
+	defer e.Mu.Unlock()
+	auth, err := s.RoutineAuthorizationLocked()
+	if err != nil {
+		return err
+	}
+	var input sqltype.InputEnvironment
+	if err = e.captureCatalogInputLocked(auth, s.Op, &input); err != nil {
+		return err
+	}
+	copyCatalogInput(&s.Input, input)
+	if err = e.CaptureCommentSnapshotLocked(s); err != nil {
+		return err
+	}
+	return e.captureVisibilitySnapshotLocked(s)
+}
+
 // RI's generated writable SPI command takes its own READ COMMITTED pair.
-// STABLE callees borrow this pair, not the suspended parent DML snapshot.
+// STABLE callees borrow this pair, not the suspended parent DML snapshot. At
+// the stable isolation levels only the captures are the action's own.
 func (h *statementHost) BeginForeignKeyActionSnapshot(
 	job *dml.ForeignKeyJob,
 	event dml.ForeignKeyActionTransition,
 	action parser.ForeignKeyAction,
 ) (func(), error) {
 	s := h.scope()
+	leaveCaptures := s.enterForeignKeyActionCaptures()
 	if s.Owner.Isolation.Stable() {
-		return nil, nil
+		if err := s.captureForeignKeyAction(); err != nil {
+			leaveCaptures()
+			return nil, err
+		}
+		return leaveCaptures, nil
 	}
 	e := s.Engine()
 	snapshot, frontier, capture, demand := s.snap.current, s.snap.frontier, s.snap.exportCapture, s.snap.exportRootDemand
 	target, targets, targetAdmission := s.snap.target, s.snap.targets, s.snap.targetAdmission
-	parentView, inquiry := s.View, s.Inquiry
+	parentView := s.View
 	s.snap.current, s.snap.exportCapture = nil, nil
 	s.snap.frontier = 0
 	s.snap.target = visibility.Root{}
 	s.snap.targets = nil
 	s.snap.targetAdmission = false
 	s.View = nil
-	s.Inquiry = inquirySnapshot{}
 	s.snap.exportRootDemand = false
 	e.Mu.Lock()
 	read := e.PrivateCatalogLocked(s.PendingCatalog())
@@ -211,20 +254,24 @@ func (h *statementHost) BeginForeignKeyActionSnapshot(
 		s.snap.current, s.snap.frontier, s.snap.exportCapture = snapshot, frontier, capture
 		s.snap.exportRootDemand = demand
 		s.snap.target, s.snap.targets, s.snap.targetAdmission = target, targets, targetAdmission
-		s.View, s.Inquiry = parentView, inquiry
+		s.View = parentView
+		leaveCaptures()
 	}
-	if err := s.snapshotDataPhase(); err != nil {
+	err := s.snapshotDataPhase()
+	if err == nil {
+		err = s.captureForeignKeyAction()
+	}
+	if err != nil {
 		restore()
 		return nil, err
 	}
 	return restore, nil
 }
 
-// PlanForeignKeyActionInput reads the statement's input environment, captures
-// the type diagnostic names under Engine.mu when the targets carry domain
-// checks, and for SET DEFAULT binds the child's defaults with the root binder
-// and retains their consumed original calls as the child-owner phase. It works
-// on a copy of a, as the plan always has.
+// PlanForeignKeyActionInput reads the action's input environment and for SET
+// DEFAULT binds the child's defaults with the root binder and retains their
+// consumed original calls as the child-owner phase. It works on a copy of a, as
+// the plan always has.
 func (h *statementHost) PlanForeignKeyActionInput(
 	ctx context.Context,
 	a dml.Authority,
@@ -237,15 +284,6 @@ func (h *statementHost) PlanForeignKeyActionInput(
 	e := s.Engine()
 	auth := *foreignKeyAuthorizationOf(a)
 	plan.Input = s.Input
-	if plan.DomainChecks {
-		e.Mu.Lock()
-		name, err := CaptureTypeDiagnosticName(auth)
-		e.Mu.Unlock()
-		if err != nil {
-			return err
-		}
-		plan.Input.TypeDiagnosticName = name
-	}
 	if action != parser.ForeignKeySetDefault {
 		return nil
 	}
@@ -279,17 +317,6 @@ func (h *statementHost) PlanForeignKeyActionInput(
 		s.snap.exportRootDemand = true
 		if !s.Owner.Isolation.Stable() && s.snap.exportCapture == nil {
 			err = errors.New("stuntgres: foreign action export demand was not admitted before the active snapshot")
-		}
-	}
-	if err == nil && binder.Consumer.VisibilitySnapshot {
-		err = e.captureVisibilitySnapshotLocked(s)
-	}
-	if err == nil {
-		for _, origin := range plan.DefaultOrigins {
-			if origin.Definition.CatalogSnapshot {
-				err = e.CaptureCommentSnapshotLocked(s)
-				break
-			}
 		}
 	}
 	e.Mu.Unlock()

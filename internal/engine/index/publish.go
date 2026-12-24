@@ -451,11 +451,44 @@ func PrepareIndexPublish(req IndexPublishRequest) (map[ids.ObjectAddress]*storag
 		if skip {
 			continue
 		}
-		if err := buildIndexRoot(in, a, index, plan); err != nil {
+		if plan.rebuild {
+			err = buildIndexRootAsOwner(in, a, index, plan)
+		} else {
+			// Merging the caller's own written rows is part of their command.
+			err = buildIndexRoot(in, a, index, plan)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
 	return in.result, nil
+}
+
+// buildIndexRootAsOwner reports duplicate keys to the owner too.
+func buildIndexRootAsOwner(in *indexPublishInputs, a ids.ObjectAddress, index *catalog.Relation, plan indexPublishPlan) error {
+	return asMaintenanceOwner(in.evaluation, plan.parent, func(local *exec.Context) error {
+		if local == in.evaluation {
+			return buildIndexRoot(in, a, index, plan)
+		}
+		owned := *in
+		owned.evaluation = local
+		if in.env != nil {
+			env, ok := local.RoutineAuthority.(DisclosureEnv)
+			if !ok {
+				return fmt.Errorf("stuntgres: owner environment has no disclosure authority")
+			}
+			owned.env = env
+			plan.indexView.State.CurrentUser = plan.parent.Owner
+			if index.SQLIndex.HasRuntimeDomainConversion() {
+				var err error
+				if local.Input.TypeDiagnosticName, err = env.TypeDiagnosticNames(plan.indexView); err != nil {
+					return err
+				}
+			}
+		}
+		// The result map is shared with in: planning allocated it.
+		return buildIndexRoot(&owned, a, index, plan)
+	})
 }
 
 // indexPublishInputs holds the resolved shared values of one publication.

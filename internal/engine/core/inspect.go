@@ -107,8 +107,8 @@ func CatalogRuntimeFieldsOf(r pgcatalog.Runtime) CatalogRuntimeFields {
 	return r.(*catalogrt.Runtime).Host.(*catalogRuntime).fields()
 }
 
-// AuthorizationMaterializedPopulation returns x.materializedPopulation.
-func AuthorizationMaterializedPopulation(x *AuthorizationView) bool { return x.materializedPopulation }
+// AuthorizationRestrictedPath returns x.restrictedPath.
+func AuthorizationRestrictedPath(x *AuthorizationView) bool { return x.restrictedPath }
 
 // StageValidateRoleCandidate calls x.validateRoleCandidate.
 func StageValidateRoleCandidate(x *CatalogStage, current *access.RoleRecord) error {

@@ -7,18 +7,19 @@ import "stuntgres/internal/parser"
 // Engine.mu is held by all callers.
 func (s *StatementScope) statementAuthorizationLocked(stmt parser.Statement) (AuthorizationView, error) {
 	auth, err := s.Engine().StatementAuthorizationLocked(s.Op, stmt)
-	if err == nil && s.Op.Restricted == nil && s.ForeignKeyActionAuth != nil {
+	if err == nil && s.ForeignKeyActionAuth != nil {
 		auth.State.CurrentUser = s.ForeignKeyActionAuth.State.CurrentUser
 	}
 	return auth, err
 }
 
 // RoutineAuthorizationLocked selects the actor for routine and installed-function host admission.
-// Rule relation authority belongs only to writes; an active restricted owner
-// takes precedence over an enclosing RI actor without changing that write path.
+// Rule relation authority belongs only to writes. An RI actor always applies:
+// entering a restricted operation, like a definer function, clears the enclosing
+// one, so an actor seen inside belongs to an action of that operation.
 func (s *StatementScope) RoutineAuthorizationLocked() (AuthorizationView, error) {
 	auth, err := s.Engine().AuthorizationLocked(s.Op)
-	if err == nil && s.Op.Restricted == nil && s.ForeignKeyActionAuth != nil {
+	if err == nil && s.ForeignKeyActionAuth != nil {
 		auth.State.CurrentUser = s.ForeignKeyActionAuth.State.CurrentUser
 	}
 	return auth, err

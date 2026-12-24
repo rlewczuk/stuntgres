@@ -6,6 +6,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
@@ -137,7 +138,11 @@ func analyzeRelation(s *core.StatementScope, target analyzeTarget, options table
 					}
 					completed := 0
 					for i := range r.extended {
-						fact, buildErr := pass.buildExtended(&r.extended[i])
+						var fact *storage.ExtendedStatistics
+						buildErr := r.asOwner(func(evaluation *exec.Context) (err error) {
+							fact, err = pass.buildExtended(evaluation, &r.extended[i])
+							return err
+						})
 						if buildErr != nil {
 							return buildErr
 						}

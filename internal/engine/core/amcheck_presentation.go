@@ -34,13 +34,7 @@ func (s *StatementScope) refreshRestrictedPresentation() error {
 		err = s.CaptureIdentityLocked(auth)
 	}
 	if err == nil {
-		err = CaptureElementInput(auth, s.Op, &s.Input)
-	}
-	if err == nil {
-		s.Input.ACLItem = e.CaptureACLItemInput(auth, s.Op)
-	}
-	if err == nil {
-		s.Input.TypeDiagnosticName, err = CaptureTypeDiagnosticName(auth)
+		err = e.captureCatalogInputLocked(auth, s.Op, &s.Input)
 	}
 	if err == nil {
 		s.RoutineAuth = auth

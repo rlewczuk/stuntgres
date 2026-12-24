@@ -163,7 +163,7 @@ func prepareCreateSequenceLocked(scope *core.StatementScope, s *parser.CreateSeq
 	if err = auth.CheckCreate(ns); err != nil && !core.OperationReplayOrZero(op).Ambient.TableDestination {
 		return createSequencePlan{}, false, err
 	}
-	persistence, err := access.AdjustRelationCreationPersistence(auth.View, auth, ns, string(s.Persistence))
+	persistence, err := core.AdjustCreationPersistence(op, auth, ns, string(s.Persistence))
 	if err != nil {
 		return createSequencePlan{}, false, err
 	}

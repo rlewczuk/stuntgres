@@ -121,7 +121,7 @@ func TestMaterializedRefreshOwnerContext(t *testing.T) {
 			if err != nil {
 				return sqltype.Value{}, err
 			}
-			if auth.State.CurrentUser != owner || auth.State.SessionUser != caller || !core.AuthorizationMaterializedPopulation(&auth) {
+			if auth.State.CurrentUser != owner || auth.State.SessionUser != caller || !core.AuthorizationRestrictedPath(&auth) {
 				t.Fatal("producer did not run as owner", auth.State)
 			}
 			current, _ := scope.Identity.Current.Text()
@@ -139,7 +139,7 @@ func TestMaterializedRefreshOwnerContext(t *testing.T) {
 			}
 			captured, ok := c.Input.Regtype.(regobj.TypeInput)
 			env, _ := captured.Authority().Environment.(core.AuthorizationView)
-			if !ok || captured.Authority().View.State.CurrentUser != owner || captured.Authority().View.State.SessionUser != caller || !core.AuthorizationMaterializedPopulation(&env) ||
+			if !ok || captured.Authority().View.State.CurrentUser != owner || captured.Authority().View.State.SessionUser != caller || !core.AuthorizationRestrictedPath(&env) ||
 				!slices.Equal(captured.Path(), []ids.ObjectAddress{{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}}) ||
 				c.Input.Regclass == nil || c.Input.Regrole == nil || c.Input.Operator == nil || c.Input.Regproc == nil ||
 				c.Input.TypeDiagnosticName != nil || !c.Input.ExactSnapshot {
@@ -158,6 +158,10 @@ func TestMaterializedRefreshOwnerContext(t *testing.T) {
 		d.View = stored.ViewOf(d).With(func(p *stored.ViewParts) {
 			p.Query = &plan.Query{Root: &plan.ProjectNode{QuerySchema: d.Columns, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{converted}}}
 		})
+		_, leave, err := scope.EnterMaintenanceOwner(owner)
+		if err != nil {
+			t.Fatal(err)
+		}
 		e.Mu.Lock()
 		rows, err := viewcmds.MaterializedRefreshRowsAndUnlock(scope, e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), d.Address()), d)
 		if fail {
@@ -173,6 +177,7 @@ func TestMaterializedRefreshOwnerContext(t *testing.T) {
 				t.Fatal("population did not evaluate retained routine coercion", id, err)
 			}
 		}
+		leave()
 		restored := scope.Input.Regtype.(regobj.TypeInput)
 		before := beforeInput.Regtype.(regobj.TypeInput)
 		if restored.Authority().View.State != before.Authority().View.State || !slices.Equal(restored.Path(), before.Path()) ||
@@ -180,7 +185,7 @@ func TestMaterializedRefreshOwnerContext(t *testing.T) {
 			scope.Input.ExactSnapshot != beforeInput.ExactSnapshot {
 			t.Fatal("population leaked input context")
 		}
-		if core.OperationReplayOrZero(op).MaterializedPopulation || core.OperationReplayOrZero(op).MaterializedOwner != (authorization.PrincipalRef{}) || op.RoleState() != beforeRole || scope.Identity != beforeIdentity || !sqltype.SameDatum(scope.Inquiry.CurrentSchemaResult, beforeSchema) {
+		if op.Restricted != nil || op.RoleState() != beforeRole || scope.Identity != beforeIdentity || !sqltype.SameDatum(scope.Inquiry.CurrentSchemaResult, beforeSchema) {
 			t.Fatal("population leaked owner context")
 		}
 		if err := scope.Finish(err); !fail && err != nil {

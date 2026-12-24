@@ -76,12 +76,9 @@ func (e *Engine) prepareQueryTableLocked(
 		return nil, nil, false, err
 	}
 	if useTableCreationPolicy {
-		persistence, err = access.AdjustRelationCreationPersistence(auth.View, auth, ns, persistence)
+		persistence, err = AdjustCreationPersistence(op, auth, ns, persistence)
 		if err != nil {
 			return nil, nil, false, err
-		}
-		if op.Restricted != nil && persistence == "temporary" {
-			return nil, nil, false, sqlstate.New("42501", "cannot create temporary table within security-restricted operation")
 		}
 	}
 	if err := (DDLHost{E: e, Op: op}).CheckCreationTablespace(auth, persistence, false); err != nil {

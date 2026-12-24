@@ -463,6 +463,17 @@ func (e *Engine) executeBoundAndUnlock(
 			}
 			return Result{}, err
 		}
+		if creation.Form == parser.CreateMaterializedView && !creation.NoData {
+			// Population is that of REFRESH by the new view's owner: the creator,
+			// but in a restricted operation.
+			restricted, leave, err := scope.EnterMaintenanceOwner(creationDescriptor.Owner)
+			if err != nil {
+				return Result{}, err
+			}
+			defer leave()
+			auth = *restricted.RoutineAuthority.(*AuthorizationView)
+			evaluation.Input, evaluation.Output = scope.Input, scope.Output
+		}
 		e.Mu.Lock()
 		if e.Catalog.State.Epoch() != scope.TxRef.Epoch() {
 			e.Mu.Unlock()
@@ -482,10 +493,6 @@ func (e *Engine) executeBoundAndUnlock(
 			// auxiliary/main preflight before destination semantics or effects.
 			// NO DATA and existing-target skips must never enter that planning.
 			evaluation.PlanStaticOperators = true
-		}
-		if creation.Form == parser.CreateMaterializedView {
-			OperationReplay(op).MaterializedPopulation = true
-			defer func() { OperationReplay(op).MaterializedPopulation = false }()
 		}
 	}
 	// Native has no cost-based custom/generic planner. Parameterized consumers

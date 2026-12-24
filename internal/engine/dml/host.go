@@ -39,6 +39,9 @@ type Host interface {
 	CaptureForeignPartition(ids.ObjectRef) (*exec.ForeignQuerySource, error)
 	statement
 	Stage
+	// AdmitDeferredEvent refuses, before a constraint event is queued, one that
+	// would fire after the end of a security-restricted operation. No locks.
+	AdmitDeferredEvent(constraint ids.OID, deferrable, initiallyDeferred bool) error
 	// StageInsertAttempt records the actual immutable insertion before index
 	// rejection. It publishes no table effect; the accepted stage owns that.
 	StageInsertAttempt(ids.ObjectRef, *index.WriteCandidate) error

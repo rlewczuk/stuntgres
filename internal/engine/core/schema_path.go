@@ -12,8 +12,8 @@ import (
 // PathInput is auth as the input of the analyze search path decisions. With
 // searchPath it reads the search_path entries once, where the decisions read
 // them before: the session's value under its settings mutex, or the engine's
-// boot value for a view without session settings. Materialized population
-// uses its fixed path and reads none. Callers that resolve no unqualified
+// boot value for a view without session settings. A restricted
+// operation uses its fixed path and reads none. Callers that resolve no unqualified
 // name pass false, so qualified lookups take no settings lock.
 func PathInput(auth AuthorizationView, searchPath bool) analyze.PathInput[AuthorizationView] {
 	in := analyze.PathInput[AuthorizationView]{
@@ -24,7 +24,7 @@ func PathInput(auth AuthorizationView, searchPath bool) analyze.PathInput[Author
 		Prefix:          auth.PathPrefix,
 		NamespaceUser:   auth.namespaceUser,
 		StagedTemporary: auth.StagedTemporary,
-		Restricted:      auth.materializedPopulation || auth.restrictedPath,
+		Restricted:      auth.restrictedPath,
 	}
 	if auth.scriptNamespace != (ids.ObjectAddress{}) {
 		in.Prefix, in.Restricted = auth.scriptNamespace, false
@@ -39,7 +39,7 @@ func PathInput(auth AuthorizationView, searchPath bool) analyze.PathInput[Author
 			in.NamespaceUser = auth.State.CurrentUser
 		}
 	}
-	if !searchPath || auth.materializedPopulation || auth.restrictedPath {
+	if !searchPath || auth.restrictedPath {
 		return in
 	}
 	if auth.settings != nil {

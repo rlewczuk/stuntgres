@@ -3,7 +3,6 @@ package core
 import (
 	"fmt"
 
-	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
@@ -63,7 +62,7 @@ func (s *StatementScope) prepareViewCreation(createView *parser.CreateView) erro
 	if err := auth.CheckCreate(ns); err != nil && !OperationReplayOrZero(s.Op).Ambient.TableDestination {
 		return err
 	}
-	persistence, err = access.AdjustRelationCreationPersistence(auth.View, auth, ns, persistence)
+	persistence, err = AdjustCreationPersistence(s.Op, auth, ns, persistence)
 	if err != nil {
 		return err
 	}

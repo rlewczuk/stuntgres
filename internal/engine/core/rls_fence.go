@@ -77,7 +77,7 @@ func (e *Engine) fenceRowSecurityProgramsRelock(s *StatementScope) error {
 	if err := s.Op.Context().Err(); err != nil {
 		return err
 	}
-	auth, err := e.AuthorizationLocked(s.Op)
+	auth, err := e.invokerAuthorizationLocked(s.Op)
 	if err != nil {
 		return err
 	}

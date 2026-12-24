@@ -107,7 +107,6 @@ type AuthorizationView struct {
 	// Entry publication authority is distinct from a provisional statement role
 	// candidate, whose reserved numeric revision a peer may also consume.
 	roleAuthority, publishedRoleAuthority *access.RoleRecord
-	materializedPopulation                bool
 	restrictedPath                        bool
 }
 
@@ -300,13 +299,32 @@ func (e *Engine) operationAuthority(op *session.Operation, v access.View) Author
 		}
 	}
 	auth.Definition, auth.settings, auth.Session = op.Definition, op.EffectiveSettings(), s
-	auth.materializedPopulation = OperationReplayOrZero(op).MaterializedPopulation
 	auth.restrictedPath = op.Restricted != nil && op.Restricted.SafePath
 	return auth
 }
 
+// AuthorizationLocked is the authority op acts with now: that of its innermost
+// frame, which is a running referential action's actor, else a definer or
+// maintenance owner, else the session's current role.
+//
 // Lock order is Engine.mu then Session.mu. Views retain only immutable values.
 func (e *Engine) AuthorizationLocked(op *session.Operation) (AuthorizationView, error) {
+	auth, err := e.invokerAuthorizationLocked(op)
+	// Definer and maintenance entries clear an enclosing referential actor, so
+	// an installed one is always the innermost frame.
+	if err == nil && auth.Statement != nil && auth.Statement.ForeignKeyActionAuth != nil {
+		auth.State.CurrentUser = auth.Statement.ForeignKeyActionAuth.State.CurrentUser
+		if err := auth.Roles.ValidatePrincipal(auth.State.CurrentUser); err != nil {
+			return AuthorizationView{}, err
+		}
+	}
+	return auth, err
+}
+
+// invokerAuthorizationLocked is AuthorizationLocked without the actor of a
+// running referential action. A capture that outlives the action uses it: the
+// action's actor must not become the statement's.
+func (e *Engine) invokerAuthorizationLocked(op *session.Operation) (AuthorizationView, error) {
 	if e.Sepgsql != nil {
 		debug, _ := op.Setting("sepgsql.debug_audit")
 		op.SepgsqlDebug = debug == "on"
@@ -341,12 +359,6 @@ func (e *Engine) AuthorizationLocked(op *session.Operation) (AuthorizationView, 
 		}
 	}
 	identity := a.State
-	if OperationReplayOrZero(op).MaterializedOwner != (authorization.PrincipalRef{}) {
-		if _, err := r.Descriptor(OperationReplayOrZero(op).MaterializedOwner); err != nil {
-			return AuthorizationView{}, err
-		}
-		identity.CurrentUser = OperationReplayOrZero(op).MaterializedOwner
-	}
 	if owner, active := op.EffectiveUserOwner(); active {
 		if _, err := r.Descriptor(owner); err != nil {
 			return AuthorizationView{}, err

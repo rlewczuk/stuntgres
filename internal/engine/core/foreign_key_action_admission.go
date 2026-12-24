@@ -53,7 +53,7 @@ func (s *StatementScope) writeAuthorizationLocked(e *Engine) (AuthorizationView,
 		}
 	}
 	s.captureLargeObjectOpeningLocked(e)
-	auth, err := e.AuthorizationLocked(s.Op)
+	auth, err := e.invokerAuthorizationLocked(s.Op)
 	if err != nil {
 		return auth, err
 	}
