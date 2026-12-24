@@ -65,6 +65,9 @@ func TestRegistryXIDAssignmentLiveAliasGuard(t *testing.T) {
 		t.Fatal("refused assignment changed state", f.reg.FullXIDLocked(b), f.reg.LastAssignedXID())
 	}
 	f.reg.EndTransactionLocked(a, true)
+	if status, ok, err := f.reg.TransactionStatusLocked(3); err != nil || !ok || status != "committed" {
+		t.Fatal("ended identity lost its status", status, ok, err)
+	}
 	if err := f.reg.AssignTransactionXIDLocked(b); err != nil {
 		t.Fatal("ended transaction still blocks its alias", err)
 	}
@@ -74,8 +77,9 @@ func TestRegistryXIDAssignmentLiveAliasGuard(t *testing.T) {
 	if err := f.reg.AssignTransactionXIDLocked(c); err != nil || f.reg.FullXIDLocked(c) != 1<<32|4 {
 		t.Fatal("assignment is not monotonic", err, f.reg.FullXIDLocked(c))
 	}
-	if status, ok, err := f.reg.TransactionStatusLocked(3); err != nil || !ok || status != "committed" {
-		t.Fatal("ended identity lost its status", status, ok, err)
+	// One epoch later, a's outcome is older than any that is kept.
+	if status, ok, err := f.reg.TransactionStatusLocked(3); err != nil || ok {
+		t.Fatal("status of an identity behind the horizon", status, ok, err)
 	}
 }
 

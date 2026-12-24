@@ -25,7 +25,7 @@ func (m *Manager) RegisterSession(token ids.SessionToken) (*Ticket, error) {
 	if m.sessions == nil {
 		m.sessions = make(map[ids.SessionToken]*Ticket)
 	}
-	t := &Ticket{manager: m, session: token, persistent: true}
+	t := (&Ticket{manager: m, session: token, persistent: true}).withOutcome()
 	m.sessions[token] = t
 	return t, nil
 }

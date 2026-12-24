@@ -139,12 +139,12 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 		s.AbortStatsPopulation()
 		t.Stats.Take(&s.Stage.Stats)
 		e.Mu.Lock()
-		t.Catalog = e.discardWritesLocked(ref, s.PendingCatalog(), s.Stage.Rows, t.Writes, t.Catalog, s.Stage.DiscardedHeaps)
+		t.Catalog = e.discardWritesLocked(ref, t.Ticket, s.PendingCatalog(), s.Stage.Rows, t.Writes, t.Catalog, s.Stage.DiscardedHeaps)
 		e.Mu.Unlock()
 		ticket := t.Ticket
 		t.Ticket = nil
 		e.endSerializable(ref, false)
-		clearTransaction(t, false)
+		clearTransaction(t, ticket, false)
 		t.Session.RetireTransactionTimeout()
 		t.Session.Settings.FinishTransaction(false)
 		t.Mu.Unlock()
@@ -201,7 +201,7 @@ func (e *Engine) completeTwoPhase(op *session.Operation, gid string, commit bool
 				rollback.origin = uint32(c.id)
 			}
 			e.appendLogicalFinishLocked(entry, false, rollback)
-			e.discardWritesLocked(entry.Ref, entry.Catalog, entry.Writes, nil, nil, nil)
+			e.discardWritesLocked(entry.Ref, entry.Ticket, entry.Catalog, entry.Writes, nil, nil, nil)
 			settleStatsLedger(e, op.Session, &entry.Stats, false)
 			retireStatsObjects(e, op.Session, entry.Ref.Epoch(), false, entry.Catalog)
 			e.twoPhase.RemoveLocked(gid)

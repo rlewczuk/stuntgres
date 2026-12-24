@@ -64,7 +64,7 @@ func (e *Engine) beginAdmitted(op *session.Operation, t *session.TransactionOwne
 	ticket, err := e.registerTransactionLocks(ref)
 	t.Mu.Lock()
 	if err != nil {
-		clearTransaction(t, false)
+		clearTransaction(t, nil, false)
 		t.Session.RetireTransactionTimeout()
 		return ids.TxRef{}, err
 	}
@@ -142,7 +142,7 @@ func (e *Engine) endAdmitted(
 				t.Ticket = nil
 				t.Session.Settings.FinishTransaction(false)
 				e.endSerializable(t.Ref, false)
-				clearTransaction(t, false)
+				clearTransaction(t, old, false)
 				t.Session.RetireTransactionTimeout()
 			}
 			return EndResult{}, err
@@ -311,7 +311,7 @@ func (e *Engine) endAdmitted(
 	}
 	if !committed && scope != nil && !scope.Finished && scope.TxRef == t.Ref {
 		e.Mu.Lock()
-		t.Catalog = e.discardWritesLocked(t.Ref, scope.PendingCatalog(), scope.Stage.Rows, t.Writes, t.Catalog, scope.Stage.DiscardedHeaps)
+		t.Catalog = e.discardWritesLocked(t.Ref, t.Ticket, scope.PendingCatalog(), scope.Stage.Rows, t.Writes, t.Catalog, scope.Stage.DiscardedHeaps)
 		e.Mu.Unlock()
 	}
 	old = t.Ticket
@@ -319,7 +319,7 @@ func (e *Engine) endAdmitted(
 	captureOwnerStatementStats(t, scope)
 	t.Session.Settings.FinishTransaction(committed)
 	e.endSerializable(t.Ref, committed)
-	clearTransaction(t, committed)
+	clearTransaction(t, old, committed)
 	t.Session.RetireTransactionTimeout()
 	if err != nil {
 		return EndResult{Committed: committed}, err

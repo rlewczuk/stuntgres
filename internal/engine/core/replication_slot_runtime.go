@@ -363,8 +363,8 @@ func (h *statementHost) awaitRunningTransactions() error {
 			if ref == s.TxRef || entry.FullXID == 0 {
 				continue
 			}
-			if record, ok := target.Visibility.History[entry.FullXID]; ok && record.State == ids.TxInProgress && record.Ticket != nil {
-				tickets = append(tickets, record.Ticket)
+			if record, ok := target.Visibility.History[entry.FullXID]; ok && record.State == ids.TxInProgress && entry.Ticket != nil {
+				tickets = append(tickets, entry.Ticket)
 			}
 		}
 	}

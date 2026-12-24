@@ -20,7 +20,7 @@ func TestLogicalChildIdentity(t *testing.T) {
 	top := reg.FullXIDLocked(ref)
 	child := reg.AssignChildXIDLocked(ref, top)
 	grandchild := reg.AssignChildXIDLocked(ref, child)
-	if top != 3 || child != 4 || grandchild != 5 || len(reg.Entries) != 1 || reg.History[child].Ticket != nil || reg.History[grandchild].Parent != child {
+	if top != 3 || child != 4 || grandchild != 5 || len(reg.Entries) != 1 || reg.History[child].Owner != nil || reg.History[grandchild].Parent != child {
 		t.Fatal("parallel identity owner", reg)
 	}
 	reg.ReleaseChildLocked(grandchild, child)
@@ -80,7 +80,7 @@ func TestLogicalChildAssignmentPreflight(t *testing.T) {
 		t.Fatal("completed child alias refused", err)
 	}
 	reg.RetireCommitTimestampsLocked()
-	if len(reg.children) != 0 || len(reg.History) != 0 || len(reg.LowIDs) != 0 {
+	if len(reg.children) != 0 || len(reg.History) != 0 || len(reg.ended) != 0 {
 		t.Fatal("replacement retained child owners")
 	}
 }

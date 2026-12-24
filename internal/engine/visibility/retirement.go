@@ -5,9 +5,7 @@ package visibility
 func (reg *Registry) RetireLocked() {
 	reg.FenceLocked()
 	reg.Entries = nil
-	reg.History = nil
-	reg.children = nil
-	reg.LowIDs = nil
+	reg.forgetOutcomesLocked()
 	reg.CommitTimestamps = nil
 	reg.Serializable.Nodes = nil
 	reg.Serializable.Creators = nil

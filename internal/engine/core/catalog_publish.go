@@ -601,6 +601,7 @@ func (e *Engine) installCatalogPublishLocked(
 			relations: relations,
 			metadata:  relationMetadata,
 			database:  databasePublication,
+			noter:     e.Visibility.Entries[commitRef].Ticket.Outcome(),
 			postgres:  postgresFDWStageChanged(e.Catalog.Read(current), e.Catalog.Read(next), s),
 			locked:    locked,
 		},

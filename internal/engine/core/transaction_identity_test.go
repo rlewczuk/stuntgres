@@ -213,13 +213,16 @@ func TestTransactionIdentityCompletion(t *testing.T) {
 		defer phaseEngine.Mu.Unlock()
 		phaseEngine.Visibility.RecordCommitTimestampLocked(ticket.Ref(), 123, 0)
 		phaseEngine.Visibility.ResetPhaseLocked(ticket.Ref())
+		if old, present, err := phaseEngine.Visibility.TransactionStatusLocked(3); err != nil || !present || old != "committed" {
+			t.Fatal("completed phase of a running ticket", old, present, err)
+		}
 		phaseEngine.Visibility.SetLastAssignedXIDLocked(4294967295)
 		if err := phaseEngine.AssignTransactionXIDLocked(ticket.Ref()); err != nil {
 			t.Fatal(err)
 		}
 		old, oldPresent, err := phaseEngine.Visibility.TransactionStatusLocked(3)
-		if err != nil || !oldPresent || old != "committed" {
-			t.Fatal("low32 phase alias changed old completion", old, oldPresent, err)
+		if err != nil || oldPresent {
+			t.Fatal("the alias made a phase one epoch behind known again", old, oldPresent, err)
 		}
 		current, present, err := phaseEngine.Visibility.TransactionStatusLocked(4294967299)
 		if err != nil || !present || current != "in progress" {

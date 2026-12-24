@@ -26,11 +26,8 @@ func (reg *Registry) AssignTransactionXIDLocked(ref ids.TxRef) error {
 		return err
 	}
 	xid := uint32(full)
-	if prior, ok := reg.LowIDs[xid]; ok {
-		live := reg.identityInProgress(prior)
-		if live {
-			return errors.New("stuntgres: live transaction identity collision")
-		}
+	if reg.lowAliasInProgress(full) {
+		return errors.New("stuntgres: live transaction identity collision")
 	}
 	if reg.trackCommitTimestamp {
 		if reg.CommitTimestamps == nil {
@@ -47,12 +44,13 @@ func (reg *Registry) AssignTransactionXIDLocked(ref ids.TxRef) error {
 	if reg.History == nil {
 		reg.History = make(map[uint64]IdentityRecord)
 	}
-	reg.History[full] = IdentityRecord{Ticket: v.Ticket}
-	if reg.LowIDs == nil {
-		reg.LowIDs = make(map[uint32]uint64)
+	record := IdentityRecord{}
+	if v.Ticket != nil {
+		record.Owner = v.Ticket.Outcome()
 	}
-	reg.LowIDs[xid] = full
+	reg.History[full] = record
 	reg.assignedXID = full
+	reg.settleOutcomesLocked()
 	v.AssignedXID, v.FullXID = xid, full
 	if v.Ticket != nil {
 		v.Ticket.MirrorFullXID(full)
@@ -92,9 +90,7 @@ func (reg *Registry) RetireCommitTimestampsLocked() {
 	reg.CommitTimestamps = nil
 	reg.commitTimestampBase = uint64(reg.assignedXID) + 1
 	reg.lastCommittedXID, reg.lastCommitTimestamp = 0, CommitTimestamp{}
-	clear(reg.History)
-	clear(reg.LowIDs)
-	clear(reg.children)
+	reg.forgetOutcomesLocked()
 	reg.transactionHorizon, _ = NextFullXID(reg.assignedXID)
 }
 

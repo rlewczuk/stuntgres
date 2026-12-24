@@ -61,23 +61,27 @@ func (e *Engine) checkTransactionConstraints(s *StatementScope) error {
 }
 
 // EndLockOwner retires dirty exclusion visibility, then releases the ticket's
-// lock ownership, including its completion resource. Neither Engine.mu nor
-// the manager mutex is held by the caller.
+// lock ownership, including its completion resource, and forgets the row records
+// that this allows to go. Neither Engine.mu nor the manager mutex is held by the
+// caller.
 func (e *Engine) EndLockOwner(ticket *lock.Ticket) {
-	if ticket != nil {
-		if count := ticket.TakeDeadlocks(); count != 0 {
-			e.sess.mu.Lock()
-			owner := e.sess.byToken[ticket.Session()]
-			e.sess.mu.Unlock()
-			if owner != nil {
-				addDatabaseStats(e, owner, statistics.DatabaseFact{Deadlocks: count})
-			}
+	if ticket == nil {
+		return
+	}
+	if count := ticket.TakeDeadlocks(); count != 0 {
+		e.sess.mu.Lock()
+		owner := e.sess.byToken[ticket.Session()]
+		e.sess.mu.Unlock()
+		if owner != nil {
+			addDatabaseStats(e, owner, statistics.DatabaseFact{Deadlocks: count})
 		}
 	}
-	if ticket != nil && ticket.Ref().Domain() != nil {
+	if ticket.Ref().Domain() != nil {
 		e.removeExclusionOwner(ticket)
 	}
 	e.Locks.End(ticket)
+	e.noteVanishedRelations(ticket)
+	e.settleRowRecords()
 }
 
 func (e *Engine) removeExclusionOwner(ticket *lock.Ticket) {

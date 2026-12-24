@@ -138,6 +138,7 @@ func publishVacuumFullLocked(s *core.StatementScope, target vacuumHeapTarget, ca
 	}
 	entry.SetPhase("swapping relation files")
 	e.Storage.InstallRelationLocked(target.relation.Address(), next.store)
+	e.NoteRowRecordsLocked(target.relation.Address(), s.LockTicket.Outcome())
 	if expandedRoots != nil {
 		e.Storage.ReplaceIndexRootsLocked(expandedRoots)
 	} else {

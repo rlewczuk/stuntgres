@@ -279,6 +279,7 @@ func (e *Engine) endTemporarySession(s *session.Session) error {
 			return err
 		}
 		if installed {
+			e.settleRowRecords()
 			return nil
 		}
 	}
@@ -380,7 +381,7 @@ func (e *Engine) installTemporarySessionStageLocked(
 	relationMetadata := e.prepareRelationMetadataLocked(next, nil)
 	e.Catalog.PublishLocked(next)
 	e.Storage.ReplaceSequencesLocked(sequences)
-	e.Storage.ReplaceRelationsLocked(relations)
+	e.replaceRelationsLocked(relations, nil)
 	e.Storage.RelationMetadata = relationMetadata
 	e.Storage.ReplaceIndexRootsLocked(roots)
 	// This terminal path publishes directly, outside ordinary catalog install.

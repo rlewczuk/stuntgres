@@ -200,3 +200,23 @@ func SetOwnerExtensionCursorCleanup(x *ownerExtension, v []*sqlCursor) { x.curso
 func ScopeAcquireDataViewLocked(x *StatementScope, e *Engine, ref ids.ObjectRef) (*visibility.View, error) {
 	return x.acquireDataViewLocked(e, ref)
 }
+
+// EngineRowRecordNotes returns the number of pending row record notes.
+func EngineRowRecordNotes(x *Engine) int {
+	x.Mu.Lock()
+	defer x.Mu.Unlock()
+	return len(x.rowRecords.notes)
+}
+
+// EngineClaimRowRecordNotes calls x.rowRecords.claimLocked as settleRowRecords does.
+func EngineClaimRowRecordNotes(x *Engine) []ids.ObjectAddress {
+	x.Mu.Lock()
+	defer x.Mu.Unlock()
+	return x.rowRecords.claimLocked(x.Visibility.OldestSnapshotXminLocked())
+}
+
+// EngineForgetRowRecords calls x.forgetRowRecords.
+func EngineForgetRowRecords(x *Engine, ref ids.ObjectRef) { x.forgetRowRecords(ref) }
+
+// SetEngineRowRecordBeforeReturn sets x.rowRecords.beforeReturn.
+func SetEngineRowRecordBeforeReturn(x *Engine, hook func()) { x.rowRecords.beforeReturn = hook }

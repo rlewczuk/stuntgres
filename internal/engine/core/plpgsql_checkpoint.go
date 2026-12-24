@@ -235,6 +235,7 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 		}
 		c.pending.Catalog = e.discardWritesLocked(
 			s.TxRef,
+			t.Ticket,
 			s.PendingCatalog(),
 			s.Stage.Rows,
 			c.rows,

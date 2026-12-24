@@ -53,7 +53,7 @@ func (m *Manager) CaptureTupleMaintenance(ctx context.Context, caller *Ticket, t
 			fullXID := member.owner.AssignedFullXID()
 			unknown = unknown || fullXID == 0
 			tuples[i].NewestFullXID = max(tuples[i].NewestFullXID, fullXID)
-			if !member.owner.OwnershipEnded() && member.owner.CompletionState() != ids.TxAborted && member.owner.multiContributions[key]&(1<<member.Mode) != 0 {
+			if member.owner.holds(key, member.Mode) {
 				tuples[i].Active = true
 			}
 		}
@@ -68,7 +68,7 @@ func (m *Manager) CaptureTupleMaintenance(ctx context.Context, caller *Ticket, t
 // and current owner contributions are deliberately not part of this raw header.
 // The returned row is manager-private; public captures detach its scalar facts.
 func (m *Manager) rawTupleHeader(key MultiTuple) (multiRow, uint32, bool, bool) {
-	row := m.multiRows[key]
+	row := m.multiRow(key)
 	if len(row.members) == 0 {
 		return row, 0, false, false
 	}

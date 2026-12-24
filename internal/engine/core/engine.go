@@ -112,6 +112,7 @@ type engineRuntime struct {
 	retired                       bool
 	sess                          sessionRegistry
 	twoPhase                      session.TwoPhaseRegistry
+	rowRecords                    rowRecordRetirement // Engine.Mu
 	Import                        importState
 	routineInitializationSequence uint64 // Mu; inert unique runtime frame identity, never a grant.
 	// Committed logical stream records of this database, guarded by Engine.Mu.

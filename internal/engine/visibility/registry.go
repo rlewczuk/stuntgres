@@ -40,10 +40,11 @@ type Registry struct {
 	Entries              map[ids.TxRef]Entry
 	assignedXID          uint64
 	latestCompletedXID   uint64
-	History              map[uint64]IdentityRecord
+	History              map[uint64]IdentityRecord // Identities that may be in progress; see settleOutcomesLocked.
 	children             map[uint64][]uint64
-	transactionHorizon   uint64
-	LowIDs               map[uint32]uint64 // Latest full assignment per low32; constant-time live alias guard.
+	ended                []uint64   // Completed top identities that are still in History.
+	outcomes             outcomeLog // Completed identities.
+	transactionHorizon   uint64     // Older completed identities are unknown.
 	trackCommitTimestamp bool
 	commitTimestampBase  uint64
 	CommitTimestamps     map[uint64]CommitTimestamp

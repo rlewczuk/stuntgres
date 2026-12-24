@@ -297,7 +297,7 @@ func (s *StatementScope) rollbackOrAbortStatement(err error, published bool) *lo
 		if !published {
 			e.Mu.Lock()
 			s.finishLogicalStatementLocked(false)
-			t.Catalog = e.discardWritesLocked(s.TxRef, s.PendingCatalog(), s.Stage.Rows, t.Writes, t.Catalog, s.Stage.DiscardedHeaps)
+			t.Catalog = e.discardWritesLocked(s.TxRef, t.Ticket, s.PendingCatalog(), s.Stage.Rows, t.Writes, t.Catalog, s.Stage.DiscardedHeaps)
 			e.Mu.Unlock()
 		}
 		s.AbortStatsPopulation()
@@ -316,7 +316,7 @@ func (s *StatementScope) rollbackOrAbortStatement(err error, published bool) *lo
 		e.endSerializable(t.Ref, err == nil)
 		endedTicket = t.Ticket
 		t.Ticket = nil
-		clearTransaction(t, err == nil)
+		clearTransaction(t, endedTicket, err == nil)
 		t.Session.RetireTransactionTimeout()
 	} else if err != nil && admittedFailure && (t.State == session.TxActive || t.State == session.TxAborted) {
 		endedTicket = e.failExplicitTransactionOwnerHeld(s.Op, t, err)
@@ -405,7 +405,7 @@ func (e *Engine) failExplicitTransactionOwnerHeld(op *session.Operation, t *sess
 	e.Mu.Lock()
 	e.advanceOriginSessionLocked(t.Ref, t.Session)
 	e.abortLogicalTransactionLocked(t.Ref)
-	e.discardWritesLocked(t.Ref, t.Catalog, t.Writes, nil, nil, nil)
+	e.discardWritesLocked(t.Ref, t.Ticket, t.Catalog, t.Writes, nil, nil, nil)
 	e.Cluster.abortSnapshotsLocked(t.Ref)
 	e.Visibility.EndTransactionLocked(t.Ref, false)
 	e.IndexWaits.EndOwnerLocked(t.Ref)

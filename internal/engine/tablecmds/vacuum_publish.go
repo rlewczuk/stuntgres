@@ -216,6 +216,7 @@ func publishVacuumPassLocked(s *core.StatementScope, target vacuumHeapTarget, ca
 	}
 	target.store.Versions, target.store.Ends, target.store.Retained, target.store.Generation = pass.Candidate.Versions, pass.Candidate.Ends, pass.Candidate.Retained, pass.Generation
 	target.store.Discarded, target.store.Headers = pass.Candidate.Discarded, pass.Candidate.Headers
+	e.NoteRowRecordsLocked(target.relation.Address(), s.LockTicket.Outcome())
 	for address, root := range pass.Roots {
 		e.Storage.InstallIndexRootLocked(address, root)
 	}

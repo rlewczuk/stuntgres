@@ -10,11 +10,11 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// IdentityRecord is the completion state of one assigned full XID. Ticket,
-// when set, is the owner whose atomics answer "in progress".
+// IdentityRecord is the completion state of one assigned full XID. Owner,
+// when set, is the record of the lock ticket whose atomics answer "in progress".
 type IdentityRecord struct {
 	State        ids.TxCompletion
-	Ticket       *lock.Ticket
+	Owner        *lock.Outcome
 	Parent       uint64 // Canonical immediate parent; child identities own no lock ticket.
 	Subcommitted bool   // Released to Parent, not finally committed.
 }
@@ -99,17 +99,20 @@ func (reg *Registry) TransactionStatusLocked(xid uint64) (string, bool, error) {
 	if xid > reg.assignedXID {
 		return "", false, sqlstate.New("22023", fmt.Sprintf("transaction ID %d is in the future", xid))
 	}
-	if xid < reg.transactionHorizon {
-		return "", false, nil
-	}
-	r, ok := reg.History[xid]
-	if !ok {
-		return "", false, nil
-	}
 	if reg.identityInProgress(xid) {
 		return "in progress", true, nil
 	}
-	if r.State == ids.TxCommitted {
+	if xid < reg.transactionHorizon {
+		return "", false, nil
+	}
+	state, ok := reg.outcomes.get(xid)
+	if r, recent := reg.History[xid]; recent {
+		state, ok = r.State, true
+	}
+	if !ok {
+		return "", false, nil
+	}
+	if state == ids.TxCommitted {
 		return "committed", true, nil
 	}
 	return "aborted", true, nil
@@ -134,11 +137,12 @@ func (reg *Registry) EndTransactionIdentityLocked(ref ids.TxRef, committed bool)
 	if committed {
 		r.State = ids.TxCommitted
 	}
-	if r.Ticket != nil {
-		r.Ticket.MirrorCompletion(r.State)
+	if r.Owner != nil {
+		r.Owner.MirrorCompletion(r.State)
 	}
 	reg.History[v.FullXID] = r
 	reg.finishChildren(v.FullXID, r.State)
+	reg.ended = append(reg.ended, v.FullXID)
 	if v.FullXID > reg.latestCompletedXID {
 		reg.latestCompletedXID = v.FullXID
 	}

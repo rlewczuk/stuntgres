@@ -78,7 +78,7 @@ func (m *Manager) Inspect(tickets ...*Ticket) Snapshot {
 
 		MultiNext:     make(map[*ids.Domain]uint32, len(m.domains)),
 		MultiHistory:  make(map[*ids.Domain]int, len(m.domains)),
-		MultiRows:     make(map[MultiTuple]MultiRow, len(m.multiRows)),
+		MultiRows:     make(map[MultiTuple]MultiRow),
 		Contributions: make(map[*Ticket]map[MultiTuple]uint8),
 		UniqueDeltas:  make(map[*Ticket][]Resource),
 	}
@@ -87,8 +87,10 @@ func (m *Manager) Inspect(tickets ...*Ticket) Snapshot {
 		s.MultiNext[domain] = state.multiNext
 		s.MultiHistory[domain] = len(state.multiHistory)
 	}
-	for tuple, row := range m.multiRows {
-		s.MultiRows[tuple] = MultiRow{ID: row.id, Members: slices.Clone(row.members)}
+	for ref, table := range m.rows {
+		for key, row := range table.rows {
+			s.MultiRows[key.tuple(ref)] = MultiRow{ID: row.id, Members: slices.Clone(row.members)}
+		}
 	}
 	if s.Owners == nil {
 		s.Owners = make(map[ids.TxRef]*Ticket)

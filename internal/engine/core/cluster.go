@@ -32,7 +32,7 @@ func (s *StatementScope) CompleteClusterTarget() error {
 	t.Ticket = nil
 	t.Session.Settings.FinishTransaction(true)
 	e.endSerializable(t.Ref, true)
-	clearTransaction(t, true)
+	clearTransaction(t, ticket, true)
 	t.Session.RetireTransactionTimeout()
 	t.Mu.Unlock()
 	e.EndLockOwner(ticket)

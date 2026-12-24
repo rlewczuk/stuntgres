@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
+	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/remote"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
@@ -23,7 +24,9 @@ import (
 
 type EndResult struct{ Committed bool }
 
-func clearTransaction(t *session.TransactionOwner, committed bool) {
+// clearTransaction empties t. ticket is the lock ticket of its transaction, which
+// the caller ends afterwards; nil if it has none any more.
+func clearTransaction(t *session.TransactionOwner, ticket *lock.Ticket, committed bool) {
 	statsTransactionStopped(t)
 	statsTransactionOutcome(t, committed)
 	if t.Session.Sepgsql != nil {
@@ -33,7 +36,7 @@ func clearTransaction(t *session.TransactionOwner, committed bool) {
 		discardStatementStatsPortals(t)
 		e := EngineOf(t.Session)
 		e.Mu.Lock()
-		e.discardWritesLocked(t.Ref, t.Catalog, t.Writes, nil, nil, nil)
+		e.discardWritesLocked(t.Ref, ticket, t.Catalog, t.Writes, nil, nil, nil)
 		e.Mu.Unlock()
 	}
 	if committed && t.Catalog != nil {
@@ -94,7 +97,7 @@ func endTransactionSession(t *session.TransactionOwner, token ids.SessionToken) 
 	e.Cluster.releaseSessionSlotsLocked(token)
 	e.Mu.Unlock()
 	t.Session.Settings.FinishTransaction(false)
-	clearTransaction(t, false)
+	clearTransaction(t, t.Ticket, false)
 	t.Session.RetireTransactionTimeout()
 	ticket := t.Ticket
 	t.Ticket = nil

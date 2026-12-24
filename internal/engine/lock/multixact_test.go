@@ -97,7 +97,7 @@ func TestMultiXactCounterWrapCacheAndRetirement(t *testing.T) {
 		t.Fatal("zero skip/owner-local same-bag cache")
 	}
 	f.multiWant(4294967295, "3/keysh", "4/sh")
-	if f.m.multiRows[first].id != 4294967295 || f.m.multiRows[second].id != 4294967295 {
+	if f.m.multiRow(first).id != 4294967295 || f.m.multiRow(second).id != 4294967295 {
 		t.Fatal("same backend did not reuse exact member set")
 	}
 	f.m.mu.Lock()

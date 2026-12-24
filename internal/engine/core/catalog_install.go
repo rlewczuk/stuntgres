@@ -3,6 +3,7 @@ package core
 import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/remote"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
@@ -15,6 +16,7 @@ type catalogInstall struct {
 	relations map[ids.ObjectAddress]*storage.Relation
 	metadata  map[ids.ObjectAddress]*storage.RelationMetadata
 	database  DatabasePublish
+	noter     *lock.Outcome    // of the publishing transaction; nil for a replacement
 	postgres  bool             // invalidate cached postgres_fdw connections
 	locked    *session.Session // the session whose Mu the caller holds, or nil
 }
@@ -25,7 +27,12 @@ type catalogInstall struct {
 // frontier and role record itself.
 func (e *Engine) installCatalogLocked(in catalogInstall) []remote.PostgresCleanup {
 	previous := e.Catalog.State
-	e.Storage.ReplaceRelationsLocked(in.relations)
+	if in.next.Epoch() != previous.Epoch() {
+		e.rowRecords.clearLocked()
+		e.Storage.ReplaceRelationsLocked(in.relations)
+	} else {
+		e.replaceRelationsLocked(in.relations, in.noter)
+	}
 	e.Storage.RelationMetadata = in.metadata
 	e.Catalog.PublishLocked(in.next)
 	var cleanup []remote.PostgresCleanup

@@ -50,12 +50,11 @@ func (m *Manager) Pgrowlocks(ctx context.Context, caller *Ticket, tuples []Pgrow
 		}
 		lockOnly, running, ownUpdater := true, false, false
 		for _, member := range row.members {
-			effective := member.owner != nil && !member.owner.OwnershipEnded() &&
-				member.owner.CompletionState() != ids.TxAborted && member.owner.multiContributions[key]&(1<<member.Mode) != 0
+			effective := member.owner.holds(key, member.Mode)
 			running = running || effective
 			if member.Mode.updating() && !row.inheritedSingleton {
 				lockOnly = false
-				ownUpdater = ownUpdater || effective && member.owner == caller
+				ownUpdater = ownUpdater || effective && member.owner == caller.outcome
 			}
 		}
 		// HTSU's private-insertion singleton branch is stricter than its
@@ -94,8 +93,11 @@ func (m *Manager) Pgrowlocks(ctx context.Context, caller *Ticket, tuples []Pgrow
 // Manager.mu is held. BackendXidGetPid is a currently assigned top-level
 // identity lookup: neither retained membership nor an old session ID suffices.
 func (m *Manager) pgrowlocksPID(member MultiMember) (int32, error) {
-	ticket := member.owner
-	if ticket == nil || !m.valid(ticket) || ticket.detached || ticket.OwnershipEnded() ||
+	if member.owner == nil || member.owner.ticket == nil {
+		return 0, nil
+	}
+	ticket := member.owner.ticket
+	if !m.valid(ticket) || ticket.detached ||
 		ticket.CompletionState() == ids.TxAborted || ticket.AssignedPublicXID() != member.XID {
 		return 0, nil
 	}

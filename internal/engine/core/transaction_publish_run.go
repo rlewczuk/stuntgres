@@ -775,6 +775,7 @@ func (r *publishRun) installLocked(
 				relations: r.nextStorage,
 				metadata:  relationMetadata,
 				database:  databasePublication,
+				noter:     r.e.Visibility.Entries[r.ref].Ticket.Outcome(),
 				postgres:  postgresFDWJournalChanged(r.e.Catalog.Read(r.current), r.e.Catalog.Read(r.nextCatalog), r.c),
 				locked:    sess,
 			},

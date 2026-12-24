@@ -22,6 +22,10 @@ versions and end roots.
 - Full XIDs are monotonic, skip reserved low values and are distinct from
   CommitSeq. Read-only inquiry/snapshot capture does not invent assignment;
   assigned ownership and completion transfer through the actual transaction.
+- `History` holds only identities that may still be in progress: publication marks
+  them completed, and they count as in progress until their locks are released.
+  The next assignment after that moves them to the outcome log, two bits for each
+  XID. Outcomes older than 200 million XIDs are dropped and their status is unknown.
 - Commit timestamps consume explicit completion time/origin from their real
   owner, not a later sampled clock. Abort/subabort is not committed history.
 - Stable isolation retains admitted roots/frontier; ordinary RC selects its

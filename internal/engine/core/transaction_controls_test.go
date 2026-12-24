@@ -177,10 +177,11 @@ func TestTupleXminReadOnlyTerminal(t *testing.T) {
 
 			e.Mu.Lock()
 			after := e.Visibility.LastAssignedXID()
-			top, child := e.Visibility.History[topXID], e.Visibility.History[childXID]
+			top, _, topErr := e.Visibility.TransactionStatusLocked(topXID)
+			child, _, childErr := e.Visibility.TransactionStatusLocked(childXID)
 			published := e.Storage.Relations[ref.Address].Versions
 			e.Mu.Unlock()
-			if after != before || top.State != ids.TxCommitted || child.State != ids.TxCommitted {
+			if after != before || topErr != nil || childErr != nil || top != "committed" || child != "committed" {
 				t.Fatal("terminal did not commit the assigned family without allocating another XID", before, after, top, child)
 			}
 			if len(published) != 1 || published[0].Version != created.Version || published[0].InsertFullXID != childXID {

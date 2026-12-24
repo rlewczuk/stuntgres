@@ -107,12 +107,10 @@ type Ticket struct {
 	persistent         bool
 	detached           bool // prepared transaction: independent of its former physical session
 	resources          map[Resource]struct{}
-	assignedXID        uint32 // sync/atomic only: canonical TX mirror; end/completed utility phase retires ownership
-	fullXID            uint64 // sync/atomic only: exact canonical phase identity, not an allocator.
-	ended              uint32 // sync/atomic only: ownership retirement, readable without manager.mu.
-	completion         uint32 // sync/atomic only: transactionIdentityState before ownership release.
+	outcome            *Outcome // the only part that may be kept after the end
 	multiContributions map[MultiTuple]uint8
 	multiCache         []uint32
+	firstRecords       map[ids.ObjectRef]struct{} // see FirstRecords
 	uniqueDeltaActive  bool
 	uniqueDelta        []Resource
 	statisticsCounts   uint32 // sync/atomic only; mirrors admitted command policy.
@@ -127,21 +125,6 @@ func (t *Ticket) Session() ids.SessionToken { return t.session }
 
 // Persistent reports a session-lifetime (advisory) ticket.
 func (t *Ticket) Persistent() bool { return t.persistent }
-
-func (t *Ticket) AssignedPublicXID() uint32 { return atomic.LoadUint32(&t.assignedXID) }
-func (t *Ticket) MirrorFullXID(xid uint64) {
-	atomic.StoreUint64(&t.fullXID, xid)
-	atomic.StoreUint32(&t.assignedXID, uint32(xid))
-}
-func (t *Ticket) AssignedFullXID() uint64 { return atomic.LoadUint64(&t.fullXID) }
-func (t *Ticket) OwnershipEnded() bool    { return atomic.LoadUint32(&t.ended) != 0 }
-func (t *Ticket) retireOwnership()        { atomic.StoreUint32(&t.ended, 1) }
-func (t *Ticket) CompletionState() ids.TxCompletion {
-	return ids.TxCompletion(atomic.LoadUint32(&t.completion))
-}
-func (t *Ticket) MirrorCompletion(state ids.TxCompletion) {
-	atomic.StoreUint32(&t.completion, uint32(state))
-}
 
 // Statistics policy is copied into each actual wait; later commands cannot
 // change the eligibility of an already admitted victim request.
@@ -218,7 +201,7 @@ type Manager struct {
 	sessions   map[ids.SessionToken]*Ticket
 	entries    map[Resource]*relationEntry
 	keyBuckets map[uniqueLockBucket]*uniqueLockBucketState
-	multiRows  map[MultiTuple]multiRow
+	rows       map[ids.ObjectRef]*rowTable // row records; see row_records.go
 }
 
 type databaseState struct {
@@ -288,7 +271,7 @@ func (m *Manager) Register(ref ids.TxRef) (*Ticket, error) {
 	if _, ok := m.owners[ref]; ok {
 		return nil, errors.New("stuntgres: duplicate lock owner")
 	}
-	t := &Ticket{manager: m, ref: ref, session: ref.Session(), resources: make(map[Resource]struct{})}
+	t := (&Ticket{manager: m, ref: ref, session: ref.Session(), resources: make(map[Resource]struct{})}).withOutcome()
 	m.owners[ref] = t
 	return t, nil
 }
@@ -359,7 +342,7 @@ func (m *Manager) Checkpoint(t *Ticket) Checkpoint {
 			h.Multi = make(map[ids.VersionID]uint8)
 		}
 		h.Multi[tuple.Version] = bits
-		if m.multiRows[tuple].inheritedSingleton {
+		if m.multiRow(tuple).inheritedSingleton {
 			if h.InheritedSingleton == nil {
 				h.InheritedSingleton = make(map[ids.VersionID]bool)
 			}
@@ -1023,7 +1006,7 @@ func (m *Manager) endLocked(t *Ticket, err error, notify **relationRequest) {
 		m.settle(e, notify)
 		m.retire(ref, e)
 	}
-	clear(t.resources)
+	t.resources = nil
 	t.multiContributions = nil
 	t.multiCache = nil
 }

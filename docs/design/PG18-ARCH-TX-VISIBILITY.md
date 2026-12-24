@@ -35,6 +35,8 @@ A physical session has at most one current transaction incarnation. Operation ad
 
 Ending a transaction releases transaction resources, not the Transaction attachment. Physical session end first drains Operations, then ends the Transaction delegate before Cursors, PreparedSQL, Temporary, AdvisorySession, Settings and Authorization, as SESSION requires. Persistent data and peer resources survive.
 
+An ended transaction must not stay reachable from shared state. Most of what remains of it is bounded by the data and by a fixed number of XIDs: row records, while their row version exists (`internal/engine/lock/README.md`); and its outcome, 2 bits for each XID and subtransaction XID in pages of 1 KiB for 4096 XIDs. The newest 200 million XIDs keep their outcome, at most about 50 MB; `pg_xact_status` returns NULL for older ones. Two remains are not bounded: the members of each MultiXact ID, until the epoch or the database retires (`multiHistory`, `internal/engine/lock/multixact.go`); and an entry of about 100 bytes in the heap headers for each version that VACUUM removed, until the heap is replaced (`internal/engine/storage/heap_maintenance.go`).
+
 ```go
 type TxID uint64
 type CommandID uint64

@@ -74,7 +74,7 @@ func MultiLockMode(mode Mode) (MultiMode, error) {
 type MultiMember struct {
 	XID   uint32
 	Mode  MultiMode
-	owner *Ticket
+	owner *Outcome
 }
 type multiRow struct {
 	id               uint32
@@ -92,6 +92,9 @@ type multiRow struct {
 	updaterAborted          bool
 	inheritedUpdaterAborted bool
 	inheritedLockOnly       bool
+	// creator is the updater that made this version as a successor. The version
+	// can be private, in no heap, until the creator has ended.
+	creator *Outcome
 }
 type MultiEvent struct {
 	Tuple     MultiTuple
@@ -172,9 +175,9 @@ func (m *Manager) MultiAge(owner *Ticket, id uint32) (int32, error) {
 }
 
 func (m *Manager) retireMultiXactsLocked(domain *ids.Domain) {
-	for tuple := range m.multiRows {
-		if tuple.Domain() == domain {
-			delete(m.multiRows, tuple)
+	for ref := range m.rows {
+		if ref.Domain() == domain {
+			delete(m.rows, ref)
 		}
 	}
 	clear(m.domains[domain].multiHistory)
@@ -213,13 +216,13 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 		event := events[0]
 		key := event.Tuple
 		entry := m.entries[key.Resource]
-		old := m.multiRows[key]
+		old := m.multiRow(key)
 		if m.validMultiTuple(owner, key) &&
 			event.Mode <= MultiUpdateAction &&
 			entry != nil &&
 			entry.holders[owner].Mode&(ForKeyShare|ForShare|ForNoKeyUpdate|ForUpdate) != 0 {
 			for _, member := range old.members {
-				if member.owner != owner || member.XID != xid || owner.multiContributions[key]&(1<<member.Mode) == 0 {
+				if member.owner != owner.outcome || member.XID != xid || owner.multiContributions[key]&(1<<member.Mode) == 0 {
 					continue
 				}
 				mode := event.Mode
@@ -246,15 +249,15 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 	}
 	live := func(member MultiMember, key MultiTuple) bool {
 		return member.owner != nil &&
-			!member.owner.OwnershipEnded() &&
+			member.owner.ticket != nil &&
 			member.owner.CompletionState() != ids.TxAborted &&
-			getContribution(member.owner, key)&(1<<member.Mode) != 0
+			getContribution(member.owner.ticket, key)&(1<<member.Mode) != 0
 	}
 	getRow := func(key MultiTuple) multiRow {
 		if row, ok := rows[key]; ok {
 			return row
 		}
-		return m.multiRows[key]
+		return m.multiRow(key)
 	}
 	state := m.domains[owner.ref.Domain()]
 	next := state.multiNext
@@ -314,7 +317,7 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 		if !old.inheritedSingleton &&
 			old.id == 0 &&
 			len(old.members) == 1 &&
-			old.members[0].owner == owner &&
+			old.members[0].owner == owner.outcome &&
 			old.members[0].XID == xid &&
 			live(old.members[0], key) &&
 			mode == MultiNoKeyAction &&
@@ -328,7 +331,7 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 				if old.inheritedSingleton {
 					effectiveMode = MultiKeyShare
 				}
-				if member.owner == owner && member.XID == xid && live(member, key) && effectiveMode.strength() >= mode.strength() {
+				if member.owner == owner.outcome && member.XID == xid && live(member, key) && effectiveMode.strength() >= mode.strength() {
 					sufficient = true
 					break
 				}
@@ -337,10 +340,10 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 				continue
 			}
 		}
-		pair := MultiMember{xid, mode, owner}
+		pair := MultiMember{xid, mode, owner.outcome}
 		same := false
 		for _, member := range old.members {
-			if !old.inheritedSingleton && member.owner == owner && member.XID == xid && member.Mode == mode && live(member, key) {
+			if !old.inheritedSingleton && member.owner == owner.outcome && member.XID == xid && member.Mode == mode && live(member, key) {
 				same = true
 				break
 			}
@@ -357,7 +360,7 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 					members = append(members, member)
 				}
 			}
-			if old.id == 0 && len(members) == 1 && members[0].owner == owner {
+			if old.id == 0 && len(members) == 1 && members[0].owner == owner.outcome {
 				contributions[multiContribution{owner, key}] = 0
 				members = members[:0]
 			}
@@ -372,7 +375,7 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 				return errors.New("stuntgres: multiple updating MultiXact members")
 			}
 			canonicalMultiMembers(members)
-			row := multiRow{members: members}
+			row := multiRow{members: members, creator: old.creator}
 			if mode.updating() {
 				row.inheritedID, row.inheritedMembers = old.id, old.members
 				row.inheritedOwnerModes = inheritedOwnerModes
@@ -401,7 +404,7 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 			lockerRemains := false
 			for _, member := range action.inheritedMembers {
 				var running bool
-				if member.owner == owner {
+				if member.owner == owner.outcome {
 					running = action.inheritedOwnerModes&(1<<member.Mode) != 0 &&
 						!owner.OwnershipEnded() && owner.CompletionState() != ids.TxAborted
 				} else {
@@ -409,29 +412,23 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 				}
 				if running && (!member.Mode.updating() || action.inheritedLockOnly) {
 					lockerRemains = true
-					c := multiContribution{member.owner, successor}
-					contributions[c] = getContribution(member.owner, successor) | (1 << member.Mode)
+					// A running member still has its ticket.
+					c := multiContribution{member.owner.ticket, successor}
+					contributions[c] = getContribution(c.owner, successor) | (1 << member.Mode)
 				}
 			}
 			if lockerRemains {
-				inherited = multiRow{id: action.inheritedID, members: action.inheritedMembers, updaterAborted: action.inheritedUpdaterAborted}
+				inherited = multiRow{id: action.inheritedID, members: action.inheritedMembers, updaterAborted: action.inheritedUpdaterAborted, creator: owner.outcome}
 				inherited.inheritedSingleton = inherited.id == 0 && len(inherited.members) == 1
 			}
 			rows[successor] = inherited
 		}
 	}
-	if m.multiRows == nil {
-		m.multiRows = make(map[MultiTuple]multiRow)
-	}
 	if len(records) != 0 && state.multiHistory == nil {
 		state.multiHistory = make(map[uint32][]MultiMember)
 	}
 	for key, row := range rows {
-		if len(row.members) == 0 {
-			delete(m.multiRows, key)
-		} else {
-			m.multiRows[key] = row
-		}
+		m.setMultiRow(owner, key, row)
 	}
 	for c, bits := range contributions {
 		if c.owner.multiContributions == nil {
@@ -478,11 +475,11 @@ func (m *Manager) restoreMultiContributionsLocked(t *Ticket, held Checkpoint) {
 		} else {
 			t.multiContributions[tuple] = bits
 		}
-		row := m.multiRows[tuple]
+		row := m.multiRow(tuple)
 		for _, member := range row.members {
-			if member.owner == t && member.Mode.updating() {
+			if member.owner == t.outcome && member.Mode.updating() {
 				row.updaterAborted = bits&(1<<member.Mode) == 0
-				m.multiRows[tuple] = row
+				m.setMultiRow(t, tuple, row)
 				break
 			}
 		}
@@ -491,13 +488,13 @@ func (m *Manager) restoreMultiContributionsLocked(t *Ticket, held Checkpoint) {
 		}
 		members := make([]MultiMember, 0, len(row.members))
 		for _, member := range row.members {
-			if member.owner != t {
+			if member.owner != t.outcome {
 				members = append(members, member)
 			}
 		}
 		for mode := MultiKeyShare; mode <= MultiUpdateAction; mode++ {
 			if bits&(1<<mode) != 0 {
-				members = append(members, MultiMember{t.AssignedPublicXID(), mode, t})
+				members = append(members, MultiMember{t.AssignedPublicXID(), mode, t.outcome})
 			}
 		}
 		canonicalMultiMembers(members)
@@ -507,7 +504,7 @@ func (m *Manager) restoreMultiContributionsLocked(t *Ticket, held Checkpoint) {
 		// can still restore its singleton status.
 		if len(members) != 0 {
 			row.members = members
-			m.multiRows[tuple] = row
+			m.setMultiRow(t, tuple, row)
 		}
 	}
 }

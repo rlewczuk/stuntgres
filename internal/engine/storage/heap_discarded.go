@@ -1,6 +1,10 @@
 package storage
 
-import "stuntgres/internal/engine/ids"
+import (
+	"iter"
+
+	"stuntgres/internal/engine/ids"
+)
 
 // RetainDiscardedVersions transfers actual created private versions out of a
 // disappearing owner root. Versions still owned by keep (including its genuine
@@ -82,6 +86,31 @@ func (s *Relation) PhysicalVersion(version ids.VersionID, hint int) (RowVersion,
 		}
 	}
 	return RowVersion{}, 0, false
+}
+
+// PhysicalVersions yields the identity of every version that a root of s holds:
+// current heads, committed predecessors, discarded and repaired versions. A
+// version can appear more than once.
+func (s *Relation) PhysicalVersions() iter.Seq[ids.VersionID] {
+	return func(yield func(ids.VersionID) bool) {
+		for i := range s.Versions {
+			if !yield(s.Versions[i].Version) {
+				return
+			}
+		}
+		for _, root := range [...]*HeapPredecessor{s.Retained, s.Discarded} {
+			for prior := root; prior != nil; prior = prior.Next {
+				if !yield(prior.Version.Version) {
+					return
+				}
+			}
+		}
+		for _, row := range s.RepairedVersions() {
+			if !yield(row.Version) {
+				return
+			}
+		}
+	}
 }
 
 func (s *Relation) RepairedVersions() []RowVersion {

@@ -15,6 +15,44 @@ ticket contributions, not a second engine undo journal. Scoped relation
 contributions are independent of transaction-wide holds and release only their
 own grant. Domain retirement is terminal lifetime, distinct from epoch fencing.
 
+## What outlives a ticket
+
+A ticket leads to its transaction owner and session, so only live transactions,
+prepared ones included, may refer to it. Records that stay after the end refer to
+the ticket's `Outcome`: its full XID, completion and whether its ownership has
+ended. `End` drops the resources and row contributions of the ticket.
+
+Row records (raw xmax, MultiXact members) are kept in one table for each relation,
+by row and version. A record may be forgotten when all of these hold:
+
+- a: the ownership of every member has ended;
+- b: the ownership of the transaction that created the version has ended;
+- c: the version is in no root of the installed heap, read after the record was listed;
+- d: the transaction that took the version from the heap has ended;
+- e: no snapshot, safe-snapshot builder or export can still read the old heap.
+
+`EndedRowRecords` and `ForgetRowRecords` check a and b under `mu`, the second again
+at removal. The engine checks c to e (`core/row_record_retirement.go`). Code that
+takes versions from a heap must note the relation with `NoteRowRecordsLocked`,
+and pass the `Outcome` of its own ticket: rule d depends on it, and at a rollback
+the visibility registry has already forgotten the transaction.
+VACUUM makes up for a missed note, but not for a relation that is not installed.
+So one that has row records always has a note, or the ticket that made the first
+of them still runs (`FirstRecords`). Three places keep that rule:
+
+- the end of that ticket notes the relation if it is not installed;
+- `replaceRelationsLocked`, which installs the relations, notes each that vanishes;
+- a note of a relation that is not installed is used up only when no record is
+  left. Records can still have a running member or creator then: a transaction
+  that rolled back to a savepoint keeps them without a lock on the relation, so
+  another session can drop it. `RowRecordOwners` returns those transactions, and
+  the note goes back and waits for them.
+
+There is one note for each relation, which waits for all its noting transactions
+and snapshots. One ending transaction claims a ready note under `Engine.Mu` and
+settles it alone. If the relation has been noted again by the time the heap is
+read, it leaves all records to the new note, so that c and e hold together.
+
 ## Mutex ownership and lock order
 
 `Manager.mu` guards manager maps, queues, journals and counters. Clients use

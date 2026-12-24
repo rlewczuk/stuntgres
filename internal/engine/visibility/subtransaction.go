@@ -16,7 +16,7 @@ func (reg *Registry) PreflightXIDsLocked(count int) error {
 		if err != nil {
 			return err
 		}
-		if prior, ok := reg.LowIDs[uint32(next)]; ok && reg.identityInProgress(prior) {
+		if reg.lowAliasInProgress(next) {
 			return errors.New("stuntgres: live transaction identity collision")
 		}
 	}
@@ -32,15 +32,12 @@ func (reg *Registry) AssignChildXIDLocked(ref ids.TxRef, parent uint64) uint64 {
 	if reg.History == nil {
 		reg.History = make(map[uint64]IdentityRecord)
 	}
-	if reg.LowIDs == nil {
-		reg.LowIDs = make(map[uint32]uint64)
-	}
 	if reg.children == nil {
 		reg.children = make(map[uint64][]uint64)
 	}
 	reg.History[full] = IdentityRecord{Parent: parent}
-	reg.LowIDs[uint32(full)] = full
 	reg.children[parent] = append(reg.children[parent], full)
+	reg.settleOutcomesLocked()
 	if reg.trackCommitTimestamp {
 		if reg.CommitTimestamps == nil {
 			reg.CommitTimestamps = make(map[uint64]CommitTimestamp)
@@ -73,8 +70,8 @@ func (reg *Registry) identityInProgress(full uint64) bool {
 			full = r.Parent
 			continue
 		}
-		if r.Ticket != nil {
-			return !r.Ticket.OwnershipEnded() && r.Ticket.AssignedFullXID() == full
+		if r.Owner != nil {
+			return !r.Owner.OwnershipEnded() && r.Owner.AssignedFullXID() == full
 		}
 		return r.State == ids.TxInProgress
 	}

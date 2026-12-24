@@ -2,6 +2,7 @@ package core
 
 import (
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 )
@@ -113,14 +114,32 @@ func (e *Engine) settleHeapDiscardsLocked(
 	return result
 }
 
+// discardWritesLocked throws away the private rows and heaps of ref that keep and
+// keepJournal do not have. ticket is the lock ticket of ref, which has not ended.
 func (e *Engine) discardWritesLocked(
 	ref ids.TxRef,
+	ticket *lock.Ticket,
 	journal *session.Journal,
 	rows, keep map[ids.ObjectAddress][]storage.RowVersion,
 	keepJournal *session.Journal,
 	batches []session.HeapDiscard,
 ) *session.Journal {
 	result := e.settleHeapDiscardsLocked(ref, batches, keepJournal, keep)
+	// The lock manager has dropped every row record of an older epoch.
+	if journal != nil && journal != keepJournal && ref.Domain() == e.Catalog.Domain && ref.Epoch() == e.Catalog.State.Epoch() {
+		for address, change := range journal.Storage {
+			if private := change.Shape.Replacement; private != nil && private != e.PrivateStorageLocked(keepJournal, address) {
+				e.NoteRowRecordsLocked(address, ticket.Outcome())
+			}
+		}
+		// A DROP took the private heap out of the journal, if there was one. Now
+		// the relation comes back with an older heap.
+		for address, descriptor := range journal.Descriptors {
+			if descriptor == nil && e.Storage.Relations[address] != nil && !journalRemoves(keepJournal, address) {
+				e.NoteRowRecordsLocked(address, ticket.Outcome())
+			}
+		}
+	}
 	if journal != nil {
 		result = e.settleHeapDiscardsLocked(ref, journal.DiscardedHeaps, result, keep)
 	}
@@ -132,6 +151,14 @@ func (e *Engine) discardWritesLocked(
 		}
 	}
 	return result
+}
+
+func journalRemoves(journal *session.Journal, address ids.ObjectAddress) bool {
+	if journal == nil {
+		return false
+	}
+	descriptor, changed := journal.Descriptors[address]
+	return changed && descriptor == nil
 }
 
 // deferProjectedDiscardsLocked runs after merge validation, before ownership
