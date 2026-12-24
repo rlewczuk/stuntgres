@@ -48,7 +48,7 @@ func TestEnumInvalidLabelPreflightNoReservation(t *testing.T) {
 		_, owned := entry.Holders[scope.Owner.Ticket]
 		queued := len(entry.Pending)
 		next, err := e.Catalog.AllocateEnumMemberLocked()
-		unchanged := e.Catalog.State == catalog && err == nil && next == member+2 && scope.Catalog == nil && scope.Owner.Catalog == nil
+		unchanged := e.Catalog.State == catalog && err == nil && next == member+2 && scope.StatementCatalog() == nil && scope.Owner.Journal() == nil
 		finish := scope.Finish(failure)
 		if !ok || d.Code != "42602" || d.Detail != "Labels must be 63 bytes or less." || owned || queued != 0 || !unchanged || finish != failure {
 			t.Fatal("invalid immutable label entered queue/reserved member/staged catalog", failure, owned, queued, unchanged, finish)

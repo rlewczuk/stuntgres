@@ -619,7 +619,7 @@ type inquirySnapshot struct {
 // engine state and mutex window as the statement's visibility prefix.
 func (e *Engine) queryIndexCaptureLocked(scope *StatementScope) index.HashCapture {
 	return index.HashCapture{
-		Eligible:  scope.implicit && scope.Catalog == nil,
+		Eligible:  scope.implicit && scope.StatementCatalog() == nil,
 		Live:      e.Catalog.State,
 		Relations: e.Storage.Relations,
 		Roots:     e.Storage.IndexRoots,

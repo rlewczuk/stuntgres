@@ -245,7 +245,7 @@ func finishCreateSequenceRelock(scope *core.StatementScope, s *parser.CreateSequ
 	auth.Recapture(auth.Catalog)
 	// Attachment identifies the one prospective owner; Finish(error) still
 	// discards it. Neither the descriptor nor generator is recorded yet.
-	scope.Catalog = plan.changes
+	scope.InstallCatalog(plan.changes)
 	if err = e.SepgsqlPostCreateSequenceLocked(scope, auth, plan.changes, plan.d); err != nil {
 		return err
 	}
@@ -259,7 +259,7 @@ func finishCreateSequenceRelock(scope *core.StatementScope, s *parser.CreateSequ
 	}
 	e.CatalogChangeLocked(plan.changes, plan.d.Address(), plan.d)
 	plan.changes.Generators[plan.d.Address()] = sequence.InitialGenerator(*plan.d.Sequence, plan.restart, plan.rev)
-	scope.Catalog = plan.changes
+	scope.InstallCatalog(plan.changes)
 	return nil
 }
 
@@ -446,7 +446,7 @@ func alterSequence(scope *core.StatementScope, s *parser.AlterSequence) (core.Re
 		}
 	}
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ref, e.Catalog.State.Get(ref.Address))
-	scope.Catalog = changes
+	scope.InstallCatalog(changes)
 	scope.RecordDDLCommand("ALTER SEQUENCE", d.Address())
 	return core.Result{}, nil
 }
@@ -555,7 +555,7 @@ func dropSequences(scope *core.StatementScope, s *parser.DropSequence) (core.Res
 	}
 	changes.Dependencies = append(changes.Dependencies, session.NewDependencyObservation(auth.Catalog.CaptureDescriptorVersion(), targets))
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ids.ObjectRef{}, nil)
-	scope.Catalog = changes
+	scope.InstallCatalog(changes)
 	for _, removal := range checkStage.Removals() {
 		if !removal.Internal {
 			scope.RecordDroppedObjects(removal.Dropped)

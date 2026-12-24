@@ -14,7 +14,7 @@ func (e *Engine) checkTransactionConstraints(s *StatementScope) error {
 		len(s.Stage.Rows) == 0 &&
 		len(s.Stage.Deletes) == 0 &&
 		!s.ProjectedRoots &&
-		(s.Catalog == nil || s.Catalog == s.Owner.Catalog) {
+		!s.StatementChangesCatalog() {
 		return nil
 	}
 	// A native Commit's borrowed scope has no parsed root command, but its
@@ -34,9 +34,9 @@ func (e *Engine) checkTransactionConstraints(s *StatementScope) error {
 	if err := s.acquireAlterCatalogNames(); err != nil {
 		return err
 	}
-	if s.Catalog != nil {
+	if own := s.StatementCatalog(); own != nil {
 		e.Mu.Lock()
-		err := s.AcquireJournalRoleDependenciesRelock(s.Catalog)
+		err := s.AcquireJournalRoleDependenciesRelock(own)
 		e.Mu.Unlock()
 		if err != nil {
 			return err

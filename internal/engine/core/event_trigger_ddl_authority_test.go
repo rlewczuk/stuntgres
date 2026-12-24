@@ -91,7 +91,7 @@ func TestEventTriggerDDLFiringAuthority(t *testing.T) {
 			if _, err = scope.Execute(ast, 0, nil); err != nil {
 				t.Fatal(err)
 			}
-			if scope.Catalog == nil || scope.Completed || scope.EventCommand != nil || e.CatalogRead().State() != before.State() {
+			if scope.StatementCatalog() == nil || scope.Completed || scope.EventCommand != nil || e.CatalogRead().State() != before.State() {
 				t.Fatal("matching role bypassed real journal")
 			}
 		}()
@@ -136,14 +136,14 @@ func TestEventTriggerDDLDropCapture(t *testing.T) {
 				}
 				fires := mode.mode.Fires(role == "replica")
 				if fires {
-					if scope.Catalog == nil || scope.Completed {
+					if scope.StatementCatalog() == nil || scope.Completed {
 						t.Fatal("matching sql_drop lacks journal")
 					}
 					audit := enginetest.RoleTableRef(t, e, "et_capture_audit")
 					if len(scope.Stage.Rows[audit.Address]) != 1 {
 						t.Fatal("missing real pre-drop table record")
 					}
-				} else if scope.Catalog != nil || scope.EventCommand != nil || !scope.Completed {
+				} else if scope.StatementCatalog() != nil || scope.EventCommand != nil || !scope.Completed {
 					t.Fatal("role-disabled sql_drop allocated command journal")
 				}
 				if err = scope.Finish(nil); err != nil {

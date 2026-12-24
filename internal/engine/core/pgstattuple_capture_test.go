@@ -299,7 +299,7 @@ func heapUnitNewHeapOwners(t *testing.T) {
 	}
 	for _, name := range []string{"owner_ctas", "owner_mv"} {
 		var address ids.ObjectAddress
-		for a, d := range s.Transactions.Catalog.Descriptors {
+		for a, d := range s.Transactions.Journal().Descriptors {
 			if r, ok := d.(*catalog.Relation); ok && r.Name() == name {
 				address = a
 			}

@@ -154,7 +154,7 @@ func TestAmcheckPrivateCancellation(t *testing.T) {
 				if d.Name() != "produced_i" {
 					t.Fatal("missing actual DDL output")
 				}
-				root = index.EffectiveRoot(e.Storage.IndexRoots, reader.Transactions.Catalog, d.Address())
+				root = index.EffectiveRoot(e.Storage.IndexRoots, reader.Transactions.Journal(), d.Address())
 			}
 			rows := reader.Transactions.Writes[d.SQLIndex.Parent]
 			for _, row := range rows {
@@ -210,7 +210,7 @@ func TestAmcheckPrivateCancellation(t *testing.T) {
 			if !active.entered || active.skip != 0 || err != context.Canceled {
 				t.Fatal("private lane exact cancellation", lane, active.entered, active.skip, err)
 			}
-			if !reflect.DeepEqual(root, beforeRoot) || !reflect.DeepEqual(rows, beforeRows) || index.EffectiveRoot(e.Storage.IndexRoots, reader.Transactions.Catalog, d.Address()) != root {
+			if !reflect.DeepEqual(root, beforeRoot) || !reflect.DeepEqual(rows, beforeRows) || index.EffectiveRoot(e.Storage.IndexRoots, reader.Transactions.Journal(), d.Address()) != root {
 				t.Fatal("cancellation changed captured authority")
 			}
 			if !reflect.DeepEqual(beforeLocks, e.Locks.Inspect(ticket)) {

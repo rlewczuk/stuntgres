@@ -84,7 +84,7 @@ func TestTransactionalPrivilegesJournal(t *testing.T) {
 			if err := apply(request); err != nil {
 				t.Fatal(err)
 			}
-			changes := op.Session.Transactions.Catalog
+			changes := op.Session.Transactions.Journal()
 			if changes == nil || changes.Roles == nil || changes.RolesBase != roles || e.Catalog.State != committed || e.RoleStore.Published != roles {
 				t.Fatal("active ACL utility must retain one private catalog/role pair")
 			}
@@ -99,7 +99,7 @@ func TestTransactionalPrivilegesJournal(t *testing.T) {
 			if err := apply(request); err != nil {
 				t.Fatal(err)
 			}
-			if op.Session.Transactions.Catalog.Roles != before.Roles {
+			if op.Session.Transactions.Journal().Roles != before.Roles {
 				t.Fatal("no-op advanced private role revision")
 			}
 			mark := parser.Identifier{Text: "acl_mark"}
@@ -111,7 +111,7 @@ func TestTransactionalPrivilegesJournal(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.Mu.Lock()
-			suffix := e.PrivateCatalogLocked(op.Session.Transactions.Catalog)
+			suffix := e.PrivateCatalogLocked(op.Session.Transactions.Journal())
 			e.Mu.Unlock()
 			if authorization.ACLRights(suffix.State().MustRelation(address).Security.ColumnACL[3], op.RoleState().CurrentUser, []authorization.PrincipalRef{reader}, authorization.SelectPrivilege, false) != 0 {
 				t.Fatal("private revoke suffix had no actual effect")
@@ -125,7 +125,7 @@ func TestTransactionalPrivilegesJournal(t *testing.T) {
 				if err := apply(&parser.SavepointControl{Kind: parser.RollbackSavepoint, Name: mark}); err != nil {
 					t.Fatal(err)
 				}
-				live := op.Session.Transactions.Catalog
+				live := op.Session.Transactions.Journal()
 				if live == nil || live.Roles != before.Roles {
 					t.Fatal("rollback-to lost the live premark authorization")
 				}
@@ -142,7 +142,7 @@ func TestTransactionalPrivilegesJournal(t *testing.T) {
 			if err := apply(request); err == nil {
 				t.Fatal("unmarked missing late target accepted")
 			}
-			if e.Catalog.State != committed || e.RoleStore.Published != roles || op.Session.Transactions.Catalog != nil || changes.Roles != before.Roles || !reflect.DeepEqual(column, private.State().MustRelation(address).Security.ColumnACL[3]) {
+			if e.Catalog.State != committed || e.RoleStore.Published != roles || op.Session.Transactions.Journal() != nil || changes.Roles != before.Roles || !reflect.DeepEqual(column, private.State().MustRelation(address).Security.ColumnACL[3]) {
 				t.Fatal("failed block changed committed or detached private roots")
 			}
 		})

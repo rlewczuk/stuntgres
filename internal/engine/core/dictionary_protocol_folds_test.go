@@ -72,7 +72,7 @@ func TestDictionaryProtocolFoldOwnership(t *testing.T) {
 	bind("dictionary_again", "dictionary_definition")
 	again := registry.Binding("dictionary_again")
 	e.Mu.Lock()
-	current := e.PrivateCatalogLocked(s.Transactions.Catalog).Get(address)
+	current := e.PrivateCatalogLocked(s.Transactions.Journal()).Get(address)
 	e.Mu.Unlock()
 	refreshed := enginetest.DictionaryFoldDependency(t, again.Entry.Description, address)
 	if again.Entry.Description.Analysis == analysis || refreshed.Ref != operand.Ref || refreshed.Revision == operand.Revision || refreshed.Revision != current.Revision() {

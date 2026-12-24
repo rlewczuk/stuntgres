@@ -418,7 +418,7 @@ func TestSepgsqlSimulationSequenceCreate(t *testing.T) {
 					sequenceOwnerDiagnostic(t, err, "42501", "SELinux: security policy violation", "")
 				}
 				if e.CatalogRead().State() != before.State() || e.RoleStore.Published != roles || len(e.Storage.Sequences) != generators ||
-					s.Transactions.Catalog != nil || s.Transactions.State != session.TxIdle {
+					s.Transactions.Journal() != nil || s.Transactions.State != session.TxIdle {
 					t.Fatal("failed create/OWNED BY published prospective state")
 				}
 				if *e.Storage.Sequences[untouched.Address] != keptGenerator || e.Storage.Relations[sentinel.Address] != keptHeap ||
@@ -482,11 +482,11 @@ func TestSepgsqlSimulationSequenceCreate(t *testing.T) {
 			enginetest.SessionSQL(t, s, "SAVEPOINT mark")
 			enginetest.SessionSQL(t, s, "CREATE SEQUENCE private_sequence")
 			e.Mu.Lock()
-			private := e.PrivateCatalogLocked(s.Transactions.Catalog)
+			private := e.PrivateCatalogLocked(s.Transactions.Journal())
 			e.Mu.Unlock()
 			address := private.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: public, Name: "private_sequence"})
 			sepgsqlSequenceLabel(t, private, address, "P")
-			if e.CatalogRead().State() != before.State() || s.Transactions.Catalog.Generators[address] == nil {
+			if e.CatalogRead().State() != before.State() || s.Transactions.Journal().Generators[address] == nil {
 				t.Fatal("transaction sequence label/generator escaped private owner")
 			}
 			_, err := sequencePreparedExecute(e, peer, enginetest.Statement(t, "SELECT * FROM private_sequence"), nil)
@@ -591,7 +591,7 @@ func TestSepgsqlSimulationSequenceCreate(t *testing.T) {
 				if deny {
 					sequenceOwnerDiagnostic(t, err, "42501", "SELinux: security policy violation", "")
 					if e.CatalogRead().State() != before.State() || len(e.Storage.Sequences) != generators ||
-						s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Catalog != nil {
+						s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Journal() != nil {
 						t.Fatal("failed first TEMP CREATE installed namespace intent/labels/generator")
 					}
 					return

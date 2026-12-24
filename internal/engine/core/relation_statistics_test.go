@@ -120,23 +120,23 @@ func TestRelationStatisticsResetPublicationOwnership(t *testing.T) {
 	oldRows := e.Storage.Relations[address].Versions
 	enginetest.SessionSQL(t, s, "BEGIN")
 	enginetest.SessionSQL(t, s, "TRUNCATE rst_order_unit")
-	journal := s.Transactions.Catalog
+	journal := s.Transactions.Journal()
 	reset := journal.Statistics[address]
 	if reset.ImportedReset != storage.RelationStatisticsAll || reset.Imported.Mask != storage.RelationStatisticsAll || reset.Imported.Tuples != -1 || reset.ImportedStorage != journal.Storage[address].Shape.Replacement || e.Storage.RelationMetadata[address] != canonical {
 		t.Fatal("reset staged outside immutable journal authority", reset)
 	}
 	enginetest.SessionSQL(t, s, "SAVEPOINT rst_order_save")
 	enginetest.SessionSQL(t, s, "SELECT pg_restore_relation_stats('schemaname','public','relname','rst_order_unit','reltuples',42.5::real)")
-	later := s.Transactions.Catalog.Statistics[address]
+	later := s.Transactions.Journal().Statistics[address]
 	if reset.Imported.Tuples != -1 || later.Imported.Tuples != 42.5 || later.ImportedReset != reset.ImportedReset || later.ImportedStorage != reset.ImportedStorage {
 		t.Fatal("later write mutated reset backing", reset, later)
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO rst_order_save")
-	if restored := s.Transactions.Catalog.Statistics[address]; restored.Imported != reset.Imported || restored.ImportedReset != reset.ImportedReset || restored.ImportedStorage != reset.ImportedStorage {
+	if restored := s.Transactions.Journal().Statistics[address]; restored.Imported != reset.Imported || restored.ImportedReset != reset.ImportedReset || restored.ImportedStorage != reset.ImportedStorage {
 		t.Fatal("savepoint lost reset tombstone/token")
 	}
 	enginetest.SessionSQL(t, s, "SELECT pg_restore_relation_stats('schemaname','public','relname','rst_order_unit','reltuples',43.5::real)")
-	owned := s.Transactions.Catalog
+	owned := s.Transactions.Journal()
 	enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'rst_order_prepared'")
 	prepared := core.EngineTwoPhaseRef(e).Lookup("rst_order_prepared")
 	if prepared == nil || prepared.Catalog.Statistics[address].Imported != owned.Statistics[address].Imported || prepared.Catalog.Statistics[address].ImportedReset != storage.RelationStatisticsAll || prepared.Catalog.Statistics[address].ImportedStorage != reset.ImportedStorage || e.Storage.RelationMetadata[address] != canonical {
@@ -171,7 +171,7 @@ func TestRelationStatisticsInternalResetEntryOwnership(t *testing.T) {
 	canonical := e.Storage.RelationMetadata[address]
 	enginetest.SessionSQL(t, s, "BEGIN")
 	enginetest.SessionSQL(t, s, "SELECT rst_internal_reset()")
-	journal := s.Transactions.Catalog
+	journal := s.Transactions.Journal()
 	change := journal.Statistics[address]
 	if change.Imported.Tuples != -1 || change.ImportedReset != storage.RelationStatisticsAll || change.ImportedStorage != journal.Storage[address].Shape.Replacement || e.Storage.RelationMetadata[address] != canonical || len(s.Transactions.Savepoints) != 0 {
 		t.Fatal("internal entry ignored statement journal or leaked ownership", change)
@@ -179,7 +179,7 @@ func TestRelationStatisticsInternalResetEntryOwnership(t *testing.T) {
 	retained := journal.Clone()
 	enginetest.SessionSQL(t, s, "SELECT pg_restore_relation_stats('schemaname','public','relname','rst_internal_unit','reltuples',45.5::real)")
 	enginetest.SessionSQL(t, s, "TRUNCATE rst_internal_unit")
-	later := s.Transactions.Catalog.Statistics[address]
+	later := s.Transactions.Journal().Statistics[address]
 	if later.Imported.Tuples != 45.5 || later.ImportedStorage != change.ImportedStorage || retained.Statistics[address].Imported.Tuples != -1 {
 		t.Fatal("released child token did not become parent-owned", change, later)
 	}

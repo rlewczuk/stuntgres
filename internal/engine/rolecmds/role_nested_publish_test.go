@@ -42,7 +42,7 @@ func TestRoleNestedPublication(t *testing.T) {
 			if during != before {
 				t.Error("a nested role command published its record before the statement ended")
 			}
-			if s.Transactions.State != session.TxIdle || s.Transactions.Catalog != nil {
+			if s.Transactions.State != session.TxIdle || s.Transactions.Journal() != nil {
 				t.Error("the statement left a pending journal")
 			}
 			if c.kept == (published() == before) {

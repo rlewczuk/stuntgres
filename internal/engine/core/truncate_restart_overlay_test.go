@@ -23,15 +23,15 @@ func TestTruncateRestartSavepoints(t *testing.T) {
 	enginetest.SessionSQL(t, s, "INSERT INTO p VALUES(9)")
 	enginetest.SequenceScalar(t, s, "SELECT nextval('p_id_seq')", 3)
 	enginetest.SessionSQL(t, s, "SAVEPOINT before_reset")
-	writes, catalog := s.Transactions.Writes[p.Address], s.Transactions.Catalog
+	writes, catalog := s.Transactions.Writes[p.Address], s.Transactions.Journal()
 	truncateUnitExecute(t, e, s, truncateRestartUnitAST("p"))
-	first := s.Transactions.Catalog.Generators[ps.Address]
+	first := s.Transactions.Journal().Generators[ps.Address]
 	enginetest.SequenceScalar(t, s, "SELECT nextval('p_id_seq')", 1)
 	if first.Last != 1 || original.Last != 3 || e.Storage.Sequences[ps.Address] != original {
 		t.Fatal("replacement mutated original counter")
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO before_reset")
-	if s.Transactions.Catalog != catalog || !storage.SameVersionRoot(s.Transactions.Writes[p.Address], writes) || e.Catalog.State.Get(ps.Address) != descriptor || !currvalIs(core.PayloadOf(s).Sequences.Memory(ps.Address), 1) || core.PayloadOf(s).Sequences.Last() != ps.Address {
+	if s.Transactions.Journal() != catalog || !storage.SameVersionRoot(s.Transactions.Writes[p.Address], writes) || e.Catalog.State.Get(ps.Address) != descriptor || !currvalIs(core.PayloadOf(s).Sequences.Memory(ps.Address), 1) || core.PayloadOf(s).Sequences.Last() != ps.Address {
 		t.Fatal("savepoint failed binding/root/memory separation")
 	}
 	lockState := e.Locks.Inspect()
@@ -45,21 +45,21 @@ func TestTruncateRestartSavepoints(t *testing.T) {
 	}
 	enginetest.SequenceScalar(t, peer, "SELECT nextval('p_id_seq')", 4)
 	truncateUnitExecute(t, e, s, truncateRestartUnitAST("p"))
-	second := s.Transactions.Catalog.Generators[ps.Address]
+	second := s.Transactions.Journal().Generators[ps.Address]
 	enginetest.SequenceScalar(t, s, "SELECT nextval('p_id_seq')", 1)
 	enginetest.SessionSQL(t, s, "SAVEPOINT after_reset")
 	enginetest.SequenceScalar(t, s, "SELECT nextval('p_id_seq')", 2)
 	enginetest.SessionSQL(t, s, "ROLLBACK TO after_reset")
-	if s.Transactions.Catalog.Generators[ps.Address] != second || second.Last != 2 {
+	if s.Transactions.Journal().Generators[ps.Address] != second || second.Last != 2 {
 		t.Fatal("savepoint copied/undid private generator counter")
 	}
 	truncateUnitExecute(t, e, s, truncateRestartUnitAST("p"))
-	third := s.Transactions.Catalog.Generators[ps.Address]
-	if third == second || third.Last != 1 || third.Called || third.Generation == second.Generation || s.Transactions.Catalog.Originals[ps.Address] != descriptor {
+	third := s.Transactions.Journal().Generators[ps.Address]
+	if third == second || third.Last != 1 || third.Called || third.Generation == second.Generation || s.Transactions.Journal().Originals[ps.Address] != descriptor {
 		t.Fatal("repeat lost binding identity/first original")
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO after_reset")
-	if s.Transactions.Catalog.Generators[ps.Address] != second || second.Last != 2 {
+	if s.Transactions.Journal().Generators[ps.Address] != second || second.Last != 2 {
 		t.Fatal("savepoint did not restore prior private binding")
 	}
 	enginetest.SequenceScalar(t, s, "SELECT nextval('p_id_seq')", 3)
@@ -192,7 +192,7 @@ func TestTruncateRestartClosure(t *testing.T) {
 		root, low, high := roleTableRef(t, e, "r"), roleTableRef(t, e, "low"), roleTableRef(t, e, "high")
 		rs, ls, hs := roleTableRef(t, e, "r_s"), roleTableRef(t, e, "low_s"), roleTableRef(t, e, "high_s")
 		scope := truncateRestartUnitStage(t, e, s, "low")
-		if len(scope.Catalog.Generators) != 1 || scope.Catalog.Generators[ls.Address] == nil || scope.Catalog.Generators[rs.Address] != nil || scope.Catalog.Generators[hs.Address] != nil || scope.Catalog.Storage[high.Address].Shape.Replacement != nil {
+		if len(scope.StatementCatalog().Generators) != 1 || scope.StatementCatalog().Generators[ls.Address] == nil || scope.StatementCatalog().Generators[rs.Address] != nil || scope.StatementCatalog().Generators[hs.Address] != nil || scope.StatementCatalog().Storage[high.Address].Shape.Replacement != nil {
 			t.Fatal("direct leaf widened ownership closure")
 		}
 		if err := scope.Finish(context.Canceled); err != context.Canceled {
@@ -200,7 +200,7 @@ func TestTruncateRestartClosure(t *testing.T) {
 		}
 		scope.Op.Done()
 		scope = truncateRestartUnitStage(t, e, s, "r")
-		if len(scope.Catalog.Generators) != 3 || len(scope.Catalog.Storage) != 2 || e.Storage.Relations[root.Address] != nil || scope.Catalog.Storage[low.Address].Shape.Replacement == nil || scope.Catalog.Storage[high.Address].Shape.Replacement == nil {
+		if len(scope.StatementCatalog().Generators) != 3 || len(scope.StatementCatalog().Storage) != 2 || e.Storage.Relations[root.Address] != nil || scope.StatementCatalog().Storage[low.Address].Shape.Replacement == nil || scope.StatementCatalog().Storage[high.Address].Shape.Replacement == nil {
 			t.Fatal("virtual root omitted its sequence/descendant")
 		}
 		for _, ref := range []ids.ObjectRef{rs, ls, hs} {
@@ -229,7 +229,7 @@ func TestTruncateRestartClosure(t *testing.T) {
 		foreign := catalog.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: peer.TemporaryNamespace, Name: "peer_s"})
 		original := e.Storage.Sequences[foreign]
 		scope := truncateRestartUnitStage(t, e, s, "p")
-		if scope.Catalog.Generators[own] == nil || scope.Catalog.Generators[foreign] != nil || len(core.ScopeTruncateOrZero(scope).Sequences) != 1 {
+		if scope.StatementCatalog().Generators[own] == nil || scope.StatementCatalog().Generators[foreign] != nil || len(core.ScopeTruncateOrZero(scope).Sequences) != 1 {
 			t.Fatal("TEMP ownership not isolated")
 		}
 		lockState := e.Locks.Inspect(scope.LockTicket)
@@ -253,7 +253,7 @@ func TestTruncateRestartClosure(t *testing.T) {
 		tx := enginetest.TransactionBegin(t, s)
 		truncateReplayRetain(t, e, s, true, "p")
 		truncateUnitExecute(t, e, s, truncateRestartUnitAST("p"))
-		replacement := s.Transactions.Catalog.Generators[ps.Address]
+		replacement := s.Transactions.Journal().Generators[ps.Address]
 		enginetest.SessionSQL(t, s, "ALTER SEQUENCE p_id_seq OWNED BY NONE")
 		enginetest.SessionSQL(t, s, "CREATE SEQUENCE later START 90 OWNED BY p.id")
 		enginetest.TransactionEnd(t, s, tx, true)

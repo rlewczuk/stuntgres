@@ -76,7 +76,7 @@ func resetStatsSharedEntryVisibility(t *testing.T, scenario string, prepared, co
 	if scenario == "staged_drop" {
 		descriptor = owner.CatalogRead().Get(target.Object.Address)
 	} else {
-		descriptor = creator.Transactions.Catalog.Descriptors[target.Object.Address]
+		descriptor = creator.Transactions.Journal().Descriptors[target.Object.Address]
 		if owner.CatalogRead().Get(target.Object.Address) != nil || e.CatalogRead().Get(target.Object.Address) != nil {
 			t.Fatal("provisional descriptor became committed/projected before reset")
 		}
@@ -173,7 +173,7 @@ func resetStatsSharedEntryVisibility(t *testing.T, scenario string, prepared, co
 	if scenario == "staged_drop" {
 		statsFunctionExec(t, creator, "BEGIN", "DROP SUBSCRIPTION "+name)
 		resetStatsSharedCatalogMissing(t, e, resetter, target)
-		if d, present := creator.Transactions.Catalog.Descriptors[target.Object.Address]; !present || d != nil {
+		if d, present := creator.Transactions.Journal().Descriptors[target.Object.Address]; !present || d != nil {
 			t.Fatal("fixture lacks actual private DROP tombstone")
 		}
 		if got := owner.Statistics.Read(target); got != before {

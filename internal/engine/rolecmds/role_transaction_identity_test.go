@@ -97,13 +97,13 @@ func TestRoleTransactionalProtocolIdentityStatus(t *testing.T) {
 	check := func(name string, superuser, retired bool) {
 		t.Helper()
 		identity, revision := s.Authorization.State, s.Authorization.Revision
-		journal, published := s.Transactions.Catalog, e.RoleStore.Published
+		journal, published := s.Transactions.Journal(), e.RoleStore.Published
 		principal, version := e.RoleStore.NextPrincipal(), e.RoleStore.NextRevision()
 		got, privileged, missing, err := e.ProtocolAuthorizationStatus(s)
 		if err != nil || missing != retired || !retired && (got != name || privileged != superuser) {
 			t.Fatal("identity status", got, privileged, missing, err)
 		}
-		if s.Authorization.State != identity || s.Authorization.Revision != revision || s.Transactions.Catalog != journal || e.RoleStore.Published != published || e.RoleStore.NextPrincipal() != principal || e.RoleStore.NextRevision() != version {
+		if s.Authorization.State != identity || s.Authorization.Revision != revision || s.Transactions.Journal() != journal || e.RoleStore.Published != published || e.RoleStore.NextPrincipal() != principal || e.RoleStore.NextRevision() != version {
 			t.Fatal("transport snapshot changed identity, roots or allocation")
 		}
 	}

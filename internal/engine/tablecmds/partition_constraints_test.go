@@ -532,10 +532,10 @@ func TestPartitionConstraintsTransactionOverlay(t *testing.T) {
 			oldRoot := e.Storage.IndexRoots[child.Address]
 			tx := transactionBegin(t, s)
 			sessionSQL(t, s, "SAVEPOINT kept")
-			prior := s.Transactions.Catalog
+			prior := s.Transactions.Journal()
 			before := indexMaintenanceCapture(e)
 			sessionSQL(t, s, query)
-			changes := s.Transactions.Catalog
+			changes := s.Transactions.Journal()
 			if changes == nil || changes == prior {
 				t.Fatal("missing distinct utility overlay")
 			}
@@ -559,7 +559,7 @@ func TestPartitionConstraintsTransactionOverlay(t *testing.T) {
 				t.Fatal("overlay copy changed immutable edge authority")
 			}
 			sessionSQL(t, s, "ROLLBACK TO kept")
-			if s.Transactions.Catalog != prior || e.Catalog.State.Get(child.Address) != oldChild || e.Storage.IndexRoots[child.Address] != oldRoot {
+			if s.Transactions.Journal() != prior || e.Catalog.State.Get(child.Address) != oldChild || e.Storage.IndexRoots[child.Address] != oldRoot {
 				t.Fatal("savepoint rebuilt or published prior utility roots")
 			}
 			sessionSQL(t, s, query)

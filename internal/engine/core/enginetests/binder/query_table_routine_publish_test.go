@@ -84,7 +84,7 @@ func TestQueryTableRoutinePublication(t *testing.T) {
 					t.Fatal("genuine CTAS failed or retained lexical collector", result, err)
 				}
 				if outcome == "scratch_only" {
-					if scope.Catalog != nil || !scope.Completed || len(scope.Stage.Rows) != 0 || len(scope.Stage.Deletes) != 0 || e.CatalogRead().NameAddress(key) == (ids.ObjectAddress{}) {
+					if scope.StatementCatalog() != nil || !scope.Completed || len(scope.Stage.Rows) != 0 || len(scope.Stage.Deletes) != 0 || e.CatalogRead().NameAddress(key) == (ids.ObjectAddress{}) {
 						t.Fatal("unmatched inventory alone forced a callback journal or delayed ordinary CTAS")
 					}
 					if err := scope.Finish(nil); err != nil {
@@ -92,7 +92,7 @@ func TestQueryTableRoutinePublication(t *testing.T) {
 					}
 					return
 				}
-				if scope.Catalog == nil || scope.Completed {
+				if scope.StatementCatalog() == nil || scope.Completed {
 					t.Fatal("ordinary function effects did not retain destination Finish ownership")
 				}
 				e.Mu.Lock()
@@ -121,7 +121,7 @@ func TestQueryTableRoutinePublication(t *testing.T) {
 				if err := scope.Finish(primary); err != want {
 					t.Fatal("actual Finish lost terminal outcome", err, want)
 				}
-				if !scope.Finished || scope.Stage.Rows != nil || scope.Stage.Deletes != nil || scope.View != nil || scope.OwnWrites != nil || scope.OwnDeletes != nil || core.ActiveScopeOfLease(op.Lease) != nil || core.OperationCatalog(op) != op.Session.Transactions.Catalog {
+				if !scope.Finished || scope.Stage.Rows != nil || scope.Stage.Deletes != nil || scope.View != nil || scope.OwnWrites != nil || scope.OwnDeletes != nil || core.ActiveScopeOfLease(op.Lease) != nil || core.OperationCatalog(op) != op.Session.Transactions.Journal() {
 					t.Fatal("Finish retained statement/stage authority")
 				}
 				if want != nil {

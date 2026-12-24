@@ -122,8 +122,8 @@ func TestAlterAddColumnGeneratedVirtualNoRewrite(t *testing.T) {
 			if _, err := scope.Execute(alterGenerationStatement(action), 0, nil); err != nil {
 				t.Fatal("virtual ADD eagerly evaluated", err)
 			}
-			next := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
-			shape := scope.Catalog.Storage[ref.Address]
+			next := scope.StatementCatalog().Descriptors[ref.Address].(*catalog.Relation)
+			shape := scope.StatementCatalog().Storage[ref.Address]
 			if next.ColumnMeta.Generations[2].Kind != catalog.GenerationVirtual || next.ColumnMeta.Generations[2].Expression == nil || next.ColumnMeta.Generations[2].Planned == nil || next.ColumnMeta.Generations[2].OID == 0 || e.Catalog.State != snapshot || e.Storage.Relations[ref.Address] != store {
 				t.Fatal("private virtual candidate or definition missing")
 			}
@@ -182,8 +182,8 @@ func TestAlterAddColumnGeneratedVirtualNoRewrite(t *testing.T) {
 				t.Fatal("virtual recipe was not published")
 			}
 			published := e.Storage.Relations[ref.Address]
-			if scope.Owner.Catalog != nil {
-				published = scope.Owner.Catalog.Storage[ref.Address].Shape.Replacement
+			if scope.Owner.Journal() != nil {
+				published = scope.Owner.Journal().Storage[ref.Address].Shape.Replacement
 			}
 			rows := append(slices.Clone(published.Versions), scope.Owner.Writes[ref.Address]...)
 			expected := append(slices.Clone(shape.Shape.Replacement.Versions), writes...)
@@ -290,8 +290,8 @@ func TestAlterAddColumnGeneratedStoredRewrite(t *testing.T) {
 			if _, err := scope.Execute(alterGenerationStatement(action), 0, nil); err != nil {
 				t.Fatal(err)
 			}
-			next := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
-			shape := scope.Catalog.Storage[ref.Address]
+			next := scope.StatementCatalog().Descriptors[ref.Address].(*catalog.Relation)
+			shape := scope.StatementCatalog().Storage[ref.Address]
 			if shape.Shape.Replacement == store || shape.Shape.Replacement.Generation != store.Generation+1 || len(shape.Shape.Replacement.Versions) != 2 || next.ColumnMeta.Generations[2].OID == 0 {
 				t.Fatal("constant/NULL stored ADD lacked genuine rewrite", shape)
 			}

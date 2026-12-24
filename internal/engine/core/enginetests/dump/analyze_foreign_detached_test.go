@@ -60,7 +60,7 @@ func captureForeignPublication(t *testing.T, e *core.Engine, s *session.Session,
 				t.Fatal("failed detached work changed canonical root or heap/frontiers")
 			}
 			s.Mu.Lock()
-			journal := s.Transactions.Catalog
+			journal := s.Transactions.Journal()
 			hasDelta := journal != nil && len(journal.Statistics) != 0
 			s.Mu.Unlock()
 			if hasDelta {

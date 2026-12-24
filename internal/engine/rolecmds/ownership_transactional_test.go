@@ -38,7 +38,7 @@ func TestRoleOwnershipTransactionalRoleOverlay(t *testing.T) {
 	op, done := enginetest.RoleOperation(t, e, "postgres")
 	defer done()
 	op.Session.Transactions.RetainedMessage = true
-	defer func() { op.Session.Transactions.RetainedMessage = false; op.Session.Transactions.Catalog = nil }()
+	defer func() { op.Session.Transactions.RetainedMessage = false; op.Session.Transactions.InstallJournal(nil) }()
 	auth, err := core.OperationAuthorization(op)
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +72,7 @@ func TestRoleOwnershipTransactionalRoleOverlay(t *testing.T) {
 		t.Fatal("cleanup changed surviving provenance or retained deleted grantor edge", fixtureEdges(journal.Roles), wantFirst)
 	}
 	mark := journal.Clone()
-	op.Session.Transactions.Catalog = journal
+	op.Session.Transactions.InstallJournal(journal)
 	// An ordinary descriptor-only stage must preserve the already pending graph.
 	e.Mu.Lock()
 	private := e.PrivateCatalogLocked(journal)
@@ -165,13 +165,13 @@ func TestRoleOwnershipTransactionalRoleOverlay(t *testing.T) {
 	// A legitimate read refresh merges the exact private deletion delta into
 	// the new committed role root by cloning the journal, never mutating marks.
 	privateRoles, privateRevision := child.Roles, child.Roles.Revision
-	op.Session.Transactions.Catalog = child
+	op.Session.Transactions.InstallJournal(child)
 	ownershipUnitExec(t, e, "COMMENT ON ROLE ownership_target IS 'ownership overlay peer'")
 	peerRoles := e.RoleStore.Published
 	e.Mu.Lock()
 	op.Session.Mu.Lock()
 	err = core.EngineRefreshOperationRolesLocked(e, op)
-	refreshed := op.Session.Transactions.Catalog
+	refreshed := op.Session.Transactions.Journal()
 	op.Session.Mu.Unlock()
 	e.Mu.Unlock()
 	if err != nil || refreshed == child || refreshed.Roles == privateRoles || refreshed.RolesBase != peerRoles ||
@@ -274,7 +274,7 @@ func TestRoleOwnershipTransactionalPublication(t *testing.T) {
 			if _, err := message.step(stmt); err != nil {
 				t.Fatal("retained cleanup stage", err)
 			}
-			candidate := message.op.Session.Transactions.Catalog.Roles
+			candidate := message.op.Session.Transactions.Journal().Roles
 			if candidate == nil || e.Catalog.State != oldState || e.RoleStore.Published != oldRoles {
 				t.Fatal("retained cleanup lost candidate or published before message end")
 			}
@@ -579,7 +579,7 @@ func ownershipTransactionalPolicyOverlay(t *testing.T) {
 			t.Fatal("policy-only Finish", err)
 		}
 		e.Mu.Lock()
-		pending := e.PrivateCatalogLocked(message.op.Session.Transactions.Catalog)
+		pending := e.PrivateCatalogLocked(message.op.Session.Transactions.Journal())
 		e.Mu.Unlock()
 		check(pending.MustRelation(address), i == 1)
 		if e.Catalog.State != base || e.RoleStore.Published != roles {

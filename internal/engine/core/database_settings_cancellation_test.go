@@ -153,7 +153,7 @@ func TestDatabaseSettingsCancellation(t *testing.T) {
 					if got != nil {
 						t.Fatal(got)
 					}
-					private := waiter.Session.Transactions.Catalog.Roles
+					private := waiter.Session.Transactions.Journal().Roles
 					if private.Settings.Lookup(key)[0].Value != "waiter" || e.RoleStore.Published.Settings.Lookup(key)[0].Value != "holder" {
 						t.Fatal("wait failed to refresh immutable predecessor")
 					}

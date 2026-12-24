@@ -44,7 +44,7 @@ func TestPreparedFoldProtocolPrivateContext(t *testing.T) {
 			} else {
 				enginetest.SessionSQL(t, s, "CREATE TABLE fold_unrelated(v int)")
 			}
-			if s.Transactions.Catalog == nil {
+			if s.Transactions.Journal() == nil {
 				t.Fatal("fixture did not create private catalog context")
 			}
 			if phase == "rollback_unrelated" {

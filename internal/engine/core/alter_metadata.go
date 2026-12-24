@@ -34,18 +34,16 @@ func (e *Engine) PublishAlterMetadata(
 		e.ReplacementMu.RUnlock()
 		scope.ReplacementRead = false
 	}
-	if scope.Catalog == nil {
-		scope.Catalog = scope.PendingCatalog().Clone()
-	}
+	changes := scope.EditCatalog()
 	sources := make(map[ids.ObjectAddress]session.StorageReadFence, len(parents))
 	e.Mu.Lock()
 	for parent := range parents {
 		if validityOnly[parent] {
 			sources[parent] = session.NewStorageIdentityFence(parent, e.PrivateStorageLocked(scope.PendingCatalog(), parent))
-			scope.Catalog.AddFence(session.NewStorageIdentityFence(parent, e.Storage.Relations[parent]))
+			changes.AddFence(session.NewStorageIdentityFence(parent, e.Storage.Relations[parent]))
 		} else {
 			sources[parent] = session.NewStorageReadFence(parent, e.PrivateStorageLocked(scope.PendingCatalog(), parent))
-			scope.Catalog.AddFence(session.NewStorageReadFence(parent, e.Storage.Relations[parent]))
+			changes.AddFence(session.NewStorageReadFence(parent, e.Storage.Relations[parent]))
 		}
 	}
 	e.Mu.Unlock()

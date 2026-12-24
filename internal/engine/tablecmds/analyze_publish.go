@@ -323,30 +323,28 @@ func (r *analyzeRun) metadataLocked() (*storage.RelationMetadata, *catalog.Relat
 }
 
 func (r *analyzeRun) journalLocked() *session.Journal {
-	if r.s.Catalog == nil {
-		pending := r.s.PendingCatalog()
-		r.s.Catalog = pending.Clone()
-		// Statistics-only writes do not change catalog authority. Keep the exact
-		// cached private read, rather than manufacturing a new descriptor root.
-		if pending != nil {
-			r.s.Catalog.CachedBase, r.s.Catalog.Cached = pending.CachedBase, pending.Cached
-		}
+	pending := r.s.PendingCatalog()
+	changes := r.s.EditCatalog()
+	// Statistics-only writes do not change catalog authority. Keep the exact
+	// cached private read, rather than manufacturing a new descriptor root.
+	if pending != nil {
+		changes.CachedBase, changes.Cached = pending.CachedBase, pending.Cached
 	}
-	return r.s.Catalog
+	return changes
 }
 
 func (r *analyzeRun) installLocked(metadata *storage.RelationMetadata, original *catalog.Relation, typed bool) {
 	s, e, relation := r.s, r.e, r.relation
 	if s.Owner.InBlock() || s.PendingCatalog() != nil {
-		r.journalLocked()
+		changes := r.journalLocked()
 		var private *storage.RelationMetadata
 		if original == nil {
 			private = metadata
 		}
 		if typed {
-			s.Catalog.RecordStatistics(relation.Address(), e.Storage.Relations[relation.Address()], original, relation, r.delta, r.extendedDelta, private)
+			changes.RecordStatistics(relation.Address(), e.Storage.Relations[relation.Address()], original, relation, r.delta, r.extendedDelta, private)
 		} else if private != nil {
-			s.Catalog.RecordStatistics(relation.Address(), e.Storage.Relations[relation.Address()], original, relation, nil, nil, private)
+			changes.RecordStatistics(relation.Address(), e.Storage.Relations[relation.Address()], original, relation, nil, nil, private)
 		}
 	} else if typed {
 		metadata.Statistics = storage.MergeStatistics(metadata.Statistics, r.delta)

@@ -137,7 +137,7 @@ func (s *StatementScope) BeginPLException() (*plExceptionCheckpoint, error) {
 	mark := captureSavepoint(t, "")
 	mark.Invocation = s.Op.CaptureInvocation()
 	mark.Internal = true
-	mark.StatementCatalog = s.Catalog
+	mark.StatementCatalog = s.StatementCatalog()
 	t.Mu.Unlock()
 	s.ReleaseReplacementRead()
 	if err := foreignSavepoint(t, s.Op.Context(), fdw.CreateMark, mark.Serial); err != nil {
@@ -172,8 +172,8 @@ func (s *StatementScope) BeginPLException() (*plExceptionCheckpoint, error) {
 	c.materialized = s.MaterializedSlot.Clone()
 	// A journal is COW at command boundaries. Fence an already-live statement
 	// journal as well, so a nested utility cannot mutate its retained predecessor.
-	if s.Catalog != nil {
-		s.Catalog = s.Catalog.Clone()
+	if s.StatementCatalog() != nil {
+		s.InstallCatalog(s.StatementCatalog().Clone())
 	}
 	t.Mu.Lock()
 	t.Savepoints = append(t.Savepoints, mark)
@@ -229,11 +229,11 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 	if rollback {
 		e := s.Engine()
 		e.Mu.Lock()
-		keepJournal := c.pending.Catalog
+		keepJournal := c.pending.journal.Own()
 		if keepJournal == nil {
-			keepJournal = mark.Catalog
+			keepJournal = mark.Journal()
 		}
-		c.pending.Catalog = e.discardWritesLocked(
+		c.pending.journal.Install(e.discardWritesLocked(
 			s.TxRef,
 			t.Ticket,
 			s.PendingCatalog(),
@@ -241,19 +241,20 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 			c.rows,
 			keepJournal,
 			heapDiscardDifference(s.Stage.DiscardedHeaps, c.discardedHeaps),
-		)
+		))
 		e.Mu.Unlock()
 		restoreSavepoint(t, mark, t.Session.Settings.PrepareSavepointRestore(mark.Settings))
 		if mark.Invocation == nil {
 			// A restricted mark refreshes the operation while restoring its own image.
 			refreshPLInvocationSettings(s.Op)
 		}
-		retireStatsObjects(s.Engine(), t.Session, s.TxRef.Epoch(), false, s.Catalog, c.pending.Catalog, t.Catalog)
+		retireStatsObjects(s.Engine(), t.Session, s.TxRef.Epoch(), false, s.StatementCatalog(), c.pending.journal.Own(), t.Journal())
 		s.Stage.Rows, s.Stage.Deletes, s.Stage.Replacing = c.rows, c.deletes, c.replacing
 		s.Stage.DiscardedHeaps = c.discardedHeaps
 		s.Stage.Stats = nil
 		s.OwnWrites, s.OwnDeletes = c.ownWrites, c.ownDeletes
-		s.Catalog, s.CatalogAuthority = c.pending.Catalog, c.pending.CatalogAuthority
+		s.InstallCatalog(c.pending.journal.Own())
+		s.CatalogAuthority = c.pending.CatalogAuthority
 		s.RestoreSepgsqlObservations(c.sepgsql)
 		s.restoreForeignConstructions(c.foreignConstructions)
 		s.alterNames = c.pending.alterNames
@@ -289,7 +290,7 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 	}
 	t.TruncateSavepoints(n)
 	s.Engine().Mu.Lock()
-	s.Engine().Cluster.reconcileStatementReplicationOriginsLocked(t, s.Catalog)
+	s.Engine().Cluster.reconcileStatementReplicationOriginsLocked(t, s.StatementCatalog())
 	s.Engine().Mu.Unlock()
 	t.Mu.Unlock()
 	if rollback {

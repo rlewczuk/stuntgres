@@ -23,7 +23,7 @@ func TestTransactionalDefinitionDependencyFences(t *testing.T) {
 		committed := e.CatalogRead()
 		definitionUnitGraph(t, e, owner)
 		for _, address := range []ids.ObjectAddress{{ClassID: ids.ProcedureClassID, ObjectID: 330}, {ClassID: ids.ProcedureClassID, ObjectID: 351}, {ClassID: ids.TypeClassID, ObjectID: 23}} {
-			if owner.Transactions.Catalog.Originals[address] != committed.Get(address) {
+			if owner.Transactions.Journal().Originals[address] != committed.Get(address) {
 				t.Errorf("journal failed to retain consumed committed provider %v", address)
 			}
 		}
@@ -43,7 +43,7 @@ func TestTransactionalDefinitionDependencyFences(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.Mu.Lock()
-		err = e.CatalogPreflightLocked(owner.Transactions.Catalog)
+		err = e.CatalogPreflightLocked(owner.Transactions.Journal())
 		e.Mu.Unlock()
 		var conflict catalog.Conflict
 		if !errors.As(err, &conflict) {
@@ -110,7 +110,7 @@ func TestTransactionalDefinitionReplacementFences(t *testing.T) {
 	if err := engine.Reset(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
-	_, err = core.EnginePreparePrivateCatalog(e, context.Background(), owner.Transactions.Catalog, ref.Epoch())
+	_, err = core.EnginePreparePrivateCatalog(e, context.Background(), owner.Transactions.Journal(), ref.Epoch())
 	if !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatal("replacement accepted private old-epoch graph", err)
 	}

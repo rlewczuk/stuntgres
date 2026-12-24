@@ -49,14 +49,14 @@ func TestPartitionDetachTransactionOverlay(t *testing.T) {
 			if err := partition.StageDetach(stage, stage.Base, f.parent, f.child); err != nil {
 				t.Fatal(err)
 			}
-			if err := f.e.StageCatalogOverlay(detach, stage, detach.Owner.Catalog.Clone()); err != nil {
+			if err := f.e.StageCatalogOverlay(detach, stage, detach.Owner.Journal().Clone()); err != nil {
 				t.Fatal(err)
 			}
 			if err := detach.Finish(nil); err != nil {
 				t.Fatal(err)
 			}
 			op.Done()
-			private := f.e.PrivateCatalogLocked(owner.Transactions.Catalog)
+			private := f.e.PrivateCatalogLocked(owner.Transactions.Journal())
 			if private.MustRelation(ref.Address).Membership != nil || f.e.Catalog.State.Get(ref.Address) != f.child {
 				t.Fatal("detach overlay did not remain private")
 			}
@@ -74,7 +74,7 @@ func TestPartitionDetachTransactionOverlay(t *testing.T) {
 					t.Fatal(err)
 				}
 				rollbackOp.Done()
-				if f.e.PrivateCatalogLocked(owner.Transactions.Catalog).Get(ref.Address) != f.child {
+				if f.e.PrivateCatalogLocked(owner.Transactions.Journal()).Get(ref.Address) != f.child {
 					t.Fatal("savepoint did not restore exact attached descriptor")
 				}
 				lockState := f.e.Locks.Inspect()

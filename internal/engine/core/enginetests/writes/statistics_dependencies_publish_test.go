@@ -102,7 +102,7 @@ func TestStatisticsDependenciesPublication(t *testing.T) {
 			enginetest.SessionSQL(t, s, "INSERT INTO nd_owner VALUES(1,2,3)")
 			enginetest.SessionSQL(t, s, "BEGIN")
 			enginetest.SessionSQL(t, s, "ANALYZE nd_owner(a,b)")
-			journal := s.Transactions.Catalog
+			journal := s.Transactions.Journal()
 			selected := journal.Statistics[ref.Address].Extended[a]
 			if selected == nil || selected == old || len(selected.DependencyItems) != 2 || selected.DependencyItems[0].Value != 1.0/3 || selected.Items[0].Value != 3 || analyzeFacts(e, ref.Address) != before || journal.Clone().Statistics[ref.Address].Extended[a] != selected {
 				t.Fatal("private combined root lost ownership")
@@ -110,7 +110,7 @@ func TestStatisticsDependenciesPublication(t *testing.T) {
 			enginetest.SessionSQL(t, s, "SAVEPOINT dep_mark")
 			enginetest.SessionSQL(t, s, "ANALYZE nd_owner(a,c)")
 			enginetest.SessionSQL(t, s, "ROLLBACK TO dep_mark")
-			if s.Transactions.Catalog.Statistics[ref.Address].Extended[a] != selected {
+			if s.Transactions.Journal().Statistics[ref.Address].Extended[a] != selected {
 				t.Fatal("savepoint replaced combined backing")
 			}
 			enginetest.SessionSQL(t, s, completion)

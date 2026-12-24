@@ -140,6 +140,27 @@ actor admits only the action's own writes.
   makes the live journal copy-on-write. Later appends and mutations must not
   alter the saved prefix or its retained state. Rollback preserves the identity
   of live slots where their restoration contract requires it.
+- Pending catalog changes live in two journals: the running statement's own and
+  its transaction's. Both fields are unexported behind types of `session`; only
+  these methods of `StatementScope` choose between them (`statement_catalog.go`):
+
+  | Method | Use |
+  | --- | --- |
+  | `PendingCatalog()` | Read. The statement's own journal, else the transaction's. Clone it to prepare a change that may fail. |
+  | `InstallCatalog(j)` | Make a finished candidate the statement's own journal. |
+  | `CandidateCatalog()` | A journal to change: the own one, else an uninstalled clone. Install it once the change succeeded. |
+  | `EditCatalog()` | The own journal, for changes in place; installs a clone on first use. Nothing else may change a journal in place. |
+  | `StatementChangesCatalog()` | Whether the statement has changes that its transaction lacks. |
+  | `StatementCatalog()` | The own journal or nil. Only to ask whether there is one, and to settle or undo the statement. |
+
+  An operation without a scope at hand uses `OperationCatalog` and
+  `installOperationCatalog`. A statement's changes reach the transaction's journal
+  only when it finishes or its PL transaction segment ends. While it runs, that
+  journal is replaced only without a change of content, through
+  `RebaseJournalRoles` and `ProjectJournal`, or by physical GIN cleanup. Code that
+  means the transaction itself says so with `Owner.Journal()`. Never compare
+  journal pointers to learn whether the catalog changed: a role rebase replaces the
+  pointer; compare `OverlayIdentity`.
 - Containers are data only. They declare no methods: `statementHost` and
   `functionHost` are defined types over `StatementScope` and would receive
   promoted methods.

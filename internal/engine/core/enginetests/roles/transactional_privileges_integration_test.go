@@ -107,7 +107,7 @@ func TestTransactionalPrivilegesRoleIntegration(t *testing.T) {
 				if _, err := e.Execute(op, statement, 0, nil); err != nil {
 					t.Fatal("selected ACL stage", err)
 				}
-				journal := op.Session.Transactions.Catalog
+				journal := op.Session.Transactions.Journal()
 				if journal == nil || journal.Roles == nil {
 					t.Fatal("missing private ACL pair")
 				}
@@ -157,7 +157,7 @@ func TestTransactionalPrivilegesRoleIntegration(t *testing.T) {
 					before := e.RoleStore.NextRevision()
 					_, refreshErr := e.AuthorizationLocked(op)
 					e.Mu.Unlock()
-					current := op.Session.Transactions.Catalog
+					current := op.Session.Transactions.Journal()
 					if refreshErr != nil || current == journal || current.RolesBase != peerRoles || !current.Roles.SameAuthority(peerRoles) || current.Roles.Revision-current.RolesBase.Revision != delta || e.RoleStore.NextRevision() != before {
 						t.Fatal("completed ACL refresh lost its delta or reserved a revision", refreshErr)
 					}

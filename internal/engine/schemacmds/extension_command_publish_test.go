@@ -80,11 +80,11 @@ func TestExtensionCommandPublication(t *testing.T) {
 					scope.CompleteUtility()
 				}
 				if action == "duplicate" {
-					if executeErr == nil || len(command.Commands) != 0 || scope.Catalog != nil {
+					if executeErr == nil || len(command.Commands) != 0 || scope.StatementCatalog() != nil {
 						t.Fatal("failed membership admitted command or journal", executeErr, command.Commands)
 					}
 				} else {
-					if executeErr != nil || scope.Catalog == nil || scope.CatalogAuthority == nil {
+					if executeErr != nil || scope.StatementCatalog() == nil || scope.CatalogAuthority == nil {
 						t.Fatal("successful command lost publication admission", executeErr)
 					}
 					if action == "same_schema" {

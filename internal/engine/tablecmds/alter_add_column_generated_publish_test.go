@@ -33,7 +33,7 @@ func TestAlterAddColumnGeneratedAtomicity(t *testing.T) {
 	if finish := scope.Finish(err); finish == nil {
 		t.Fatal("failed rewrite accepted")
 	}
-	if e.Catalog.State != snapshot || e.Storage.Relations[ref.Address] != store || len(old.Columns) != 1 || len(old.ColumnMeta.Generations) != 0 || len(store.Versions) != 2 || len(store.Versions[0].Values) != 1 || e.Storage.RowFrontier() != rowID || e.Storage.VersionFrontier() != versionID || e.Visibility.CommitSeq() != frontier || scope.Owner.Catalog != nil {
+	if e.Catalog.State != snapshot || e.Storage.Relations[ref.Address] != store || len(old.Columns) != 1 || len(old.ColumnMeta.Generations) != 0 || len(store.Versions) != 2 || len(store.Versions[0].Values) != 1 || e.Storage.RowFrontier() != rowID || e.Storage.VersionFrontier() != versionID || e.Visibility.CommitSeq() != frontier || scope.Owner.Journal() != nil {
 		t.Fatal("failed late row escaped private roots")
 	}
 	enginetest.LockEmpty(t, e)
@@ -58,7 +58,7 @@ func TestAlterAddColumnGeneratedCancellation(t *testing.T) {
 	if _, err := scope.Execute(alterGenerationStatement(addGeneratedUnitAction("b", parser.GenerationDefinitionKindStored, alterGenerationOperator("+", alterGenerationColumn("a"), alterGenerationLiteral(1)))), 0, nil); err != nil {
 		t.Fatal(err)
 	}
-	shape := scope.Catalog.Storage[ref.Address]
+	shape := scope.StatementCatalog().Storage[ref.Address]
 	if shape.Shape.Replacement == store || shape.Shape.Replacement.Generation != store.Generation+1 {
 		t.Fatal("no actual private rewrite")
 	}
@@ -66,7 +66,7 @@ func TestAlterAddColumnGeneratedCancellation(t *testing.T) {
 	if err := scope.Finish(nil); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	if e.Catalog.State != snapshot || e.Storage.Relations[ref.Address] != store || len(old.Columns) != 1 || len(old.ColumnMeta.Generations) != 0 || len(store.Versions[0].Values) != 1 || e.Storage.RowFrontier() != rowID || e.Storage.VersionFrontier() != versionID || e.Visibility.CommitSeq() != frontier || scope.Owner.Catalog != nil {
+	if e.Catalog.State != snapshot || e.Storage.Relations[ref.Address] != store || len(old.Columns) != 1 || len(old.ColumnMeta.Generations) != 0 || len(store.Versions[0].Values) != 1 || e.Storage.RowFrontier() != rowID || e.Storage.VersionFrontier() != versionID || e.Visibility.CommitSeq() != frontier || scope.Owner.Journal() != nil {
 		t.Fatal("canceled ADD published roots/definition")
 	}
 	enginetest.LockEmpty(t, e)
@@ -151,8 +151,8 @@ func addGeneratedFTSProviderFences(t *testing.T, pruned bool) {
 	if _, err := scope.Execute(statements[0], 0, nil); err != nil {
 		t.Fatal("real populated FTS candidate rejected", err)
 	}
-	candidate := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
-	shape := scope.Catalog.Storage[ref.Address]
+	candidate := scope.StatementCatalog().Descriptors[ref.Address].(*catalog.Relation)
+	shape := scope.StatementCatalog().Storage[ref.Address]
 	if !shape.Shape.Rewritten || shape.Shape.Replacement == sourceStore || len(shape.Shape.Replacement.Versions) != 2 || candidate.ColumnMeta.Generations[3].OID == 0 {
 		t.Fatal("FTS ADD did not retain the real populated rewrite")
 	}
@@ -381,8 +381,8 @@ func TestAlterAddColumnGeneratedPreparedInheritance(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, ref := range []ids.ObjectRef{parent, child} {
-		candidate := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
-		shape := scope.Catalog.Storage[ref.Address]
+		candidate := scope.StatementCatalog().Descriptors[ref.Address].(*catalog.Relation)
+		shape := scope.StatementCatalog().Storage[ref.Address]
 		source := e.Storage.Relations[ref.Address]
 		if len(candidate.Columns) != 2 || candidate.ColumnMeta.Generations[2].Kind != catalog.GenerationStored || candidate.ColumnMeta.Generations[2].OID == 0 || shape.Shape.Replacement.Generation != source.Generation+1 {
 			t.Fatal("recursive prepared candidate lost recipe/rewrite")

@@ -150,7 +150,7 @@ func TestAlterAddConstraintForeignKeyAdmission(t *testing.T) {
 	if len(tablecmds.ForeignKeysOrZero(scope).AlterKeys) != 1 || tablecmds.ForeignKeysOrZero(scope).AlterKeys[0].Target.Address != original.Address() || tablecmds.ForeignKeysOrZero(scope).AlterKeys[0].Index != (ids.ObjectAddress{}) {
 		t.Fatal("invented preexisting self provider", tablecmds.ForeignKeysOrZero(scope).AlterKeys)
 	}
-	candidate := scope.Catalog.Descriptors[original.Address()].(*catalog.Relation)
+	candidate := scope.StatementCatalog().Descriptors[original.Address()].(*catalog.Relation)
 	if len(candidate.Constraints.ForeignKeys) != 1 || candidate.Constraints.ForeignKeys[0].Index != candidate.Constraints.Unique[0].Index {
 		t.Fatal("FK did not bind completed real key", candidate)
 	}

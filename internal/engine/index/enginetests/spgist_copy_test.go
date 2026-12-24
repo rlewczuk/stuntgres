@@ -231,9 +231,9 @@ func TestSPGiSTPublication(t *testing.T) {
 	enginetest.SessionSQL(t, s, "INSERT INTO spgist_publication VALUES(1,'one'),(2,NULL),(3,'one')")
 	tx := enginetest.TransactionBegin(t, s)
 	enginetest.SessionSQL(t, s, "CREATE INDEX spgist_publication_i ON spgist_publication USING spgist(v)")
-	view := e.PrivateCatalogLocked(s.Transactions.Catalog)
+	view := e.PrivateCatalogLocked(s.Transactions.Journal())
 	ref := enginetest.CatalogRef(t, e, view, "spgist_publication_i")
-	journal := index.JournalIndexesOrZero(s.Transactions.Catalog)
+	journal := index.JournalIndexesOrZero(s.Transactions.Journal())
 	root := journal.UniqueRoots[ref.Address]
 	if root == nil || len(root.Entries) != 3 || e.Storage.IndexRoots[ref.Address] != nil || e.Catalog.State.Get(ref.Address) != nil {
 		t.Fatal("private root escaped", root)

@@ -24,7 +24,7 @@ func TestRuleModeStageCancellation(t *testing.T) {
 			if explicit {
 				enginetest.SessionSQL(t, s, "BEGIN")
 			}
-			journal := s.Transactions.Catalog
+			journal := s.Transactions.Journal()
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			op, err := s.Acquire(ctx)
@@ -41,19 +41,19 @@ func TestRuleModeStageCancellation(t *testing.T) {
 				scope.Finish(err)
 				t.Fatal(err)
 			}
-			if scope.Catalog == nil {
+			if scope.StatementCatalog() == nil {
 				scope.Finish(errors.New("missing candidate"))
 				t.Fatal("ALTER did not reach real statement-local candidate")
 			}
 			e.Mu.Lock()
-			candidate := e.PrivateCatalogLocked(scope.Catalog).MustRelation(ref.Address)
+			candidate := e.PrivateCatalogLocked(scope.StatementCatalog()).MustRelation(ref.Address)
 			e.Mu.Unlock()
 			if candidate == original || stored.RulesOf(candidate)[0].Mode() != catalog.RuleDisabled {
 				scope.Finish(errors.New("missing changed candidate"))
 				t.Fatal("real candidate does not carry disabled mode")
 			}
 			// The scope owns a changed journal while the committed root is untouched.
-			if e.CatalogRead().MustRelation(ref.Address) != original || s.Transactions.Catalog != journal {
+			if e.CatalogRead().MustRelation(ref.Address) != original || s.Transactions.Journal() != journal {
 				scope.Finish(errors.New("premature publication"))
 				t.Fatal("candidate published before Finish")
 			}
@@ -61,7 +61,7 @@ func TestRuleModeStageCancellation(t *testing.T) {
 			if err := scope.Finish(nil); !errors.Is(err, context.Canceled) {
 				t.Fatal(err)
 			}
-			if e.CatalogRead().MustRelation(ref.Address) != original || stored.RulesOf(original)[0].Mode() != catalog.RuleOrigin || s.Transactions.Catalog != journal {
+			if e.CatalogRead().MustRelation(ref.Address) != original || stored.RulesOf(original)[0].Mode() != catalog.RuleOrigin || s.Transactions.Journal() != journal {
 				t.Fatal("canceled Finish accepted candidate or private journal")
 			}
 		})

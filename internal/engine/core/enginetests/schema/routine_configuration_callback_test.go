@@ -104,7 +104,7 @@ func TestRoutineConfigurationNormalizerPublication(t *testing.T) {
 						t.Fatalf("declaration invoked the injected normalizer %d times, want exactly once", calls)
 					}
 					if mode == "cancel" || mode == "reset" {
-						if scope.Catalog != nil && (len(scope.Catalog.Descriptors) != 0 || len(scope.Catalog.Names) != 0) {
+						if scope.StatementCatalog() != nil && (len(scope.StatementCatalog().Descriptors) != 0 || len(scope.StatementCatalog().Names) != 0) {
 							t.Fatal("interrupted callback left a staged routine publication")
 						}
 					}
@@ -287,7 +287,7 @@ func TestRoutineConfigurationNormalizerLiveAuthority(t *testing.T) {
 			if current.NameAddress(key) != address || current.Get(address) != incumbent {
 				t.Fatal("revoked authority published a candidate or changed the incumbent")
 			}
-			if scope.Catalog != nil && (len(scope.Catalog.Descriptors) != 0 || len(scope.Catalog.Names) != 0) {
+			if scope.StatementCatalog() != nil && (len(scope.StatementCatalog().Descriptors) != 0 || len(scope.StatementCatalog().Names) != 0) {
 				t.Fatal("revoked authority left a staged routine publication")
 			}
 			localOwnerValue(t, actor, d.Name, "boot")

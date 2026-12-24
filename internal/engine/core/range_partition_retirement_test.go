@@ -161,10 +161,10 @@ func TestRangePartitionRetirementCommitPrivateRoots(t *testing.T) {
 	}
 	defer op.Done()
 	e.Mu.Lock()
-	base := e.PrivateCatalogLocked(owner.Catalog)
+	base := e.PrivateCatalogLocked(owner.Journal())
 	e.Mu.Unlock()
 	_, _ = rangePartitionRetirementDescriptors(t, base)
-	writes, deletes, changes := owner.Writes, owner.Deletes, owner.Catalog
+	writes, deletes, changes := owner.Writes, owner.Deletes, owner.Journal()
 	if deletes[provider.Address()] == nil {
 		t.Fatal("fixture has no actual committed-provider deletion root")
 	}
@@ -186,7 +186,7 @@ func TestRangePartitionRetirementCommitPrivateRoots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if next == changes || !reflect.DeepEqual(writes, beforeWrites) || !reflect.DeepEqual(deletes, beforeDeletes) || owner.Catalog != changes {
+	if next == changes || !reflect.DeepEqual(writes, beforeWrites) || !reflect.DeepEqual(deletes, beforeDeletes) || owner.Journal() != changes {
 		t.Fatal("retirement preparation mutated original transaction state")
 	}
 	removed := make(map[ids.ObjectAddress]bool)
@@ -217,7 +217,7 @@ func TestRangePartitionRetirementCommitPrivateRoots(t *testing.T) {
 			t.Fatal("outer commit retained closure state", a)
 		}
 	}
-	if owner.Writes != nil || owner.Deletes != nil || owner.Catalog != nil {
+	if owner.Writes != nil || owner.Deletes != nil || owner.Journal() != nil {
 		t.Fatal("outer commit retained transaction roots")
 	}
 }

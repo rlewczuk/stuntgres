@@ -179,7 +179,7 @@ func TestTriggerDDLCanonicalNamePublication(t *testing.T) {
 					{"ALTER TRIGGER " + captureTriggerLong + " ON capture_root RENAME TO " + renamed, renamed[:63], 2},
 					{"DROP TRIGGER " + renamed + " ON capture_root", "", 1},
 				} {
-					before := triggerCaptureRead(e, s.Transactions.Catalog)
+					before := triggerCaptureRead(e, s.Transactions.Journal())
 					retained := make(map[ids.ObjectAddress]struct{ backing, values []stored.Trigger })
 					for _, address := range addresses {
 						list := stored.TriggersOf(before.MustRelation(address))
@@ -307,9 +307,9 @@ func triggerCaptureNoticeRejections(t *testing.T) {
 						next.ObjectRevision = installed.Revision() + 1
 						next.Comment = "intervening source"
 						replacement = &next
-						if scope.Catalog != nil {
+						if scope.StatementCatalog() != nil {
 							e.Mu.Lock()
-							e.CatalogChangeLocked(scope.Catalog, next.Address(), &next)
+							e.CatalogChangeLocked(scope.StatementCatalog(), next.Address(), &next)
 							e.Mu.Unlock()
 						} else {
 							stage := e.BeginCatalogStage(e.CatalogRead())

@@ -39,7 +39,7 @@ func (e *Engine) publishWrites(
 		authority = scope.CatalogAuthority
 	}
 	owner.Mu.Lock()
-	changes := owner.Catalog
+	changes := owner.Journal()
 	owner.Mu.Unlock()
 	return e.publishRows(op, ref, writes, deletes, changes, authority, scope)
 }
@@ -139,7 +139,7 @@ func (e *Engine) publishTransaction(
 		ginAccepted, ginJournal = phase.Entry.Writes, phase.Entry.Catalog
 	} else {
 		owner := session.TxOwnerOf(ref)
-		ginAccepted, ginJournal = owner.Writes, owner.Catalog
+		ginAccepted, ginJournal = owner.Writes, owner.Journal()
 	}
 	e.Mu.Unlock()
 	var ginInsert *RestoreInsertCapture

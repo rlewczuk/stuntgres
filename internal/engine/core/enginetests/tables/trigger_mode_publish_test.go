@@ -38,7 +38,7 @@ func TestTriggerModeStageCancellation(t *testing.T) {
 				}
 				analysis, folds := description.Analysis, description.Folds.Current()
 				base := e.CatalogRead()
-				journal := s.Transactions.Catalog
+				journal := s.Transactions.Journal()
 				generation := s.DiscardPlansGeneration
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
@@ -59,12 +59,12 @@ func TestTriggerModeStageCancellation(t *testing.T) {
 					scope.Finish(err)
 					t.Fatal(err)
 				}
-				if scope.Catalog == nil {
+				if scope.StatementCatalog() == nil {
 					scope.Finish(errors.New("missing candidate"))
 					t.Fatal("missing real stage")
 				}
 				e.Mu.Lock()
-				candidate := e.PrivateCatalogLocked(scope.Catalog)
+				candidate := e.PrivateCatalogLocked(scope.StatementCatalog())
 				e.Mu.Unlock()
 				targets := []string{"mode_parent", "mode_child"}
 				if clones {
@@ -85,7 +85,7 @@ func TestTriggerModeStageCancellation(t *testing.T) {
 						t.Fatal("missing staged user mode", name)
 					}
 				}
-				if e.CatalogRead().State() != base.State() || s.Transactions.Catalog != journal {
+				if e.CatalogRead().State() != base.State() || s.Transactions.Journal() != journal {
 					scope.Finish(errors.New("early publication"))
 					t.Fatal("premature publication")
 				}
@@ -93,7 +93,7 @@ func TestTriggerModeStageCancellation(t *testing.T) {
 				if err := scope.Finish(nil); !errors.Is(err, context.Canceled) {
 					t.Fatal(err)
 				}
-				if e.CatalogRead().State() != base.State() || s.Transactions.Catalog != journal || s.DiscardPlansGeneration != generation {
+				if e.CatalogRead().State() != base.State() || s.Transactions.Journal() != journal || s.DiscardPlansGeneration != generation {
 					t.Fatal("cancellation published catalog/journal/generation")
 				}
 				if description.Analysis != analysis || description.Folds.Current().Generation != folds.Generation || &description.Folds.Current().Entries[0] != &folds.Entries[0] || folds.Entries[0].Value.Type() == nil {

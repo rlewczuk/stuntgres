@@ -130,7 +130,7 @@ func TestPgPrewarmSequence(t *testing.T) {
 	enginetest.SessionSQL(t, actor, "ALTER SEQUENCE prewarm_sequence_kept RESTART WITH 23")
 	actor.Transactions.Mu.Lock()
 	e.Mu.Lock()
-	privateNode := e.PrivateCatalogLocked(actor.Transactions.Catalog).MustRelation(ref.Address).StorageLocator
+	privateNode := e.PrivateCatalogLocked(actor.Transactions.Journal()).MustRelation(ref.Address).StorageLocator
 	e.Mu.Unlock()
 	actor.Transactions.Mu.Unlock()
 	if privateNode == 0 || privateNode == node {
@@ -146,8 +146,8 @@ func TestPgPrewarmSequence(t *testing.T) {
 	enginetest.SessionSQL(t, actor, "ROLLBACK TO before_sequence_restart")
 	actor.Transactions.Mu.Lock()
 	e.Mu.Lock()
-	rolledBack := e.PrivateCatalogLocked(actor.Transactions.Catalog).MustRelation(ref.Address).EffectiveStorageLocator(
-		e.PrivateCatalogLocked(actor.Transactions.Catalog),
+	rolledBack := e.PrivateCatalogLocked(actor.Transactions.Journal()).MustRelation(ref.Address).EffectiveStorageLocator(
+		e.PrivateCatalogLocked(actor.Transactions.Journal()),
 	)
 	e.Mu.Unlock()
 	actor.Transactions.Mu.Unlock()
@@ -157,8 +157,8 @@ func TestPgPrewarmSequence(t *testing.T) {
 	enginetest.SessionSQL(t, actor, "ALTER SEQUENCE prewarm_sequence_kept RESTART WITH 29")
 	actor.Transactions.Mu.Lock()
 	e.Mu.Lock()
-	allocated := e.PrivateCatalogLocked(actor.Transactions.Catalog).MustRelation(ref.Address).StorageLocator
-	privateGenerator := actor.Transactions.Catalog.Generators[ref.Address]
+	allocated := e.PrivateCatalogLocked(actor.Transactions.Journal()).MustRelation(ref.Address).StorageLocator
+	privateGenerator := actor.Transactions.Journal().Generators[ref.Address]
 	e.Mu.Unlock()
 	actor.Transactions.Mu.Unlock()
 	if allocated == 0 || allocated == node || allocated == privateNode || privateGenerator == nil {

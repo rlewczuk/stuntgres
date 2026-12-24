@@ -56,7 +56,7 @@ func TestPgPrewarmRewriteLocators(t *testing.T) {
    enginetest.SessionSQL(t, actor, tc.rewrite)
    actor.Transactions.Mu.Lock()
    e.Mu.Lock()
-   journal := actor.Transactions.Catalog
+   journal := actor.Transactions.Journal()
    view := e.PrivateCatalogLocked(journal)
    destination, destinationIndex := view.MustRelation(heapRef.Address), view.MustRelation(indexRef.Address)
    privateHeapDefinition, privateIndexDefinition := *destination, *destinationIndex

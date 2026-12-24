@@ -62,7 +62,7 @@ func TestDriverBatchCatalogInitialTablesAndProviders(t *testing.T) {
 			}
 			defer result.Rows.Close()
 			s.Transactions.Mu.Lock()
-			c := s.Transactions.Catalog
+			c := s.Transactions.Journal()
 			writes := s.Transactions.Writes
 			s.Transactions.Mu.Unlock()
 			e.Mu.Lock()

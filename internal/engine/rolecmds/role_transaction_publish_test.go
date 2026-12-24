@@ -65,7 +65,7 @@ func TestRoleTransactionalPublication(t *testing.T) {
 					t.Fatal(err)
 				}
 				e.RoleStore.InstallPrincipalFrontierLocked(d.Ref.ID() + 1)
-				mark := owner.Catalog
+				mark := owner.Journal()
 				d.Login, d.AuthIDVersion = true, e.RoleStore.NextRevision()
 				root, err := first.Root.PutDescriptor(d)
 				if err != nil {
@@ -79,19 +79,19 @@ func TestRoleTransactionalPublication(t *testing.T) {
 					t.Fatal("retained root mutated")
 				}
 				if mode == "standalone" {
-					if e.RoleStore.Published != second || owner.Catalog != nil {
+					if e.RoleStore.Published != second || owner.Journal() != nil {
 						t.Fatal("standalone mutation retained an owner journal")
 					}
 				} else {
-					if e.RoleStore.Published != original || owner.Catalog == mark || mark.Roles != first || mark.RolesBase != original || owner.Catalog.RolesBase != original {
+					if e.RoleStore.Published != original || owner.Journal() == mark || mark.Roles != first || mark.RolesBase != original || owner.Journal().RolesBase != original {
 						t.Fatal("private candidate escaped or first base was replaced")
 					}
 				}
 				if mode == "explicit" {
-					changes := owner.Catalog.Clone()
+					changes := owner.Journal().Clone()
 					ns := &catalog.Namespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 22001}, ObjectRevision: 2, ObjectName: "unit_private_schema", Owner: d.Ref}
 					e.CatalogChangeLocked(changes, ns.Address(), ns)
-					owner.Catalog = changes
+					owner.InstallJournal(changes)
 				}
 			}()
 			op.Done()
@@ -109,7 +109,8 @@ func TestRoleTransactionalPublication(t *testing.T) {
 					}
 				}()
 			} else if mode != "standalone" {
-				owner.State, owner.RetainedMessage, owner.ProtocolCycle, owner.Catalog = session.TxIdle, false, nil, nil
+				owner.State, owner.RetainedMessage, owner.ProtocolCycle = session.TxIdle, false, nil
+				owner.InstallJournal(nil)
 			}
 		})
 	}
@@ -152,7 +153,7 @@ func TestRoleTransactionalPublication(t *testing.T) {
 				if authorityOnly.RolesBase != nil || authorityOnly.Roles != nil {
 					t.Fatal("completed catalog metadata fabricated role-write authority")
 				}
-				s.Transactions.Catalog = authorityOnly
+				s.Transactions.InstallJournal(authorityOnly)
 				put := func(operation *session.Operation, predecessor *access.RoleRecord, name string) authorization.RoleDescriptor {
 					next, d := roleTransactionalCandidate(t, e, predecessor, name)
 					if err := core.InstallOperationRolesLocked(e, operation, next); err != nil {
@@ -164,12 +165,12 @@ func TestRoleTransactionalPublication(t *testing.T) {
 				peerFirst = put(peerOp, e.RoleStore.Published, "base_peer_first")
 				actualBase := e.RoleStore.Published
 				ownFirst = put(op, e.OperationRolesLocked(op), "base_own_first")
-				first := s.Transactions.Catalog
+				first := s.Transactions.Journal()
 				if first.RolesBase != actualBase || first.Roles.Root.Read(authorization.PrincipalRef{}).LookupRef(peerFirst.Name) != peerFirst.Ref || authorityOnly.Roles != nil || authorityOnly.RolesBase != nil {
 					t.Fatal("first actual delta used stale authority or mutated its saved journal")
 				}
 				ownSecond = put(op, e.OperationRolesLocked(op), "base_own_second")
-				if s.Transactions.Catalog.RolesBase != actualBase || first.Roles.Root.Read(authorization.PrincipalRef{}).LookupRef(ownSecond.Name) != (authorization.PrincipalRef{}) {
+				if s.Transactions.Journal().RolesBase != actualBase || first.Roles.Root.Read(authorization.PrincipalRef{}).LookupRef(ownSecond.Name) != (authorization.PrincipalRef{}) {
 					t.Fatal("subsequent delta replaced the first actual base or changed its saved root")
 				}
 				peerSecond = put(peerOp, e.RoleStore.Published, "base_peer_second")
@@ -232,7 +233,7 @@ func TestRoleTransactionalPublication(t *testing.T) {
 			t.Fatal("canceled publication changed roots/frontier/allocation")
 		}
 		op.Done()
-		if s.Transactions.State != session.TxIdle || s.Transactions.Catalog != nil {
+		if s.Transactions.State != session.TxIdle || s.Transactions.Journal() != nil {
 			t.Fatal("failed Commit did not dispose the canceled transaction")
 		}
 		if e.RoleStore.NextPrincipal() != allocator {
@@ -280,17 +281,17 @@ func TestRoleTransactionalRetirement(t *testing.T) {
 	drop(a)
 	mark := core.CaptureSavepoint(s.Transactions, "retirement")
 	drop(b)
-	if len(mark.Catalog.RetiredRoles) != 1 || len(s.Transactions.Catalog.RetiredRoles) != 2 {
+	if len(mark.Journal().RetiredRoles) != 1 || len(s.Transactions.Journal().RetiredRoles) != 2 {
 		t.Fatal("retirement set shared across candidates")
 	}
 	core.RestoreSavepoint(s.Transactions, mark, mark.Settings.Clone())
 	e.Locks.Restore(s.Transactions.Ticket, mark.Locks)
-	if len(s.Transactions.Catalog.RetiredRoles) != 1 || s.Transactions.Catalog.Roles.Root.Read(authorization.PrincipalRef{}).LookupRef(b.Name) != b.Ref {
+	if len(s.Transactions.Journal().RetiredRoles) != 1 || s.Transactions.Journal().Roles.Root.Read(authorization.PrincipalRef{}).LookupRef(b.Name) != b.Ref {
 		t.Fatal("savepoint lost retirement obligation or surviving exact principal")
 	}
-	fork := mark.Catalog.Clone()
+	fork := mark.Journal().Clone()
 	delete(fork.RetiredRoles, a.Ref)
-	if len(mark.Catalog.RetiredRoles) != 1 {
+	if len(mark.Journal().RetiredRoles) != 1 {
 		t.Fatal("clone changed retained retirement mark")
 	}
 	seed := engine.New()
@@ -305,7 +306,7 @@ func TestRoleTransactionalRetirement(t *testing.T) {
 	peerRoot.BindName(catalog.DescriptorNameKey(dependency), dependency.Address())
 	target.Catalog.PublishLocked(peerRoot)
 	localRoot, frontier := e.Catalog.State, e.Visibility.CommitSeq()
-	err := core.EngineRoleRetirementPreflightLocked(e, mark.Catalog, e.PrivateCatalogLocked(mark.Catalog).State())
+	err := core.EngineRoleRetirementPreflightLocked(e, mark.Journal(), e.PrivateCatalogLocked(mark.Journal()).State())
 	unchanged := e.Catalog.State == localRoot && target.Catalog.State == peerRoot && e.RoleStore.Published == published && e.Visibility.CommitSeq() == frontier
 	e.Mu.Unlock()
 	if !errors.Is(err, ids.ErrCatalogReplaced) || !unchanged {

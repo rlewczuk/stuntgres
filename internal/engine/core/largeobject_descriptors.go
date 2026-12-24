@@ -252,12 +252,9 @@ func (s *StatementScope) largeObjectDescriptorLocked(r functions.LargeObjectRequ
 		if err != nil {
 			return out, err
 		}
-		changes := s.Catalog
-		if changes == nil {
-			changes = s.PendingCatalog().Clone()
-		}
+		changes := s.CandidateCatalog()
 		e.CatalogChangeLocked(changes, n.Address(), &n)
-		s.Catalog = changes
+		s.InstallCatalog(changes)
 	}
 	if !truncate {
 		d.offset += int64(len(r.Data))

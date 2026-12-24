@@ -245,11 +245,7 @@ func (parent *StatementScope) executeSQLRoutine(in executeSQLRoutineInput) (valu
 			}
 		}
 	}
-	changes := parent.Catalog
-	if changes == nil {
-		changes = parent.Owner.Catalog
-	}
-	read := e.PrivateCatalogLocked(changes)
+	read := e.PrivateCatalogLocked(parent.PendingCatalog())
 	if err == nil && inputCollation.ID != 0 {
 		err = stored.ValidateUsageCollation(read, sqltype.Usage{Collation: inputCollation})
 	}

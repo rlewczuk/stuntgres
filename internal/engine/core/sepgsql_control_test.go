@@ -101,7 +101,7 @@ func TestSepgsqlSimulationControls(t *testing.T) {
 			enginetest.RoleErrorPosition(t, e, op, "CREATE TEMP TABLE control_denied(v integer)", "42501", "SELinux: security policy violation", "", "19")
 		}()
 		if e.CatalogRead().State() != before.State() || len(e.Storage.Relations) != stores ||
-			s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Catalog != nil {
+			s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Journal() != nil {
 			t.Fatal("schema CREATE denial published TEMP state")
 		}
 		for _, ns := range e.CatalogRead().TemporaryNamespaces() {
@@ -165,7 +165,7 @@ func TestSepgsqlSimulationControls(t *testing.T) {
 					enginetest.RoleErrorPosition(t, e, op, "CREATE TEMP TABLE normalized_temp(v integer)", "42501", "SELinux: security policy violation", "", "19")
 				}()
 				if e.CatalogRead().State() != before.State() || len(e.Storage.Relations) != stores ||
-					s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Catalog != nil {
+					s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Journal() != nil {
 					t.Fatal("late toast CREATE denial partially published namespace/table/labels")
 				}
 			} else {
@@ -323,7 +323,7 @@ func TestSepgsqlSimulationControls(t *testing.T) {
 			enginetest.SessionSQL(t, s, "CREATE TEMP TABLE control_abandoned(v integer)")
 			enginetest.SessionSQL(t, s, "INSERT INTO control_abandoned VALUES(7)")
 			e.Mu.Lock()
-			private := e.PrivateCatalogLocked(s.Transactions.Catalog)
+			private := e.PrivateCatalogLocked(s.Transactions.Journal())
 			e.Mu.Unlock()
 			var namespace, toast ids.ObjectAddress
 			for address, ns := range private.TemporaryNamespaces() {

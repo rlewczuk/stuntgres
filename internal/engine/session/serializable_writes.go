@@ -12,7 +12,7 @@ import (
 // holds Engine.mu and t.Mu.
 func (t *TransactionOwner) SerializableWriteSurvives(address ids.ObjectAddress, event visibility.SerializableWrite) bool {
 	if event.Rewrite {
-		return t.Catalog != nil && t.Catalog.Storage[address].Shape.Rewritten
+		return t.Journal() != nil && t.Journal().Storage[address].Shape.Rewritten
 	}
 	if event.Deletion {
 		root := t.Deletes[address]

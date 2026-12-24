@@ -17,7 +17,7 @@ func TestTransactionalPrivilegesAllocatorRefresh(t *testing.T) {
 	}
 	defer f.e.Rollback(f.op, ref)
 	f.grant(t, "tables", "select", nil)
-	journal := f.op.Session.Transactions.Catalog
+	journal := f.op.Session.Transactions.Journal()
 	peer, done := enginetest.RoleOperation(t, f.e, "postgres")
 	defer done()
 	if _, err := f.e.Execute(peer, enginetest.DefaultUnitStatement("sequences", "usage", []string{"default_owner"}, nil, []string{"default_reader"}), 0, nil); err != nil {
@@ -27,7 +27,7 @@ func TestTransactionalPrivilegesAllocatorRefresh(t *testing.T) {
 	before := f.e.RoleStore.NextRevision()
 	err = core.EngineRefreshOperationRolesLocked(f.e, f.op)
 	prepared, prepareErr := core.EnginePublicationRolesLocked(f.e, context.Background(), journal)
-	unchanged := f.op.Session.Transactions.Catalog == journal && prepared == journal && f.e.RoleStore.NextRevision() == before
+	unchanged := f.op.Session.Transactions.Journal() == journal && prepared == journal && f.e.RoleStore.NextRevision() == before
 	f.e.Mu.Unlock()
 	if err != nil || prepareErr != nil || !unchanged {
 		t.Fatal("same-authority refresh/preparation changed logical delta or reserved a revision", err, prepareErr)

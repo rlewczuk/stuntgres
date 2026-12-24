@@ -69,7 +69,7 @@ func TestStatsSnapshotMaintenanceReportingAuthority(t *testing.T) {
 		for _, q := range []string{"BEGIN", "CREATE TABLE stats_pl_retained(id integer)", "INSERT INTO stats_pl_retained VALUES(1),(2)"} {
 			enginetest.SessionSQL(t, actor, q)
 		}
-		key := statsPrivateMaintenanceKey(t, e, actor, actor.Transactions.Catalog, "stats_pl_retained")
+		key := statsPrivateMaintenanceKey(t, e, actor, actor.Transactions.Journal(), "stats_pl_retained")
 		scope, _ := truncateUnitScope(t, e, actor, context.Background())
 		if err := scope.Gate(&parser.Do{}); err != nil {
 			t.Fatal(err)
@@ -196,7 +196,7 @@ func TestStatsSnapshotMaintenanceReportingAuthority(t *testing.T) {
 				enginetest.SessionSQL(t, actor, "SAVEPOINT creation")
 			}
 			enginetest.SessionSQL(t, actor, "ANALYZE stats_new")
-			key := statsPrivateMaintenanceKey(t, e, actor, actor.Transactions.Catalog, "stats_new")
+			key := statsPrivateMaintenanceKey(t, e, actor, actor.Transactions.Journal(), "stats_new")
 			if f := e.Statistics.Read(key); f.AnalyzeCount != 1 || f.Inserts != 0 || f.Live != 0 {
 				t.Fatal("private report deferred or tuple attempts published", f)
 			}
@@ -254,7 +254,7 @@ func TestStatsSnapshotMaintenanceReportingAuthority(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		key := statsPrivateMaintenanceKey(t, e, actor, scope.Catalog, "stats_pl_new")
+		key := statsPrivateMaintenanceKey(t, e, actor, scope.StatementCatalog(), "stats_pl_new")
 		if e.Statistics.Read(key).AnalyzeCount != 1 {
 			t.Fatal("private PL maintenance not immediately shared")
 		}
@@ -320,14 +320,14 @@ func statsMaintenanceDroppedCreations(t *testing.T) {
 			for _, q := range []string{"CREATE TABLE stats_dropped(id integer)", "INSERT INTO stats_dropped VALUES(1),(2)", "ANALYZE stats_dropped"} {
 				enginetest.SessionSQL(t, actor, q)
 			}
-			old := statsPrivateMaintenanceKey(t, e, actor, actor.Transactions.Catalog, "stats_dropped")
+			old := statsPrivateMaintenanceKey(t, e, actor, actor.Transactions.Journal(), "stats_dropped")
 			enginetest.SessionSQL(t, actor, "DROP TABLE stats_dropped")
 			var successor statistics.Key
 			if kind == "recreate" {
 				for _, q := range []string{"CREATE TABLE stats_dropped(id integer)", "INSERT INTO stats_dropped VALUES(7)", "ANALYZE stats_dropped"} {
 					enginetest.SessionSQL(t, actor, q)
 				}
-				successor = statsPrivateMaintenanceKey(t, e, actor, actor.Transactions.Catalog, "stats_dropped")
+				successor = statsPrivateMaintenanceKey(t, e, actor, actor.Transactions.Journal(), "stats_dropped")
 				if successor == old {
 					t.Fatal("drop/recreate reused statistics identity")
 				}

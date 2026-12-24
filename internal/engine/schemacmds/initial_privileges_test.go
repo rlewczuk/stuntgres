@@ -113,7 +113,7 @@ func TestPGInitPrivsRoleLifecycle(t *testing.T) {
 	}
 	run("REASSIGN OWNED BY ip_old TO ip_next")
 	e.Mu.Lock()
-	private := e.PrivateCatalogLocked(session.TxOwnerOf(tx).Catalog)
+	private := e.PrivateCatalogLocked(session.TxOwnerOf(tx).Journal())
 	e.Mu.Unlock()
 	if private.State().InitialPrivilege(address) == record || e.CatalogRead().State().InitialPrivilege(address) != record {
 		t.Fatal("history-only rewrite did not remain private")

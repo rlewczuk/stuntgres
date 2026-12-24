@@ -226,7 +226,7 @@ func clusterRelation(s *core.StatementScope, raw *parser.Cluster, target cluster
 		e.Mu.Unlock()
 		return false, ids.ErrCatalogReplaced
 	}
-	s.Catalog = s.PendingCatalog().Clone()
+	s.InstallCatalog(s.PendingCatalog().Clone())
 	stage := e.BeginAuthorizedCatalogStage(auth, s.Op.Session)
 	stage.DomainBases = append(stage.DomainBases, parent, selected)
 	s.LockedRef, s.LockedDescriptor, s.LockedStorage = target.ref, parent, store

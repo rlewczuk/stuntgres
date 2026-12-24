@@ -299,7 +299,7 @@ func ginMaintenanceLiveReceipt(t *testing.T) {
 	enginetest.SessionSQL(t, a, "ALTER OPERATOR CLASS pg_catalog.array_ops USING gin RENAME TO gin_receipt_array")
 	target := ginCoreRelation(t, e, "gin_cohort_i")
 	a.Transactions.Mu.Lock()
-	old := a.Transactions.Catalog
+	old := a.Transactions.Journal()
 	candidate := index.JournalIndexesOrZero(old).Candidates[target.Address()]
 	a.Transactions.Mu.Unlock()
 	if candidate.Root == nil {
@@ -307,7 +307,7 @@ func ginMaintenanceLiveReceipt(t *testing.T) {
 	}
 	ginCoreClean(t, b)
 	a.Transactions.Mu.Lock()
-	next := a.Transactions.Catalog
+	next := a.Transactions.Journal()
 	nextCandidate := index.JournalIndexesOrZero(next).Candidates[target.Address()]
 	a.Transactions.Mu.Unlock()
 	e.Mu.Lock()
@@ -357,7 +357,7 @@ func ginMaintenancePresentationCohort(t *testing.T) {
 			enginetest.SessionSQL(t, a, "INSERT INTO gin_cohort VALUES(2,'{2,3}')")
 			a.Transactions.Mu.Lock()
 			e.Mu.Lock()
-			journal := a.Transactions.Catalog
+			journal := a.Transactions.Journal()
 			view := e.PrivateCatalogLocked(journal)
 			presented := view.MustRelation(target.Address())
 			e.Mu.Unlock()

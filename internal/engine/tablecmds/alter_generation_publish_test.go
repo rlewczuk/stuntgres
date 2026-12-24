@@ -62,11 +62,11 @@ func TestAlterGeneratedExpressionPublication(t *testing.T) {
 				if _, err := scope.Execute(alterGenerationStatement(action), 0, nil); err != nil {
 					t.Fatal(err)
 				}
-				candidate := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
+				candidate := scope.StatementCatalog().Descriptors[ref.Address].(*catalog.Relation)
 				if candidate == old || candidate.Revision() != old.Revision()+1 || e.Catalog.State != snapshot || e.Storage.Relations[ref.Address] != store {
 					t.Fatal("stage published before Finish")
 				}
-				shape := scope.Catalog.Storage[ref.Address]
+				shape := scope.StatementCatalog().Storage[ref.Address]
 				if drop {
 					if len(candidate.ColumnMeta.Generations) != 0 || shape.Shape.Replacement != store {
 						t.Fatal("DROP rewrote source storage")
@@ -93,7 +93,7 @@ func TestAlterGeneratedExpressionPublication(t *testing.T) {
 					} else {
 						enginetest.RelationLocatorReplacement(t, e.CatalogRead(), candidate)
 					}
-					if scope.Owner.Catalog != nil || snapshot.Get(ref.Address) != old || old.ColumnMeta.Generations[2].Kind != catalog.GenerationStored {
+					if scope.Owner.Journal() != nil || snapshot.Get(ref.Address) != old || old.ColumnMeta.Generations[2].Kind != catalog.GenerationStored {
 						t.Fatal("publication changed retained source/failed install")
 					}
 					for i, row := range store.Versions {
@@ -119,7 +119,7 @@ func TestAlterGeneratedExpressionPublication(t *testing.T) {
 				if err := scope.Finish(nil); !errors.Is(err, context.Canceled) {
 					t.Fatal("Finish cancellation veto", err)
 				}
-				if e.Catalog.State != snapshot || e.Catalog.State.Get(ref.Address) != old || e.Storage.Relations[ref.Address] != store || store.Ends != ends || store.Generation != generation || e.Storage.RowFrontier() != rowID || e.Storage.VersionFrontier() != versionID || e.Visibility.CommitSeq() != frontier || scope.Owner.Catalog != nil {
+				if e.Catalog.State != snapshot || e.Catalog.State.Get(ref.Address) != old || e.Storage.Relations[ref.Address] != store || store.Ends != ends || store.Generation != generation || e.Storage.RowFrontier() != rowID || e.Storage.VersionFrontier() != versionID || e.Visibility.CommitSeq() != frontier || scope.Owner.Journal() != nil {
 					t.Fatal("Finish veto changed installed roots/counters/owner")
 				}
 				lockEmpty(t, e)

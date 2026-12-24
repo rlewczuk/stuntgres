@@ -242,14 +242,14 @@ func (s *StatementScope) prepareFinishEffects(err error, progress *copyProgress)
 	// Parsing can fail before classification; admitted failures still abort
 	// explicit work. Completed row/catalog/session utilities have already passed
 	// their installation preflight; later cancellation cannot retract success.
-	if err == nil && s.outcome.worked && (!s.Completed || s.Catalog != nil) {
+	if err == nil && s.outcome.worked && (!s.Completed || s.StatementCatalog() != nil) {
 		err = e.validateOperation(s.Op)
 	}
 	implicitFinal := t.State == session.TxImplicit && !t.RetainsTransaction()
 	t.Mu.Unlock()
-	if err == nil && s.outcome.worked && s.Catalog != nil {
+	if err == nil && s.outcome.worked && s.StatementCatalog() != nil {
 		e.Mu.Lock()
-		err = s.AcquireJournalRoleDependenciesRelock(s.Catalog)
+		err = s.AcquireJournalRoleDependenciesRelock(s.StatementCatalog())
 		e.Mu.Unlock()
 	}
 	// Implicit HOLD declaration installation is not its external completion:
@@ -284,25 +284,22 @@ func (s *StatementScope) publishOrMergeEffects(err error) (postgresPrivateChange
 	e := s.Engine()
 	if err == nil && s.outcome.worked {
 		t.Mu.Lock()
-		ownerCatalog := t.Catalog
+		ownerCatalog := t.Journal()
+		catalog, changesCatalog := s.PendingCatalog(), s.StatementChangesCatalog()
 		implicitFinal := t.State == session.TxImplicit && !t.RetainsTransaction()
 		txRef := t.Ref
 		t.Mu.Unlock()
-		catalog := ownerCatalog
-		if s.Catalog != nil {
-			catalog = s.Catalog
-		}
 		if implicitFinal {
-			if !s.Completed || s.Catalog != nil {
+			if !s.Completed || s.StatementCatalog() != nil {
 				err = e.publishRows(s.Op, txRef, s.Stage.Rows, s.Stage.Deletes, catalog, s.CatalogAuthority, s)
 				s.outcome.published = err == nil
 			}
-		} else if !s.sessionCompleted || (s.Catalog != nil && s.Catalog != ownerCatalog) {
+		} else if !s.sessionCompleted || changesCatalog {
 			// A session utility can run routines (FETCH, MOVE, the parameter
 			// checks of Bind), whose catalog and role changes it staged.
-			if s.Catalog != nil {
+			if s.StatementCatalog() != nil {
 				e.Mu.Lock()
-				postgresPrivateChanged = postgresFDWJournalChanged(e.PrivateCatalogLocked(ownerCatalog), e.PrivateCatalogLocked(s.Catalog), s.Catalog)
+				postgresPrivateChanged = postgresFDWJournalChanged(e.PrivateCatalogLocked(ownerCatalog), e.PrivateCatalogLocked(s.StatementCatalog()), s.StatementCatalog())
 				e.Mu.Unlock()
 			}
 			err = s.mergeSegment()
@@ -357,7 +354,7 @@ func (s *StatementScope) rollbackOrAbortStatement(err error) *lock.Ticket {
 		if !s.outcome.published {
 			e.Mu.Lock()
 			s.finishLogicalStatementLocked(false)
-			t.Catalog = e.discardWritesLocked(s.TxRef, t.Ticket, s.PendingCatalog(), s.Stage.Rows, t.Writes, t.Catalog, s.Stage.DiscardedHeaps)
+			t.InstallJournal(e.discardWritesLocked(s.TxRef, t.Ticket, s.PendingCatalog(), s.Stage.Rows, t.Writes, t.Journal(), s.Stage.DiscardedHeaps))
 			e.Mu.Unlock()
 		}
 		s.AbortStatsPopulation()
@@ -391,9 +388,9 @@ func (s *StatementScope) rollbackOrAbortStatement(err error) *lock.Ticket {
 func (s *StatementScope) releaseStatementOwnerHeld(err error) {
 	t, e := s.Owner, s.Engine()
 	if err != nil {
-		retireStatsObjects(e, t.Session, s.TxRef.Epoch(), false, s.Catalog, t.Catalog)
+		retireStatsObjects(e, t.Session, s.TxRef.Epoch(), false, s.StatementCatalog(), t.Journal())
 	} else if s.outcome.published {
-		retireStatsObjects(e, t.Session, s.TxRef.Epoch(), true, s.Catalog)
+		retireStatsObjects(e, t.Session, s.TxRef.Epoch(), true, s.StatementCatalog())
 	}
 	e.Mu.Lock()
 	e.Cluster.reconcileReplicationOriginsLocked(t)
@@ -473,12 +470,12 @@ func (e *Engine) failExplicitTransactionOwnerHeld(op *session.Operation, t *sess
 	PayloadOf(t.Session).statsReader.Clear()
 	statsTransactionOutcome(t, false)
 	settleStatsLedger(e, t.Session, &t.Stats, false)
-	retireStatsObjects(e, t.Session, t.Ref.Epoch(), false, t.Catalog)
+	retireStatsObjects(e, t.Session, t.Ref.Epoch(), false, t.Journal())
 	t.Session.Settings.FinishTransaction(false)
 	e.Mu.Lock()
 	e.advanceOriginSessionLocked(t.Ref, t.Session)
 	e.abortLogicalTransactionLocked(t.Ref)
-	e.discardWritesLocked(t.Ref, t.Ticket, t.Catalog, t.Writes, nil, nil, nil)
+	e.discardWritesLocked(t.Ref, t.Ticket, t.Journal(), t.Writes, nil, nil, nil)
 	e.Cluster.abortSnapshotsLocked(t.Ref)
 	e.Visibility.EndTransactionLocked(t.Ref, false)
 	e.IndexWaits.EndOwnerLocked(t.Ref)
@@ -499,11 +496,7 @@ func (s *StatementScope) mergeSegment() error {
 	t := s.Owner
 	t.Mu.Lock()
 	defer t.Mu.Unlock()
-	catalog := t.Catalog
-	if s.Catalog != nil {
-		catalog = s.Catalog
-	}
-	return s.mergeSegmentOwnerHeld(catalog)
+	return s.mergeSegmentOwnerHeld(s.PendingCatalog())
 }
 
 // mergeSegmentOwnerHeld is mergeSegment under t.Mu; callbacks temporarily
@@ -545,7 +538,7 @@ func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 			if err != nil {
 				return err
 			}
-			catalog = index.ReconcileGinJournal(catalog, t.Catalog)
+			catalog = index.ReconcileGinJournal(catalog, t.Journal())
 		}
 		if s.ProjectedRoots {
 			writes = s.Stage.Rows
@@ -564,7 +557,7 @@ func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 		if err == nil && t.Ref.Epoch() != e.Catalog.State.Epoch() {
 			err = ids.ErrCatalogReplaced
 		}
-		if err == nil && s.Catalog != nil {
+		if err == nil && s.StatementCatalog() != nil {
 			err = e.CatalogPreflightLocked(catalog)
 		}
 		if err == nil {
@@ -594,7 +587,7 @@ func (s *StatementScope) mergeSegmentOwnerHeld(catalog *session.Journal) error {
 			catalog = e.settleHeapDiscardsLocked(t.Ref, s.Stage.DiscardedHeaps, catalog, writes)
 			t.Writes = writes
 			t.Deletes = deletes
-			t.Catalog = catalog
+			t.InstallJournal(catalog)
 			t.Stats.Take(&s.Stage.Stats)
 			t.CommitEffects = commit
 			if s.IndexesOrZero().ConstraintsStarted {

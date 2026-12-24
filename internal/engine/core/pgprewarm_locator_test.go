@@ -52,7 +52,7 @@ func prewarmPrivateIdentity(t *testing.T, e *core.Engine, actor *session.Session
  defer actor.Transactions.Mu.Unlock()
  e.Mu.Lock()
  defer e.Mu.Unlock()
- journal := actor.Transactions.Catalog
+ journal := actor.Transactions.Journal()
  view := e.PrivateCatalogLocked(journal)
  relation := view.MustRelation(address)
  store := e.PrivateStorageLocked(journal, address)
@@ -135,7 +135,7 @@ func TestPgPrewarmPrivateLocator(t *testing.T) {
  var pendingRow storage.RowVersion
  if pendingCount == 1 { pendingRow = pending[0] }
  frontier, insertionXID := e.Visibility.CommitSeq(), e.Visibility.FullXIDLocked(actor.Transactions.Ref)
- staged := actor.Transactions.Catalog.Storage[ref.Address]
+ staged := actor.Transactions.Journal().Storage[ref.Address]
  e.Mu.Unlock()
  actor.Transactions.Mu.Unlock()
  if pendingCount != 1 || privateRows != 0 || privateGeneration != first.generation || !staged.Shape.Rewritten || staged.Shape.Replacement != first.store || staged.Shape.Original != committed.store { t.Fatal("missing exact admitted storage/generation and pending-row authority", pendingCount, privateRows, privateGeneration, staged) }
@@ -144,7 +144,7 @@ func TestPgPrewarmPrivateLocator(t *testing.T) {
  if published.node == 0 || published.node == committed.node || published.store != first.store || published.store != staged.Shape.Replacement { t.Fatal("commit failed fresh locator or exact accepted store retention", published, first) }
  if published.generation != privateGeneration+1 { t.Fatal("pending INSERT did not advance row-root generation exactly once", published.generation, privateGeneration) }
  actor.Transactions.Mu.Lock()
- journalCleared := actor.Transactions.Catalog == nil
+ journalCleared := actor.Transactions.Journal() == nil
  actor.Transactions.Mu.Unlock()
  if !journalCleared { t.Fatal("commit retained active private journal") }
  if len(published.store.Versions) != 1 { t.Fatal("commit did not publish exactly the pending INSERT", published.store.Versions) }

@@ -197,7 +197,7 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 	private.ObjectName = "df_pending"
 	private.RelationKind = catalog.TableRelation
 	privateArg := sqltype.String(regclass, "20001")
-	s.Catalog = &session.Journal{Descriptors: map[ids.ObjectAddress]catalog.Descriptor{private.Address(): &private}}
+	s.InstallCatalog(&session.Journal{Descriptors: map[ids.ObjectAddress]catalog.Descriptor{private.Address(): &private}})
 	if _, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(
 		functions.RelationFilenode,
 		privateArg,
@@ -206,7 +206,7 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 	); err == nil {
 		t.Fatal("private stored descriptor was missed")
 	}
-	s.Catalog = nil
+	s.InstallCatalog(nil)
 	got, err = host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(functions.RelationFilenode, privateArg, unused, oid)
 	if err != nil || !got.IsNull() {
 		t.Fatal("rollback published private descriptor", got, err)
@@ -218,17 +218,17 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 	idx := *r
 	idx.RelationKind = catalog.IndexRelation
 	idx.SQLIndex = &catalog.IndexDefinition{Parent: parent.Address()}
-	s.Catalog = &session.Journal{Descriptors: map[ids.ObjectAddress]catalog.Descriptor{parent.Address(): &parent, idx.Address(): &idx}}
+	s.InstallCatalog(&session.Journal{Descriptors: map[ids.ObjectAddress]catalog.Descriptor{parent.Address(): &parent, idx.Address(): &idx}})
 	got, err = host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(functions.RelationFilenode, arg, unused, oid)
 	if err != nil || !got.IsNull() {
 		t.Fatal("partitioned index has no storage", got, err)
 	}
-	s.Catalog = nil
+	s.InstallCatalog(nil)
 	for _, persistence := range []string{"temporary", "unlogged"} {
 		temporary := *r
 		temporary.Persistence = persistence
 		temporary.RelationKind = catalog.TableRelation
-		s.Catalog = &session.Journal{Descriptors: map[ids.ObjectAddress]catalog.Descriptor{temporary.Address(): &temporary}}
+		s.InstallCatalog(&session.Journal{Descriptors: map[ids.ObjectAddress]catalog.Descriptor{temporary.Address(): &temporary}})
 		if _, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(
 			functions.RelationFilepath,
 			arg,
@@ -238,7 +238,7 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 			t.Fatal("persistence hid stored class", persistence)
 		}
 	}
-	s.Catalog = nil
+	s.InstallCatalog(nil)
 	canceledRuntime, cancelRuntime := context.WithCancel(context.Background())
 	cancelRuntime()
 	originalContext := s.Op.Ctx

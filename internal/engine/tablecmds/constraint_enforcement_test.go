@@ -225,7 +225,7 @@ func TestConstraintEnforcementAdmission(t *testing.T) {
 					t.Fatal(err)
 				}
 				if tc.name == "add_generated_drop_not_null_bare" {
-					candidate := scope.Catalog.Descriptors[target.Address].(*catalog.Relation)
+					candidate := scope.StatementCatalog().Descriptors[target.Address].(*catalog.Relation)
 					if len(candidate.Constraints.ForeignKeys) != 1 || candidate.Constraints.ForeignKeys[0].Name != "t_a_fkey" || len(candidate.Constraints.NotNull) != 1 {
 						// The unrelated id primary key retains its own NN fact.
 						t.Fatal("bare ADD retained stale NN name reservation", candidate.Constraints)
@@ -297,7 +297,7 @@ func TestConstraintEnforcementPublication(t *testing.T) {
 				t.Fatal("execution published prefix")
 			}
 			if terminal != "late-error" {
-				candidate := scope.Catalog.Descriptors[old.Address()].(*catalog.Relation)
+				candidate := scope.StatementCatalog().Descriptors[old.Address()].(*catalog.Relation)
 				if candidate.Constraints.ForeignKeys[0].NotEnforced || candidate.Revision() != old.Revision()+1 {
 					t.Fatal("missing private transition", candidate)
 				}

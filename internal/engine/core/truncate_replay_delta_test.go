@@ -19,7 +19,7 @@ func replayDeltaRead(e *core.Engine, j *session.Journal) catalog.Read {
 }
 
 func replayDeltaGraph(e *core.Engine, s *session.Session, target ids.ObjectAddress) dml.TruncateGraph {
-	j := s.Transactions.Catalog
+	j := s.Transactions.Journal()
 	mark := j.DescriptorEditMark()
 	current := replayDeltaRead(e, j)
 	return dml.TruncateGraph{Base: current.CaptureDescriptorVersion(), ReceiptBase: e.CatalogRead().CaptureDescriptorVersion(), ReceiptMark: mark, Targets: map[ids.ObjectAddress]int{target: 1}, Token: s.SessionToken}
@@ -76,26 +76,26 @@ func TestTruncateReplayDeltaAccounting(t *testing.T) {
 		truncateReplayRetain(t, e, s, false, "p")
 		g := replayDeltaGraph(e, s, p.Address)
 		older = append(older, g)
-		saved := s.Transactions.Catalog
+		saved := s.Transactions.Journal()
 		before := replayDeltaRead(e, saved)
 		savedMark := saved.DescriptorEditMark()
 		savedSerial := saved.DescriptorEditSerial()
 		enginetest.SessionSQL(t, s, query)
-		current := replayDeltaRead(e, s.Transactions.Catalog)
+		current := replayDeltaRead(e, s.Transactions.Journal())
 		want := replayDeltaChanges(before, current)
 		if len(want) == 0 {
 			t.Fatal("genuine DDL did not change descriptors", query)
 		}
-		replayDeltaWant(t, g, e, s.Transactions.Catalog, dml.ReconcileDelta, want, false)
+		replayDeltaWant(t, g, e, s.Transactions.Journal(), dml.ReconcileDelta, want, false)
 		if !g.Base.Matches(before) || saved.DescriptorEditMark() != savedMark || saved.DescriptorEditSerial() != savedSerial || !replayDeltaRead(e, saved).CaptureDescriptorVersion().Matches(before) {
 			t.Fatal("DDL mutated admitted baseline or saved journal")
 		}
 		fresh := replayDeltaGraph(e, s, p.Address)
-		replayDeltaWant(t, fresh, e, s.Transactions.Catalog, dml.ReconcileExact, map[ids.ObjectAddress]catalog.Descriptor{}, false)
+		replayDeltaWant(t, fresh, e, s.Transactions.Journal(), dml.ReconcileExact, map[ids.ObjectAddress]catalog.Descriptor{}, false)
 	}
-	current := replayDeltaRead(e, s.Transactions.Catalog)
+	current := replayDeltaRead(e, s.Transactions.Journal())
 	for _, g := range older {
-		stream, mode := g.ReconcileDescriptors(current, e.CatalogRead(), s.Transactions.Catalog)
+		stream, mode := g.ReconcileDescriptors(current, e.CatalogRead(), s.Transactions.Journal())
 		if mode != dml.ReconcileDelta {
 			t.Fatal("older retained receipt lost delta authority", mode)
 		}
@@ -104,7 +104,7 @@ func TestTruncateReplayDeltaAccounting(t *testing.T) {
 				t.Fatal("delta did not fetch current descriptor")
 			}
 		}
-		if err := g.CheckCurrent(current, e.CatalogRead(), s.Transactions.Catalog, e.Storage.Sequences); err != nil {
+		if err := g.CheckCurrent(current, e.CatalogRead(), s.Transactions.Journal(), e.Storage.Sequences); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -118,23 +118,23 @@ func TestTruncateReplayNonStageDelta(t *testing.T) {
 	truncateReplayRetain(t, e, s, false, "p")
 	for _, query := range []string{"CREATE SEQUENCE delta_sequence", "ALTER TYPE delta_enum ADD VALUE 'two'", "GRANT SELECT ON q TO PUBLIC", "SELECT lo_create(930001::oid)"} {
 		g := replayDeltaGraph(e, s, p.Address)
-		saved := s.Transactions.Catalog
+		saved := s.Transactions.Journal()
 		before := replayDeltaRead(e, saved)
 		mark := saved.DescriptorEditMark()
 		serial := saved.DescriptorEditSerial()
 		enginetest.SessionSQL(t, s, query)
-		current := replayDeltaRead(e, s.Transactions.Catalog)
+		current := replayDeltaRead(e, s.Transactions.Journal())
 		want := replayDeltaChanges(before, current)
 		if len(want) == 0 {
 			t.Fatal("non-stage writer produced no descriptor change", query)
 		}
-		replayDeltaWant(t, g, e, s.Transactions.Catalog, dml.ReconcileDelta, want, false)
+		replayDeltaWant(t, g, e, s.Transactions.Journal(), dml.ReconcileDelta, want, false)
 		if saved.DescriptorEditMark() != mark || saved.DescriptorEditSerial() != serial || !g.Base.Matches(before) {
 			t.Fatal("non-stage writer mutated saved authority")
 		}
 		enginetest.SessionSQL(t, s, "CREATE TABLE stage_refresh_"+map[string]string{"CREATE SEQUENCE delta_sequence": "sequence", "ALTER TYPE delta_enum ADD VALUE 'two'": "enum", "GRANT SELECT ON q TO PUBLIC": "grant", "SELECT lo_create(930001::oid)": "largeobject"}[query]+"(id INT)")
 		fresh := replayDeltaGraph(e, s, p.Address)
-		replayDeltaWant(t, fresh, e, s.Transactions.Catalog, dml.ReconcileExact, map[ids.ObjectAddress]catalog.Descriptor{}, false)
+		replayDeltaWant(t, fresh, e, s.Transactions.Journal(), dml.ReconcileExact, map[ids.ObjectAddress]catalog.Descriptor{}, false)
 	}
 }
 
@@ -154,12 +154,12 @@ func TestTruncateReplayNamespaceDelta(t *testing.T) {
 			admittedGraph := g
 			admittedGraph.Base = admitted
 			admittedGraph.ReceiptBase = catalog.DescriptorVersion{}
-			if err := admittedGraph.CheckCurrent(replayDeltaRead(e, s.Transactions.Catalog), e.CatalogRead(), s.Transactions.Catalog, e.Storage.Sequences); err != nil {
+			if err := admittedGraph.CheckCurrent(replayDeltaRead(e, s.Transactions.Journal()), e.CatalogRead(), s.Transactions.Journal(), e.Storage.Sequences); err != nil {
 				t.Fatal(err)
 			}
 			g.Checked = g.Base
 			g.Base = admitted
-			saved := s.Transactions.Catalog
+			saved := s.Transactions.Journal()
 			before := replayDeltaRead(e, saved)
 			j := saved.Clone()
 			next := *before.MustNamespace(peer.TemporaryNamespace)
@@ -182,7 +182,7 @@ func TestTruncateReplayNamespaceDelta(t *testing.T) {
 				want = replayDeltaInventory(current)
 			}
 			replayDeltaWant(t, g, e, j, mode, want, conflict)
-			if s.Transactions.Catalog != saved || g.Base != admitted || !g.Checked.Matches(before) || before.MustNamespace(peer.TemporaryNamespace).Temporary != peer.SessionToken {
+			if s.Transactions.Journal() != saved || g.Base != admitted || !g.Checked.Matches(before) || before.MustNamespace(peer.TemporaryNamespace).Temporary != peer.SessionToken {
 				t.Fatal("candidate changed saved namespace authority")
 			}
 		})
@@ -197,7 +197,7 @@ func TestTruncateReplayBaseChangeDelta(t *testing.T) {
 	truncateReplayRetain(t, e, s, false, "p")
 	enginetest.SessionSQL(t, s, "CREATE SCHEMA before_publication")
 	g := replayDeltaGraph(e, s, p.Address)
-	saved := s.Transactions.Catalog
+	saved := s.Transactions.Journal()
 	base := e.CatalogRead()
 	enginetest.SessionSQL(t, peer, "CREATE SCHEMA published_elsewhere")
 	if e.CatalogRead().Epoch() != base.Epoch() || g.ReceiptBase.Matches(e.CatalogRead()) {
@@ -206,7 +206,7 @@ func TestTruncateReplayBaseChangeDelta(t *testing.T) {
 	replayDeltaWant(t, g, e, saved, dml.ReconcileFull, replayDeltaInventory(replayDeltaRead(e, saved)), false)
 	enginetest.SessionSQL(t, s, "CREATE SCHEMA after_publication")
 	fresh := replayDeltaGraph(e, s, p.Address)
-	replayDeltaWant(t, fresh, e, s.Transactions.Catalog, dml.ReconcileExact, map[ids.ObjectAddress]catalog.Descriptor{}, false)
+	replayDeltaWant(t, fresh, e, s.Transactions.Journal(), dml.ReconcileExact, map[ids.ObjectAddress]catalog.Descriptor{}, false)
 	if g.ReceiptBase != base.CaptureDescriptorVersion() || g.ReceiptMark != saved.DescriptorEditMark() {
 		t.Fatal("refresh rewrote saved receipt provenance")
 	}
@@ -222,7 +222,7 @@ func TestTruncateReplayUntrustedJournalDelta(t *testing.T) {
 			defer enginetest.TransactionEnd(t, s, tx, false)
 			truncateReplayRetain(t, e, s, false, "p")
 			g := replayDeltaGraph(e, s, p.Address)
-			saved := s.Transactions.Catalog
+			saved := s.Transactions.Journal()
 			before := replayDeltaRead(e, saved)
 			savedMark := saved.DescriptorEditMark()
 			j := saved.Clone()
@@ -269,7 +269,7 @@ func TestTruncateReplayForeignAuthorityDelta(t *testing.T) {
 			defer enginetest.TransactionEnd(t, s, tx, false)
 			truncateReplayRetain(t, e, s, false, "p")
 			g := replayDeltaGraph(e, s, p.Address)
-			saved := s.Transactions.Catalog
+			saved := s.Transactions.Journal()
 			before := replayDeltaRead(e, saved)
 			mark := saved.DescriptorEditMark()
 			j := saved.Clone()

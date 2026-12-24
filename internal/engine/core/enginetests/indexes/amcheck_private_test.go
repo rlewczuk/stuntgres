@@ -170,7 +170,7 @@ func TestAmcheckPrivateDDLAuthority(t *testing.T) {
 	if built == nil || auth.Catalog.Get(built.Address()) != built {
 		t.Fatal("DDL did not retain actual output authority")
 	}
-	baseline := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, built.Address())
+	baseline := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Journal(), built.Address())
 	if baseline == nil || len(baseline.Entries) != 3 {
 		t.Fatal("DDL fixture lacks retained committed baseline")
 	}
@@ -202,7 +202,7 @@ func TestAmcheckPrivateDDLAuthority(t *testing.T) {
 	if e.Storage.IndexRoots[d.Address()] != committed || len(committed.Entries) != 5 {
 		t.Fatal("private build changed committed root")
 	}
-	if index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, built.Address()) != baseline || len(baseline.Entries) != 3 {
+	if index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Journal(), built.Address()) != baseline || len(baseline.Entries) != 3 {
 		t.Fatal("verification replaced DDL baseline authority")
 	}
 }

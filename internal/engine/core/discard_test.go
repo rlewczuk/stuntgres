@@ -161,7 +161,7 @@ func TestDiscardPublicationBoundary(t *testing.T) {
 		enginetest.SessionSQL(t, s, "BEGIN")
 		enginetest.SessionSQL(t, s, "INSERT INTO discard_pending VALUES(7)")
 		enginetest.SessionSQL(t, s, "SAVEPOINT mark")
-		catalog, marks := s.Transactions.Catalog, len(s.Transactions.Savepoints)
+		catalog, marks := s.Transactions.Journal(), len(s.Transactions.Savepoints)
 		var address ids.ObjectAddress
 		for a, rows := range s.Transactions.Writes {
 			if len(rows) != 0 {
@@ -174,7 +174,7 @@ func TestDiscardPublicationBoundary(t *testing.T) {
 		}
 		for _, category := range []parser.DiscardCategory{parser.DiscardPlans, parser.DiscardSequences} {
 			discardUnitApply(t, s, category)
-			if s.Transactions.Catalog != catalog || len(s.Transactions.Savepoints) != marks || &s.Transactions.Writes[address][0] != &rows[0] {
+			if s.Transactions.Journal() != catalog || len(s.Transactions.Savepoints) != marks || &s.Transactions.Writes[address][0] != &rows[0] {
 				t.Fatal("stage-free subset merged or replaced private roots")
 			}
 		}
@@ -311,7 +311,7 @@ func TestDiscardTemporaryOverlay(t *testing.T) {
 	storage := e.Storage.Relations[relation.Address()]
 	enginetest.SessionSQL(t, s, "BEGIN")
 	enginetest.SessionSQL(t, s, "CREATE TEMP TABLE discard_private(v int)")
-	private := e.PrivateCatalogLocked(s.Transactions.Catalog)
+	private := e.PrivateCatalogLocked(s.Transactions.Journal())
 	var privateAddress ids.ObjectAddress
 	for a, d := range private.Descriptors() {
 		if d.Name() == "discard_private" {
@@ -325,13 +325,13 @@ func TestDiscardTemporaryOverlay(t *testing.T) {
 		op.Done()
 		t.Fatal(err)
 	}
-	if scope.Completed || core.ScopeSessionCompleted(scope) || scope.Catalog == nil || !scope.ProjectedRoots {
+	if scope.Completed || core.ScopeSessionCompleted(scope) || scope.StatementCatalog() == nil || !scope.ProjectedRoots {
 		t.Fatal("TEMP bypasses private publication")
 	}
-	if scope.Catalog.Originals[relation.Address()] != relation || scope.Catalog.Descriptors[relation.Address()] != nil || e.Storage.Relations[relation.Address()] != storage {
+	if scope.StatementCatalog().Originals[relation.Address()] != relation || scope.StatementCatalog().Descriptors[relation.Address()] != nil || e.Storage.Relations[relation.Address()] != storage {
 		t.Fatal("TEMP uses live undo instead of catalog original fence")
 	}
-	if original, present := scope.Catalog.Originals[privateAddress]; !present || original != nil {
+	if original, present := scope.StatementCatalog().Originals[privateAddress]; !present || original != nil {
 		t.Fatal("new private TEMP target lost committed absence fence")
 	}
 	if err := scope.Finish(nil); err != nil {
@@ -339,11 +339,11 @@ func TestDiscardTemporaryOverlay(t *testing.T) {
 		t.Fatal(err)
 	}
 	op.Done()
-	if e.Catalog.State.Get(relation.Address()) != relation || s.Transactions.Catalog == nil || s.TemporaryNamespace != namespace {
+	if e.Catalog.State.Get(relation.Address()) != relation || s.Transactions.Journal() == nil || s.TemporaryNamespace != namespace {
 		t.Fatal("private deletion leaked to shared catalog or retired namespace")
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK")
-	if e.Catalog.State.Get(relation.Address()) != relation || e.Storage.Relations[relation.Address()] != storage || s.Transactions.Catalog != nil {
+	if e.Catalog.State.Get(relation.Address()) != relation || e.Storage.Relations[relation.Address()] != storage || s.Transactions.Journal() != nil {
 		t.Fatal("rollback failed to release private deletion")
 	}
 	t.Run("CollationDependentProjection", func(t *testing.T) {
@@ -418,7 +418,7 @@ func TestDiscardTemporaryOverlay(t *testing.T) {
 					op.Done()
 					t.Fatal(err)
 				}
-				if scope.Completed || core.ScopeSessionCompleted(scope) || !scope.ProjectedRoots || scope.Catalog.Originals[survivor.Address()] != survivor || scope.Catalog.Originals[providerAddress] != provider || scope.Catalog.Originals[indexAddress] != index {
+				if scope.Completed || core.ScopeSessionCompleted(scope) || !scope.ProjectedRoots || scope.StatementCatalog().Originals[survivor.Address()] != survivor || scope.StatementCatalog().Originals[providerAddress] != provider || scope.StatementCatalog().Originals[indexAddress] != index {
 					scope.Finish(errors.New("invalid projection"))
 					op.Done()
 					t.Fatal("private projection lost original descriptor fences")
@@ -428,7 +428,7 @@ func TestDiscardTemporaryOverlay(t *testing.T) {
 					t.Fatal(err)
 				}
 				op.Done()
-				private := e.PrivateCatalogLocked(s.Transactions.Catalog)
+				private := e.PrivateCatalogLocked(s.Transactions.Journal())
 				projected := private.MustRelation(survivor.Address())
 				if projected == survivor || len(projected.Columns) != 1 || private.Get(providerAddress) != nil || private.Get(indexAddress) != nil || e.Catalog.State.Get(survivor.Address()) != survivor || e.Storage.Relations[survivor.Address()] != storage || len(storage.Versions[0].Values) != 2 {
 					t.Fatal("private projection leaked into committed descriptor/data or missed closure")
@@ -474,7 +474,7 @@ func TestDiscardTemporaryOverlay(t *testing.T) {
 			catalog, namespace := e.Catalog.State, s.TemporaryNamespace
 			op, scope := discardUnitScope(t, s, context.Background(), parser.DiscardTemp)
 			_, err := core.ScopeExecuteDiscard(scope, &parser.Discard{Category: parser.DiscardTemp}, 0)
-			if err == nil || err.Error() != `stuntgres: cannot DROP TABLE "discard_guard" because it is being used by active queries in this session` || scope.Catalog != nil || scope.ProjectedRoots || e.Catalog.State != catalog || s.TemporaryNamespace != namespace || cursor.Root == nil {
+			if err == nil || err.Error() != `stuntgres: cannot DROP TABLE "discard_guard" because it is being used by active queries in this session` || scope.StatementCatalog() != nil || scope.ProjectedRoots || e.Catalog.State != catalog || s.TemporaryNamespace != namespace || cursor.Root == nil {
 				scope.Finish(err)
 				op.Done()
 				t.Fatal("live cursor preflight installed effects or lost source", err)

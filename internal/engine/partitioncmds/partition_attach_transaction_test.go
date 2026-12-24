@@ -198,7 +198,7 @@ func TestPartitionAttachTransactionOverlay(t *testing.T) {
 			partitionAttachUnitGrant(t, attach, parentRef, lock.ShareUpdateExclusive)
 			partitionAttachUnitGrant(t, attach, childRef, lock.AccessExclusive)
 			stage := partitionAttachUnitStage(t, e, attach.ResolutionCatalog(), parent, child)
-			changes := attach.Owner.Catalog.Clone()
+			changes := attach.Owner.Journal().Clone()
 			if err := e.StageCatalogOverlay(attach, stage, changes); err != nil {
 				t.Fatal(err)
 			}
@@ -206,7 +206,7 @@ func TestPartitionAttachTransactionOverlay(t *testing.T) {
 				t.Fatal(err)
 			}
 			attachOp.Done()
-			private := e.PrivateCatalogLocked(owner.Transactions.Catalog)
+			private := e.PrivateCatalogLocked(owner.Transactions.Journal())
 			if private.MustRelation(child.Address()).Membership == nil || e.Catalog.State.Get(child.Address()) != child || len(parent.Partition.Children) != 0 {
 				t.Fatal("overlay was not private and reciprocal")
 			}
@@ -220,7 +220,7 @@ func TestPartitionAttachTransactionOverlay(t *testing.T) {
 					t.Fatal(err)
 				}
 				rollbackOp.Done()
-				if e.PrivateCatalogLocked(owner.Transactions.Catalog).Get(child.Address()) != child {
+				if e.PrivateCatalogLocked(owner.Transactions.Journal()).Get(child.Address()) != child {
 					t.Fatal("savepoint retained attachment overlay")
 				}
 				lockState := e.Locks.Inspect()
@@ -248,7 +248,7 @@ func TestPartitionAttachTransactionOverlay(t *testing.T) {
 			if attached != (end == "commit") {
 				t.Fatal("transaction end published wrong topology", attached)
 			}
-			if owner.Transactions.Catalog != nil {
+			if owner.Transactions.Journal() != nil {
 				t.Fatal("transaction end leaked private overlay")
 			}
 			lockEmpty(t, e)

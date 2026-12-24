@@ -21,7 +21,7 @@ func TestStatementTimeoutAdmissionFullCleanup(t *testing.T) {
 	// namespace cleanup when admission times out.
 	private := enginetest.SessionSQL(t, sess, "CREATE TEMP TABLE timeout_admission_private(v INT)").Created
 	sess.Transactions.Mu.Lock()
-	journal := sess.Transactions.Catalog
+	journal := sess.Transactions.Journal()
 	staged := journal != nil && journal.Descriptors[private.Address] != nil && journal.Storage[private.Address].Shape.Replacement != nil
 	sess.Transactions.Mu.Unlock()
 	if !staged {

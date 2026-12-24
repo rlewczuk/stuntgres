@@ -237,7 +237,7 @@ func resetStatsPLCheckpoint(t *testing.T) {
 	if err = restore(err); err != nil {
 		t.Fatal(err)
 	}
-	key := resetStatsKey(t, e, s, "reset_pl_discarded", scope.Catalog, s.Transactions.Catalog)
+	key := resetStatsKey(t, e, s, "reset_pl_discarded", scope.StatementCatalog(), s.Transactions.Journal())
 	resetStatsSeed(e, key, 1)
 	var late statistics.Writer
 	late.Add(&e.Statistics, key, resetStatsVector(11))

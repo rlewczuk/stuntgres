@@ -568,7 +568,7 @@ func TestPartialIndexCandidateFallback(t *testing.T) {
 			inherited := plan.RowMark{}
 			switch name {
 			case "private catalog":
-				scope.Owner.Catalog = &session.Journal{}
+				scope.Owner.InstallJournal(&session.Journal{})
 			case "own insert":
 				data.Own = map[ids.ObjectAddress][]storage.RowVersion{a: {f.store.Versions[1]}}
 			case "own update":

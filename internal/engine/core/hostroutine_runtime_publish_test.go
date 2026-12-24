@@ -64,7 +64,7 @@ func hostOwnerPublicationCancellation(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer scope.Finish(context.Canceled)
-			scope.Catalog = session.NewJournal()
+			scope.InstallCatalog(session.NewJournal())
 			query := "CREATE FUNCTION owner_host_unpublished(v hstore DEFAULT 'a=>7'::hstore) RETURNS hstore LANGUAGE owner_host TRANSFORM FOR TYPE hstore AS 'increment'"
 			if replace {
 				query = "CREATE OR REPLACE FUNCTION owner_host_fn(v hstore DEFAULT 'a=>7'::hstore) RETURNS hstore LANGUAGE owner_host TRANSFORM FOR TYPE hstore AS 'increment'"
@@ -108,8 +108,8 @@ func hostOwnerPublicationCancellation(t *testing.T) {
 			if _, err = e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 				t.Fatal(err)
 			}
-			if e.CatalogRead().State() != before.State() || scope.Catalog == nil ||
-				scope.Catalog.Descriptors[candidate.Address()] != candidate || scope.TxRef.Epoch() != before.Epoch() {
+			if e.CatalogRead().State() != before.State() || scope.StatementCatalog() == nil ||
+				scope.StatementCatalog().Descriptors[candidate.Address()] != candidate || scope.TxRef.Epoch() != before.Epoch() {
 				t.Fatal("candidate was not privately adopted in the current transaction epoch")
 			}
 			cancel()
@@ -135,7 +135,7 @@ func hostOwnerPublicationCancellation(t *testing.T) {
 					t.Fatal("canceled declaration mutated backing root")
 				}
 			}
-			if core.ActiveScopeOfLease(op.Lease) != nil || scope.ReplacementRead || op.Session.Transactions.Catalog != nil {
+			if core.ActiveScopeOfLease(op.Lease) != nil || scope.ReplacementRead || op.Session.Transactions.Journal() != nil {
 				t.Fatal("canceled publication retained live candidate/lease/reservation")
 			}
 		})

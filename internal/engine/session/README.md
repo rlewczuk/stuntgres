@@ -32,6 +32,12 @@ engine orchestration is reached only through `Host`.
 - Statement admission serializes writers; core validates/publishes under Engine.Mu.
   Shared journals originate from `NewJournal`; clone/capture serializes mutable
   projection-cache fields while source maps/slots retain stable-owner protection.
+- A transaction's journal is read with `Journal` and replaced with
+  `InstallJournal` when a statement or the transaction ends, on rollback to a mark
+  and by physical index cleanup. `RebaseJournalRoles` and `ProjectJournal` are the
+  only replacements while a statement runs. A running statement's own journal is a
+  `StatementJournal`; core's
+  [accessors](../core/README.md#statement-scope-layout) choose between the two.
 - A statement writes a clone, savepoints retain old roots, and Clone copies maps/
   mutable slots while sharing immutable fences/backing. Definitions and rows use
   the same journal; nontransactional generator effects remain separate.

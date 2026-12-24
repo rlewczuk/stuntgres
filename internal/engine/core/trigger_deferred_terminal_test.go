@@ -61,7 +61,7 @@ func TestTriggerDeferredTerminalAtomicity(t *testing.T) {
 				replacement, _ := private.Get(original.Address()).(*catalog.Procedure)
 				auditAddress := private.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: relation.Namespace(), Name: "deferred_owned_audit"})
 				e.Mu.Unlock()
-				if core.ScopeCurrentSnapshot(s) == nil || s.CatalogAuthority == nil || replacement == nil || replacement.SQL == original.SQL || replacement.SQL.Source != "BEGIN RETURN 99; END" || s.Owner.Catalog == nil {
+				if core.ScopeCurrentSnapshot(s) == nil || s.CatalogAuthority == nil || replacement == nil || replacement.SQL == original.SQL || replacement.SQL.Source != "BEGIN RETURN 99; END" || s.Owner.Journal() == nil {
 					t.Fatal("terminal body lacks current snapshot, authority or real catalog journal")
 				}
 				if len(s.Owner.Writes[relation.Address()]) != 1 || len(s.Owner.Writes[auditAddress]) != 1 || len(s.Stage.Rows) != 0 {

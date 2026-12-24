@@ -105,7 +105,7 @@ func TestRoleOwnershipSequenceDatabaseFence(t *testing.T) {
 				message := batchUnitStart(t, session, context.Background())
 				defer message.end(context.Canceled)
 				if private {
-					session.Transactions.Catalog = changes
+					session.Transactions.InstallJournal(changes)
 				}
 				auth, err := core.OperationAuthorization(message.op)
 				if err != nil {
@@ -212,7 +212,7 @@ func TestRoleOwnershipSequenceDatabaseFence(t *testing.T) {
 				if _, err := message.scope.Execute(syntax, 0, nil); err != nil {
 					t.Fatal("actual OWNER handler failed before publication gate", err)
 				}
-				candidate := message.scope.Catalog
+				candidate := message.scope.StatementCatalog()
 				if candidate == nil {
 					t.Fatal("actual OWNER handler did not stage catalog changes")
 				}
@@ -242,7 +242,7 @@ func TestRoleOwnershipSequenceDatabaseFence(t *testing.T) {
 					if finishErr != nil {
 						t.Fatal("retained Statement Finish failed before DB replacement", finishErr)
 					}
-					if e.Catalog.State != originalCatalog || session.Transactions.Catalog != candidate || len(session.Transactions.Writes[sentinel]) != 1 {
+					if e.Catalog.State != originalCatalog || session.Transactions.Journal() != candidate || len(session.Transactions.Writes[sentinel]) != 1 {
 						t.Fatal("retained Finish installed a prefix or lost actual pending effects")
 					}
 					replaceDatabase()

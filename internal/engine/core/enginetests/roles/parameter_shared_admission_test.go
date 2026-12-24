@@ -29,7 +29,7 @@ func TestParameterACLSharedAllocationAdmission(t *testing.T) {
 				holder, waiter := enginetest.StartSession(t, a, nil), enginetest.StartSession(t, b, nil)
 				enginetest.SessionSQL(t, holder, "BEGIN")
 				enginetest.SessionSQL(t, holder, "GRANT ALL ON PARAMETER shared_unit.contended TO grant_reader WITH GRANT OPTION")
-				candidate := holder.Transactions.Catalog
+				candidate := holder.Transactions.Journal()
 				ctx, cancel := context.WithCancel(context.Background())
 				op, err := waiter.Acquire(ctx)
 				if err != nil {
@@ -140,7 +140,7 @@ func TestParameterACLSharedRetirement(t *testing.T) {
 	s := enginetest.StartSession(t, b, nil)
 	enginetest.SessionSQL(t, s, "BEGIN")
 	enginetest.SessionSQL(t, s, "DROP OWNED BY grant_reader CASCADE")
-	journal := s.Transactions.Catalog
+	journal := s.Transactions.Journal()
 	if journal == nil || journal.Descriptors[old.Address()] != nil || a.Catalog.State.Get(old.Address()) != old {
 		t.Fatal("cleanup was not private")
 	}

@@ -57,7 +57,7 @@ func TestCollationDirectStageTemporaryAuthority(t *testing.T) {
 				t.Fatal("creator already has a TEMP namespace")
 			}
 			before := e.CatalogRead()
-			journal := creator.Session.Transactions.Catalog.Clone()
+			journal := creator.Session.Transactions.Journal().Clone()
 			defer func() {
 				if e.CatalogRead().State() != before.State() {
 					t.Error("direct staging published committed catalog changes")
@@ -65,7 +65,7 @@ func TestCollationDirectStageTemporaryAuthority(t *testing.T) {
 				if creator.Session.TemporaryNamespace != (ids.ObjectAddress{}) {
 					t.Error("direct staging installed a premature session TEMP pointer")
 				}
-				if !reflect.DeepEqual(creator.Session.Transactions.Catalog.Clone(), journal) {
+				if !reflect.DeepEqual(creator.Session.Transactions.Journal().Clone(), journal) {
 					t.Error("direct staging installed a transaction journal")
 				}
 			}()

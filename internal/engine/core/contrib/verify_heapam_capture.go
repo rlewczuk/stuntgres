@@ -19,8 +19,6 @@ import (
 // verifyHeapamHost is the statement host of verify_heapam.
 type verifyHeapamHost[A Authority] interface {
 	Host[A]
-	// OwnerCatalog is the transaction owner's catalog journal.
-	OwnerCatalog() *session.Journal
 	// JournalStorageLocked is the relation's storage over changes.
 	JournalStorageLocked(changes *session.Journal, address ids.ObjectAddress) *storage.Relation
 	// VerifyHeapamReadmitLocked fences a waited target: the lexical name and
@@ -51,7 +49,7 @@ func (rt Runtime[A, H]) VerifyHeapam(args [6]sqltype.Value, result *sqltype.Desc
 		if descriptor == nil {
 			err = sqlstate.New("XX000", fmt.Sprintf("could not open relation with OID %d", options.Relation))
 		} else {
-			stored = h.JournalStorageLocked(h.OwnerCatalog(), ref.Address)
+			stored = h.JournalStorageLocked(h.PendingCatalog(), ref.Address)
 			if descriptor.RelationKind == catalog.SequenceRelation {
 				sequence = h.SequenceGeneratorLocked(ref.Address)
 			}
@@ -112,8 +110,8 @@ func (rt Runtime[A, H]) VerifyHeapam(args [6]sqltype.Value, result *sqltype.Desc
 	}
 	h.LockEngine()
 	valid := h.CatalogEpochLocked() == ref.Epoch &&
-		h.PrivateCatalogLocked(h.OwnerCatalog()).Get(ref.Address) == descriptor &&
-		h.JournalStorageLocked(h.OwnerCatalog(), ref.Address) == stored
+		h.PrivateCatalogLocked(h.PendingCatalog()).Get(ref.Address) == descriptor &&
+		h.JournalStorageLocked(h.PendingCatalog(), ref.Address) == stored
 	if descriptor.RelationKind == catalog.SequenceRelation {
 		valid = valid && h.SequenceGeneratorLocked(ref.Address) == sequence
 	}

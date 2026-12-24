@@ -88,7 +88,7 @@ func TestReplicationOriginStateReplacementPublication(t *testing.T) {
 			}
 			root, peerRoot := target.Catalog.State, peer.Catalog.State
 			oid, row, version, commit := target.Catalog.NextOID(), target.Storage.RowFrontier(), target.Storage.VersionFrontier(), target.Visibility.CommitSeq()
-			journal := s.Transactions.Catalog
+			journal := s.Transactions.Journal()
 			before := target.Cluster.CopyReplicationOriginProgressLocked()
 			_, err := target.ReplaceCatalog(t.Context(), source, source.CatalogRead())
 			if retained == 9 {
@@ -105,7 +105,7 @@ func TestReplicationOriginStateReplacementPublication(t *testing.T) {
 					t.Fatal("exact capacity publication", err)
 				}
 			}
-			if s.Transactions.Catalog != journal {
+			if s.Transactions.Journal() != journal {
 				t.Fatal("replacement changed foreign journal backing")
 			}
 			for id, position := range positions {

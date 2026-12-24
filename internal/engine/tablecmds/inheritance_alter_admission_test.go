@@ -256,7 +256,7 @@ func TestInheritanceAlterAdmissionGrowth(t *testing.T) {
 		if !tablecmds.HoldsColumnDropGrant(command.scope, ref) {
 			t.Fatal("expanded graph lacks real AX admission", old.Name())
 		}
-		replacement := command.scope.Catalog.Descriptors[old.Address()].(*catalog.Relation)
+		replacement := command.scope.StatementCatalog().Descriptors[old.Address()].(*catalog.Relation)
 		if len(replacement.Columns) != 2 || replacement.Columns[1].Name != "extra" {
 			t.Fatal("new grandchild missed actual provider application", old.Name())
 		}
@@ -332,7 +332,7 @@ func TestInheritanceAlterAdmissionStops(t *testing.T) {
 		if err := inheritanceAlterJoin(t, result, joined); err != nil {
 			t.Fatal("valid root fact reached held/foreign-owner child", err)
 		}
-		if tablecmds.HoldsColumnDropGrant(command.scope, e.Catalog.Domain.Ref(e.CatalogRead().Epoch(), c.Address())) || command.scope.Catalog.Descriptors[c.Address()] != nil || command.scope.Catalog.Storage[c.Address()].Shape.Replacement != nil {
+		if tablecmds.HoldsColumnDropGrant(command.scope, e.Catalog.Domain.Ref(e.CatalogRead().Epoch(), c.Address())) || command.scope.StatementCatalog().Descriptors[c.Address()] != nil || command.scope.StatementCatalog().Storage[c.Address()].Shape.Replacement != nil {
 			t.Fatal("valid NN no-op acquired or changed child")
 		}
 		if err := command.scope.Finish(nil); err != nil {
@@ -358,7 +358,7 @@ func TestInheritanceAlterAdmissionStops(t *testing.T) {
 			t.Fatal("plain ADD crossed existing-column merge stop", err)
 		}
 		ref := e.Catalog.Domain.Ref(e.CatalogRead().Epoch(), leaf.Address())
-		if tablecmds.HoldsColumnDropGrant(command.scope, ref) || command.scope.Catalog.Descriptors[leaf.Address()] != nil {
+		if tablecmds.HoldsColumnDropGrant(command.scope, ref) || command.scope.StatementCatalog().Descriptors[leaf.Address()] != nil {
 			t.Fatal("plain ADD locked/owned below actual merge stop")
 		}
 		if err := command.scope.Finish(nil); err != nil {
@@ -650,7 +650,7 @@ func TestInheritanceAlterAdmissionPreparedEffects(t *testing.T) {
 			if err := inheritanceAlterJoin(t, result, joined); err != nil {
 				t.Fatal(err)
 			}
-			candidate := command.scope.Catalog.Descriptors[p.Address()].(*catalog.Relation)
+			candidate := command.scope.StatementCatalog().Descriptors[p.Address()].(*catalog.Relation)
 			if candidate.Constraints.NotNull[0].OID == 0 || candidate.Constraints.NotNull[0].OID == p.Constraints.NotNull[0].OID || candidate.Constraints.Check[0].OID == 0 || candidate.Constraints.Check[0].OID == p.Constraints.Check[0].OID || candidate.Constraints.NotNull[0].Name != cooked.Constraints.NotNull[0].Name || candidate.Constraints.NotNull[0].Attribute != cooked.Constraints.NotNull[0].Attribute || candidate.Constraints.Check[0].Name != cooked.Constraints.Check[0].Name || !analyze.SameGroupExpression(candidate.Constraints.Check[0].Expression, cooked.Constraints.Check[0].Expression) {
 				t.Fatal("sole pipeline lost exact cooked names/keys/recipe or reused removed fact OIDs")
 			}

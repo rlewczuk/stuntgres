@@ -81,7 +81,7 @@ func TestRoleOwnershipPartitionConstraintDatabaseFence(t *testing.T) {
 				message := batchUnitStart(t, session, context.Background())
 				defer message.end(context.Canceled)
 				if private {
-					session.Transactions.Catalog = changes
+					session.Transactions.InstallJournal(changes)
 				}
 				auth, err := core.OperationAuthorization(message.op)
 				if err != nil {
@@ -161,7 +161,7 @@ func TestRoleOwnershipPartitionConstraintDatabaseFence(t *testing.T) {
 					if executeErr != nil {
 						t.Fatal("actual drop candidate could not be staged", executeErr)
 					}
-					candidate := message.scope.Catalog
+					candidate := message.scope.StatementCatalog()
 					if candidate == nil || len(candidate.Descriptors[root.Address].(*catalog.Relation).Constraints.Unique) != 0 || len(candidate.Descriptors[leaf].(*catalog.Relation).Constraints.Unique) != 1 {
 						t.Fatal("actual handler did not stage recursive key/index deletion")
 					}

@@ -100,7 +100,7 @@ func (r *publishRun) beginAttempt() error {
 			r.writes, r.deletes, r.sourceCatalog = r.phase.Entry.Writes, r.phase.Entry.Deletes, r.phase.Entry.Catalog
 		} else {
 			owner := session.TxOwnerOf(r.ref)
-			r.writes, r.deletes, r.sourceCatalog = owner.Writes, owner.Deletes, owner.Catalog
+			r.writes, r.deletes, r.sourceCatalog = owner.Writes, owner.Deletes, owner.Journal()
 		}
 		r.ginRevision = revision
 		recaptured = true

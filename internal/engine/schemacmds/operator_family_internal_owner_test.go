@@ -177,5 +177,5 @@ func definitionUnitStage(t *testing.T, e *core.Engine, owner *session.Session, q
 func definitionUnitRead(e *core.Engine, owner *session.Session) catalog.Read {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return e.PrivateCatalogLocked(owner.Transactions.Catalog)
+	return e.PrivateCatalogLocked(owner.Transactions.Journal())
 }

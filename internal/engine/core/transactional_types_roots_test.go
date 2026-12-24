@@ -22,7 +22,7 @@ func TestTransactionalTypesPrivateRootSelection(t *testing.T) {
 	e.Storage.IndexRoots = map[ids.ObjectAddress]*storage.IndexRoot{address: committed}
 	changes := session.NewJournal()
 	index.JournalIndexes(changes).UniqueRoots = map[ids.ObjectAddress]*storage.IndexRoot{address: private}
-	s.Transactions.Catalog = changes
+	s.Transactions.InstallJournal(changes)
 	stage := &core.CatalogStage{}
 	stage.Authorization.Session = s
 	if got := core.EngineDomainStageIndexRootLocked(e, stage, address); got != private {
@@ -37,7 +37,7 @@ func TestTransactionalTypesPrivateRootSelection(t *testing.T) {
 	if index.JournalIndexes(changes).UniqueRoots[address] != private {
 		t.Fatal("new journal mutated older savepoint index slot")
 	}
-	s.Transactions.Catalog = clone
+	s.Transactions.InstallJournal(clone)
 	if got := core.EngineDomainStageIndexRootLocked(e, stage, address); got != newer {
 		t.Fatal("repeated private evolution ignored current root")
 	}

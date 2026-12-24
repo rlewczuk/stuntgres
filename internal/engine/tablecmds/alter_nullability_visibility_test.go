@@ -24,7 +24,7 @@ func TestAlterNullabilityPeerCommitVisibility(t *testing.T) {
 			tx := enginetest.TransactionBegin(t, a)
 			enginetest.SessionSQL(t, a, "INSERT INTO t VALUES(8,10)")
 			enginetest.SessionSQL(t, a, "ALTER TABLE t DROP b, ALTER a SET NOT NULL")
-			private := e.PrivateCatalogLocked(a.Transactions.Catalog).MustRelation(ref.Address)
+			private := e.PrivateCatalogLocked(a.Transactions.Journal()).MustRelation(ref.Address)
 			if len(private.Columns) != 1 || private.Columns[0].Nullable || e.Catalog.State.Get(ref.Address) != original || e.Storage.Relations[ref.Address] != store {
 				t.Fatal("private descriptor published early")
 			}

@@ -56,9 +56,7 @@ func executeForeignImport(scope *core.StatementScope, s *parser.ForeignDDL) (cor
 	}
 	// Completed definitions join the current statement's private catalog, never
 	// the committed root. Finish alone publishes the complete IMPORT and effects.
-	if scope.Catalog == nil {
-		scope.Catalog = scope.PendingCatalog().Clone()
-	}
+	scope.EditCatalog()
 	for _, definition := range definitions {
 		if err := scope.Op.Context().Err(); err != nil {
 			return core.Result{}, err

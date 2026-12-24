@@ -54,13 +54,9 @@ func (h *statementHost) LargeObject(r functions.LargeObjectRequest) (functions.L
 		out.Data = data
 		return out, nil
 	}
-	changes := s.Catalog
-	if changes == nil {
-		if r.Name == "lo_put" && len(r.Data) == 0 {
-			changes = s.PendingCatalog()
-		} else {
-			changes = s.PendingCatalog().Clone()
-		}
+	changes := s.PendingCatalog()
+	if r.Name != "lo_put" || len(r.Data) != 0 {
+		changes = s.CandidateCatalog()
 	}
 	view := e.PrivateCatalogLocked(changes)
 	auth.Catalog = view
@@ -143,7 +139,7 @@ func (h *statementHost) LargeObject(r functions.LargeObjectRequest) (functions.L
 		e.CatalogChangeLocked(changes, a, nil)
 		ownerExtensionOf(s.Owner).largeObjects.unlink(r.OID)
 	}
-	s.Catalog = changes
+	s.InstallCatalog(changes)
 	out.OID = a.ObjectID
 	return out, nil
 }

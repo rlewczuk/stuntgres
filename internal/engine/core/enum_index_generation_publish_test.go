@@ -115,10 +115,10 @@ func TestEnumIndexLayoutGenerationAtomicPublication(t *testing.T) {
 				}
 				// Execute is the deterministic completed-producer barrier. Finish
 				// has not yet adopted either the enum or the column journal.
-				if scope.Catalog == nil || scope.Catalog == before.journal || s.Transactions.Catalog != before.journal || e.Catalog.State.Get(before.descriptor.Address()) != nil || e.Storage.IndexRoots[before.descriptor.Address()] != nil {
+				if scope.StatementCatalog() == nil || scope.StatementCatalog() == before.journal || s.Transactions.Journal() != before.journal || e.Catalog.State.Get(before.descriptor.Address()) != nil || e.Storage.IndexRoots[before.descriptor.Address()] != nil {
 					t.Fatal("completed statement leaked/adopted its private candidate before Finish")
 				}
-				staged := index.JournalIndexesOrZero(scope.Catalog)
+				staged := index.JournalIndexesOrZero(scope.StatementCatalog())
 				if staged.UniqueRoots[before.descriptor.Address()] == nil || staged.Candidates[before.descriptor.Address()].Root != staged.UniqueRoots[before.descriptor.Address()] {
 					t.Fatal("completed actual enum/column producer did not retain its real root receipt")
 				}
@@ -200,7 +200,7 @@ func TestEnumIndexLayoutGenerationAtomicPublication(t *testing.T) {
 					if j.UniqueRoots[sibling] != siblingRoot || j.Candidates[sibling] != siblingCandidate || adopted.codec == before.codec && statement == "enum" {
 						t.Fatal("Finish lost sibling authority or failed to adopt the new enum generation")
 					}
-					if err := scope.Finish(nil); err != nil || s.Transactions.Catalog != adopted.journal {
+					if err := scope.Finish(nil); err != nil || s.Transactions.Journal() != adopted.journal {
 						t.Fatal("repeated Finish adopted the producer twice", err)
 					}
 					op.Done()
@@ -220,7 +220,7 @@ func TestEnumIndexLayoutGenerationAtomicPublication(t *testing.T) {
 				if index.JournalIndexesOrZero(before.journal).UniqueRoots[sibling] != siblingRoot || index.JournalIndexesOrZero(before.journal).Candidates[sibling] != siblingCandidate {
 					t.Fatal("publication/veto mutated retained private sibling authority")
 				}
-				if s.Transactions.Catalog != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil {
+				if s.Transactions.Journal() != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil {
 					t.Fatal("terminal transaction retained enum root/output authority")
 				}
 				enginetest.LockEmpty(t, e)
@@ -282,7 +282,7 @@ func TestEnumIndexLayoutGenerationCommitFences(t *testing.T) {
 			}
 			join()
 			receipt.immutable(t)
-			if s.TransactionState() != session.TxIdle || s.Transactions.Catalog != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil {
+			if s.TransactionState() != session.TxIdle || s.Transactions.Journal() != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil {
 				t.Fatal("completed commit retained terminal generation authority")
 			}
 			enginetest.LockEmpty(t, e)

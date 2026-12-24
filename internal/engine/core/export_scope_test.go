@@ -148,7 +148,9 @@ func NewScope(f ScopeFields) *StatementScope {
 		demand := f.SQLRoutine
 		routine = &demand
 	}
-	return &StatementScope{Owner: f.Owner, Op: f.Op, pendingState: pendingState{commit: session.CommitEffects{NotificationActions: f.NotificationActions, NotificationEvents: f.NotificationEvents}, Catalog: f.Catalog}, lexicalState: lexicalState{Expected: f.Expected, largeObjectRead: f.LargeObjectRead, sqlRoutine: routine}, statementStart: f.StatementStart, transactionStart: f.TransactionStart, invocation: routineInvocation{depth: f.ActiveSQLRoutineDepth}}
+	scope := &StatementScope{Owner: f.Owner, Op: f.Op, pendingState: pendingState{commit: session.CommitEffects{NotificationActions: f.NotificationActions, NotificationEvents: f.NotificationEvents}}, lexicalState: lexicalState{Expected: f.Expected, largeObjectRead: f.LargeObjectRead, sqlRoutine: routine}, statementStart: f.StatementStart, transactionStart: f.TransactionStart, invocation: routineInvocation{depth: f.ActiveSQLRoutineDepth}}
+	scope.InstallCatalog(f.Catalog)
+	return scope
 }
 
 // ScopeLargeObjectRead returns x.largeObjectRead.

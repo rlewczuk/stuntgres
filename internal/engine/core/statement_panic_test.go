@@ -54,7 +54,7 @@ func statementPanicReleased(t *testing.T, s *session.Session) {
 	if s.Leases != 0 || len(s.Operations) != 0 || owner.CopyLease != nil || owner.CopyDone != nil || owner.RetainedMessage {
 		t.Fatal("statement authority stays", s.Leases, len(s.Operations), owner.CopyLease, owner.RetainedMessage)
 	}
-	if owner.State == session.TxIdle && (owner.Ticket != nil || len(owner.Writes) != 0 || len(owner.Deletes) != 0 || owner.Catalog != nil || len(owner.Savepoints) != 0) {
+	if owner.State == session.TxIdle && (owner.Ticket != nil || len(owner.Writes) != 0 || len(owner.Deletes) != 0 || owner.Journal() != nil || len(owner.Savepoints) != 0) {
 		t.Fatal("idle transaction keeps effects", owner.Ticket, len(owner.Writes), len(owner.Deletes), len(owner.Savepoints))
 	}
 }

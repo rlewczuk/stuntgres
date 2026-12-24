@@ -83,7 +83,7 @@ func TestExtensionCommentPublicationCancellation(t *testing.T) {
 				scope, op := cteDMLUnitScope(t, worker, ctx)
 				// Exercise the existing statement-private publication seam: utilities with
 				// a private journal owe their real atomic publication to Finish.
-				scope.Catalog = session.NewJournal()
+				scope.InstallCatalog(session.NewJournal())
 				result, err := scope.Execute(enginetest.Statement(t, "COMMENT ON EXTENSION fuzzystrmatch IS 'unpublished'"), 0, nil)
 				if err != nil {
 					cancel()
@@ -98,11 +98,11 @@ func TestExtensionCommentPublicationCancellation(t *testing.T) {
 					cancel()
 					t.Fatal("COMMENT published before Finish")
 				}
-				if scope.Catalog == nil {
+				if scope.StatementCatalog() == nil {
 					cancel()
 					t.Fatal("COMMENT did not stage a private journal")
 				}
-				candidate, ok := scope.Catalog.Descriptors[ext.Address()].(*catalog.Extension)
+				candidate, ok := scope.StatementCatalog().Descriptors[ext.Address()].(*catalog.Extension)
 				if !ok || candidate == ext || candidate.Comment != "unpublished" || candidate.Installation != ext.Installation {
 					cancel()
 					t.Fatal("missing real immutable staged replacement")

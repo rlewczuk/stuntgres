@@ -114,7 +114,7 @@ func TestRoleRenamePrivateRollback(t *testing.T) {
 	if _, err := rolecmds.ExecuteRoleRename(&core.StatementScope{Op: op}, renameStatement(d.Name, "rename_private_next"), 0); err != nil {
 		t.Fatal(err)
 	}
-	journal := s.Transactions.Catalog
+	journal := s.Transactions.Journal()
 	if journal == nil || journal.RolesBase != base || journal.Roles == base || e.RoleStore.Published != base {
 		t.Fatal("rename escaped owning journal")
 	}
@@ -126,13 +126,13 @@ func TestRoleRenamePrivateRollback(t *testing.T) {
 	if _, err := rolecmds.ExecuteRoleRename(&core.StatementScope{Op: op}, renameStatement("rename_private_next", "rename_private_later"), 0); err != nil {
 		t.Fatal(err)
 	}
-	later := s.Transactions.Catalog.Roles
-	if later == private || mark.Catalog.Roles != private {
+	later := s.Transactions.Journal().Roles
+	if later == private || mark.Journal().Roles != private {
 		t.Fatal("savepoint retained a mutable candidate")
 	}
 	core.RestoreSavepoint(s.Transactions, mark, mark.Settings.Clone())
 	e.Locks.Restore(s.Transactions.Ticket, mark.Locks)
-	if s.Transactions.Catalog.Roles != private || s.Transactions.Catalog.RolesBase != base {
+	if s.Transactions.Journal().Roles != private || s.Transactions.Journal().RolesBase != base {
 		t.Fatal("savepoint did not restore complete predecessor")
 	}
 	if got, _ := later.Root.Read(authorization.PrincipalRef{}).Find(d.Ref); got.Name != "rename_private_later" {
@@ -142,7 +142,7 @@ func TestRoleRenamePrivateRollback(t *testing.T) {
 	if enginetest.TransactionEnd(t, s, ref, false).Committed {
 		t.Fatal("rollback committed")
 	}
-	if e.RoleStore.Published != base || s.Transactions.Catalog != nil {
+	if e.RoleStore.Published != base || s.Transactions.Journal() != nil {
 		t.Fatal("rollback changed committed root or retained journal")
 	}
 	if got, _ := private.Root.Read(authorization.PrincipalRef{}).Find(d.Ref); got.Name != "rename_private_next" {
@@ -179,7 +179,7 @@ func TestRoleRenameCanceledWait(t *testing.T) {
 	}
 	hold.Done()
 	base := e.RoleStore.Published
-	private := holder.Transactions.Catalog
+	private := holder.Transactions.Journal()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	result := make(chan error, 1)
@@ -202,7 +202,7 @@ func TestRoleRenameCanceledWait(t *testing.T) {
 		t.Fatal("canceled rename did not release wait")
 	}
 	enginetest.LockPending(t, e, 0)
-	if e.RoleStore.Published != base || holder.Transactions.Catalog != private || waiter.Transactions.Catalog != nil {
+	if e.RoleStore.Published != base || holder.Transactions.Journal() != private || waiter.Transactions.Journal() != nil {
 		t.Fatal("canceled waiter changed committed/private predecessor")
 	}
 	if enginetest.TransactionEnd(t, holder, ref, false).Committed {

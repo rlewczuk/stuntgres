@@ -48,7 +48,7 @@ func TestRLSBaseFlagsAndPublication(t *testing.T) {
 	if _, err := tablecmds.StageRowSecurityFlagsAndUnlock(exhaustedScope, auth, &exhausted, exhaustedNext, []parser.AlterTableAction{{Action: parser.EnableRowSecurity}}); err == nil || err.Error() != "stuntgres: definition revision exhausted" {
 		t.Fatal("revision exhaustion", err)
 	}
-	if e.CatalogRead().State() != retained.State() || exhaustedScope.Catalog != nil {
+	if e.CatalogRead().State() != retained.State() || exhaustedScope.StatementCatalog() != nil {
 		t.Fatal("revision exhaustion staged or published changes")
 	}
 	expression, err := policyUnitBind(t, e, op, d, "id>0")

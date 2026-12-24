@@ -245,7 +245,7 @@ func TestVacuumFullMixedRetention(t *testing.T) {
 			if _, err := scope.Execute(enginetest.Statement(t, "TRUNCATE full_mixed_heap"), 0, nil); err != nil {
 				t.Fatal(err)
 			}
-			candidate := scope.Catalog.Storage[before.ref.Address]
+			candidate := scope.StatementCatalog().Storage[before.ref.Address]
 			if !candidate.Truncated || candidate.Shape.Replacement.RetainedOrigin != 0 || candidate.Shape.Replacement.TruncateBoundary != 0 || before.store.TruncateLineage != before.truncateLineage {
 				t.Fatal("staging invented a committed family/boundary/token stamp")
 			}
@@ -264,7 +264,7 @@ func TestVacuumFullMixedRetention(t *testing.T) {
 		sessionSQL(t, writer, "BEGIN")
 		sessionSQL(t, writer, "ALTER TABLE full_mixed_heap ALTER COLUMN id TYPE BIGINT USING id::bigint")
 		sessionSQL(t, writer, "TRUNCATE full_mixed_heap")
-		shape := writer.Transactions.Catalog.Storage[before.ref.Address]
+		shape := writer.Transactions.Journal().Storage[before.ref.Address]
 		if shape.Truncated || shape.Shape.Replacement.RetainedOrigin != 0 || shape.Shape.Replacement.TruncateBoundary != 0 {
 			t.Fatal("private destructive rewrite acquired pure TRUNCATE authority")
 		}
@@ -294,7 +294,7 @@ func TestVacuumFullMixedRetention(t *testing.T) {
 			sessionSQL(t, writer, "TRUNCATE full_mixed_heap")
 			sessionSQL(t, writer, "TRUNCATE full_mixed_heap")
 			staged := e.Visibility.CommitSeq()
-			shape := writer.Transactions.Catalog.Storage[a.owned.ref.Address]
+			shape := writer.Transactions.Journal().Storage[a.owned.ref.Address]
 			if !shape.Truncated || shape.Shape.Replacement.TruncateBoundary != 0 || shape.Shape.Replacement.RetainedOrigin != 0 {
 				t.Fatal("staged truncate advertised a future commit boundary")
 			}

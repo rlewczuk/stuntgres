@@ -105,14 +105,14 @@ func TestQueryTableCreateTemporaryDescriptor(t *testing.T) {
 				defer e.DiscardCatalogStage(stage)
 				read := e.StageRead(stage)
 				namespace := read.MustNamespace(d.Namespace())
-				if scope.Catalog == nil || scope.Catalog.Descriptors[d.Namespace()] != namespace || namespace.Temporary != s.SessionToken || namespace.TemporaryToast || d.Persistence != "temporary" || d.OnCommit != action.value || stage.Authorization.Session != s || stage.Base.Get(namespace.Address()) != namespace {
+				if scope.StatementCatalog() == nil || scope.StatementCatalog().Descriptors[d.Namespace()] != namespace || namespace.Temporary != s.SessionToken || namespace.TemporaryToast || d.Persistence != "temporary" || d.OnCommit != action.value || stage.Authorization.Session != s || stage.Base.Get(namespace.Address()) != namespace {
 					t.Fatal("destination did not retain its coherent private namespace/authority", d, namespace)
 				}
 				if len(d.Columns) != 1 || d.Columns[0].Usage != enginetest.Usage(e, sqltype.Int4) || d.Columns[0].OriginTable != uint32(d.Address().ObjectID) || d.Columns[0].OriginAttribute != 1 {
 					t.Fatal("query-derived Usage or destination column identity lost", d.Columns)
 				}
 				queryTemporaryType(t, read, d)
-				if e.Catalog.State != before || before.Get(namespace.Address()) != nil || s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Catalog != nil || e.Storage.Relations[d.Address()] != nil {
+				if e.Catalog.State != before || before.Get(namespace.Address()) != nil || s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Journal() != nil || e.Storage.Relations[d.Address()] != nil {
 					t.Fatal("destination preparation published first TEMP state")
 				}
 				queryCreateAssertTypes(t, e, types)
@@ -147,7 +147,7 @@ func TestQueryTableCreateTemporaryDescriptor(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				change := scope.Catalog.Storage[d.Address()]
+				change := scope.StatementCatalog().Storage[d.Address()]
 				if change.Shape.Original != nil || change.Shape.Replacement == nil || change.Relation != d || len(change.Shape.Replacement.Versions) != 0 || e.Storage.Relations[d.Address()] != nil || len(scope.Stage.Rows[d.Address()]) != len(rows) {
 					t.Fatal("overlay lost honest committed absence or detached rows", change)
 				}
@@ -159,7 +159,7 @@ func TestQueryTableCreateTemporaryDescriptor(t *testing.T) {
 					t.Fatal(err)
 				}
 				op.Done()
-				if e.Catalog.State != before || s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Catalog != nil || e.Storage.Relations[d.Address()] != nil {
+				if e.Catalog.State != before || s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Journal() != nil || e.Storage.Relations[d.Address()] != nil {
 					t.Fatal("discarded stage escaped its statement")
 				}
 				queryCreateAssertTypes(t, e, types)
@@ -204,15 +204,15 @@ func TestQueryTableCreateTemporaryFinish(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					d := queryTemporaryRelation(t, e.PrivateCatalogLocked(scope.Catalog), s.SessionToken, "private_copy")
-					queryTemporaryType(t, e.PrivateCatalogLocked(scope.Catalog), d)
+					d := queryTemporaryRelation(t, e.PrivateCatalogLocked(scope.StatementCatalog()), s.SessionToken, "private_copy")
+					queryTemporaryType(t, e.PrivateCatalogLocked(scope.StatementCatalog()), d)
 					count := 2
 					if noData {
 						count = 0
 					}
 					retained := scope.Stage.Rows[d.Address()]
-					journal := scope.Catalog
-					if result.Rows != nil || result.Count != int64(count) || scope.Completed || scope.Catalog == nil || len(retained) != count || s.Transactions.Catalog != nil || e.Catalog.State != before || s.TemporaryNamespace != (ids.ObjectAddress{}) {
+					journal := scope.StatementCatalog()
+					if result.Rows != nil || result.Count != int64(count) || scope.Completed || scope.StatementCatalog() == nil || len(retained) != count || s.Transactions.Journal() != nil || e.Catalog.State != before || s.TemporaryNamespace != (ids.ObjectAddress{}) {
 						t.Fatal("Execute did not retain private destination until Finish", result, scope.Completed)
 					}
 					if err := scope.Finish(nil); err != nil {
@@ -220,7 +220,7 @@ func TestQueryTableCreateTemporaryFinish(t *testing.T) {
 					}
 					op.Done()
 					if explicit {
-						if e.Catalog.State != before || e.Storage.Relations[d.Address()] != nil || s.TemporaryNamespace != (ids.ObjectAddress{}) || len(s.Transactions.Writes[d.Address()]) != count || s.Transactions.Catalog.Descriptors[d.Address()] != d {
+						if e.Catalog.State != before || e.Storage.Relations[d.Address()] != nil || s.TemporaryNamespace != (ids.ObjectAddress{}) || len(s.Transactions.Writes[d.Address()]) != count || s.Transactions.Journal().Descriptors[d.Address()] != d {
 							t.Fatal("statement Finish ran an outer commit action")
 						}
 						if !enginetest.TransactionEnd(t, s, ref, true).Committed {
@@ -261,26 +261,26 @@ func TestQueryTableCreateTemporarySavepointRoots(t *testing.T) {
 	ref := enginetest.TransactionBegin(t, s)
 	queryTemporaryCommand(t, e, s, enginetest.Statement(t, "SAVEPOINT before_namespace"))
 	queryTemporaryCommand(t, e, s, enginetest.Statement(t, "CREATE TEMP TABLE before_mark ON COMMIT DELETE ROWS AS SELECT 7::integer AS v"))
-	first := s.Transactions.Catalog
+	first := s.Transactions.Journal()
 	d := queryTemporaryRelation(t, e.PrivateCatalogLocked(first), s.SessionToken, "before_mark")
 	rows := s.Transactions.Writes[d.Address()]
 	queryTemporaryCommand(t, e, s, enginetest.Statement(t, "SAVEPOINT after_first"))
 	queryTemporaryCommand(t, e, s, enginetest.Statement(t, "CREATE TEMP TABLE after_mark ON COMMIT DROP AS SELECT 8::integer AS v"))
-	later := s.Transactions.Catalog
+	later := s.Transactions.Journal()
 	dropped := queryTemporaryRelation(t, e.PrivateCatalogLocked(later), s.SessionToken, "after_mark")
 	if first == later || first.Descriptors[dropped.Address()] != nil || first.Descriptors[d.Address()] != d || len(rows) != 1 {
 		t.Fatal("later creation mutated savepoint journal/action roots")
 	}
 	queryTemporaryCommand(t, e, s, enginetest.Statement(t, "ROLLBACK TO after_first"))
-	if s.Transactions.Catalog.Descriptors[dropped.Address()] != nil || s.Transactions.Catalog.Descriptors[d.Address()] != d || len(s.Transactions.Writes[d.Address()]) != 1 || later.Descriptors[dropped.Address()] != dropped || dropped.OnCommit != parser.OnCommitDrop {
+	if s.Transactions.Journal().Descriptors[dropped.Address()] != nil || s.Transactions.Journal().Descriptors[d.Address()] != d || len(s.Transactions.Writes[d.Address()]) != 1 || later.Descriptors[dropped.Address()] != dropped || dropped.OnCommit != parser.OnCommitDrop {
 		t.Fatal("rollback did not restore exact private descriptor/action roots")
 	}
 	queryTemporaryCommand(t, e, s, enginetest.Statement(t, "ROLLBACK TO before_namespace"))
-	if s.Transactions.Catalog != nil || len(s.Transactions.Writes) != 0 || s.TemporaryNamespace != (ids.ObjectAddress{}) || e.CatalogRead().Get(d.Namespace()) != nil || first.Descriptors[d.Address()] != d || len(rows) != 1 {
+	if s.Transactions.Journal() != nil || len(s.Transactions.Writes) != 0 || s.TemporaryNamespace != (ids.ObjectAddress{}) || e.CatalogRead().Get(d.Namespace()) != nil || first.Descriptors[d.Address()] != d || len(rows) != 1 {
 		t.Fatal("first namespace or retained roots escaped savepoint rollback")
 	}
 	queryTemporaryCommand(t, e, s, enginetest.Statement(t, "CREATE TEMP TABLE before_mark ON COMMIT DELETE ROWS AS SELECT 9::integer AS v"))
-	recreated := queryTemporaryRelation(t, e.PrivateCatalogLocked(s.Transactions.Catalog), s.SessionToken, "before_mark")
+	recreated := queryTemporaryRelation(t, e.PrivateCatalogLocked(s.Transactions.Journal()), s.SessionToken, "before_mark")
 	if recreated.Address() == d.Address() || recreated.Namespace() == d.Namespace() {
 		t.Fatal("abandoned incarnation reused")
 	}
@@ -292,7 +292,7 @@ func TestQueryTableCreateTemporarySavepointRoots(t *testing.T) {
 	}
 	ref = enginetest.TransactionBegin(t, s)
 	queryTemporaryCommand(t, e, s, enginetest.Statement(t, "CREATE TEMP TABLE after_mark ON COMMIT DROP AS SELECT 8::integer AS v"))
-	rolled := queryTemporaryRelation(t, e.PrivateCatalogLocked(s.Transactions.Catalog), s.SessionToken, "after_mark")
+	rolled := queryTemporaryRelation(t, e.PrivateCatalogLocked(s.Transactions.Journal()), s.SessionToken, "after_mark")
 	enginetest.TransactionEnd(t, s, ref, false)
 	queryCreateAssertAbsent(t, e, rolled)
 	if e.CatalogRead().Get(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(rolled.RowType)}) != nil || e.CatalogRead().Get(recreated.Address()) != recreated {

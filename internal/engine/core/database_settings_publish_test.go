@@ -36,7 +36,7 @@ func TestDatabaseSettingsPublication(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			candidate := own.Transactions.Catalog.Roles
+			candidate := own.Transactions.Journal().Roles
 			if candidate == before || e.RoleStore.Published != before || candidate.Settings.Lookup(key)[0].Value != "private" || before.Settings.Lookup(key) != nil {
 				t.Fatal("private row leaked or mutated committed backing")
 			}

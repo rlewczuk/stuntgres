@@ -50,7 +50,7 @@ func TestDomainAlterConstraintMessagePublication(t *testing.T) {
 			step("INSERT INTO public.stored VALUES(2)")
 			step("ALTER DOMAIN public.d ADD CONSTRAINT counted CHECK(nextval('public.calls')>0) NOT VALID")
 			step("ALTER DOMAIN public.d VALIDATE CONSTRAINT counted")
-			changes := s.Transactions.Catalog
+			changes := s.Transactions.Journal()
 			if len(typedef.DomainJournalOf(changes.Domain).ValidationFences()) != 1 || len(typedef.DomainJournalOf(changes.Clone().Domain).ValidationFences()) != 1 || typedef.DomainJournalOf(changes.Clone().Domain).ValidationFences()[0] != typedef.DomainJournalOf(changes.Domain).ValidationFences()[0] {
 				t.Fatal("immutable validation observation lost during clone")
 			}
@@ -71,7 +71,7 @@ func TestDomainAlterConstraintMessagePublication(t *testing.T) {
 			if kind == "multiple_validations" {
 				first := typedef.DomainJournalOf(changes.Domain).ValidationFences()[0]
 				step("ALTER DOMAIN public.d VALIDATE CONSTRAINT counted")
-				latest := s.Transactions.Catalog
+				latest := s.Transactions.Journal()
 				if len(typedef.DomainJournalOf(latest.Domain).ValidationFences()) != 2 || typedef.DomainJournalOf(latest.Domain).ValidationFences()[0] != first || len(typedef.DomainJournalOf(changes.Domain).ValidationFences()) != 1 {
 					t.Fatal("repeated validation replaced earliest or sibling fence")
 				}
@@ -257,7 +257,7 @@ func domainAlterOwnedIndexOutputs(t *testing.T, explicit bool) {
 				t.Fatal("setup CHECK event count")
 			}
 			step("ALTER DOMAIN public.d ADD CONSTRAINT never_replay CHECK(FALSE) NOT VALID")
-			view := e.PrivateCatalogLocked(s.Transactions.Catalog)
+			view := e.PrivateCatalogLocked(s.Transactions.Journal())
 			currentIndex := view.MustRelation(idx)
 			pending := s.Transactions.Writes[parent]
 			if len(pending) != 1 || pending[0].Row != original.Row || pending[0].Version != original.Version {
@@ -368,14 +368,14 @@ func domainAlterMessagePromotion(t *testing.T) {
 					t.Fatal(q, err)
 				}
 			}
-			if s.Transactions.Ref != ref || s.Transactions.Ticket != ticket || s.Transactions.Start != start || s.Transactions.State != session.TxActive || len(typedef.DomainJournalOf(s.Transactions.Catalog.Domain).ValidationFences()) != 1 {
+			if s.Transactions.Ref != ref || s.Transactions.Ticket != ticket || s.Transactions.Start != start || s.Transactions.State != session.TxActive || len(typedef.DomainJournalOf(s.Transactions.Journal().Domain).ValidationFences()) != 1 {
 				t.Fatal("promotion lost original ownership/observation")
 			}
-			observation := typedef.DomainJournalOf(s.Transactions.Catalog.Domain).ValidationFences()[0]
-			clone := s.Transactions.Catalog.Clone()
+			observation := typedef.DomainJournalOf(s.Transactions.Journal().Domain).ValidationFences()[0]
+			clone := s.Transactions.Journal().Clone()
 			journal := typedef.DomainWritable(clone)
 			journal.Validations = append(journal.Validations, observation)
-			if len(typedef.DomainJournalOf(s.Transactions.Catalog.Domain).ValidationFences()) != 1 {
+			if len(typedef.DomainJournalOf(s.Transactions.Journal().Domain).ValidationFences()) != 1 {
 				t.Fatal("clone mutated sibling observation slice")
 			}
 			_, failure := message.step(enginetest.Statement(t, "SELECT missing"))
@@ -383,7 +383,7 @@ func domainAlterMessagePromotion(t *testing.T) {
 				t.Fatal("promoted primary/recovery disposition", failure)
 			}
 			enginetest.SessionSQL(t, s, "ROLLBACK TO keep_prefix")
-			if len(typedef.DomainJournalOf(s.Transactions.Catalog.Domain).ValidationFences()) != 1 || typedef.DomainJournalOf(s.Transactions.Catalog.Domain).ValidationFences()[0] != observation {
+			if len(typedef.DomainJournalOf(s.Transactions.Journal().Domain).ValidationFences()) != 1 || typedef.DomainJournalOf(s.Transactions.Journal().Domain).ValidationFences()[0] != observation {
 				t.Fatal("savepoint recovery lost passive observation")
 			}
 			enginetest.SessionSQL(t, s, "INSERT INTO public.stored VALUES(3)")

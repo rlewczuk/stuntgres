@@ -243,7 +243,7 @@ func TestSequenceCreateRestartFailureAtomicity(t *testing.T) {
 						t.Fatal("failed CREATE emitted notice", notices)
 					}
 					before.assertUnchanged(t, e, s)
-					if s.Transactions.Catalog != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil || s.Transactions.State != session.TxIdle {
+					if s.Transactions.Journal() != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil || s.Transactions.State != session.TxIdle {
 						t.Fatal("failed implicit CREATE retained private publication")
 					}
 					_, err = sequencePreparedExecute(e, s, enginetest.Statement(t, "SELECT * FROM failed"), nil)
@@ -334,7 +334,7 @@ func TestSequenceCreateRestartTransactionalPublication(t *testing.T) {
 					_, err = sequencePreparedExecute(e, b, enginetest.Statement(t, "SELECT * FROM s"), nil)
 					sequenceCreateRestartDiagnostic(t, err, "42P01", `relation "s" does not exist`, "15")
 				}
-				if a.Transactions.Catalog != nil || a.Transactions.State != session.TxIdle {
+				if a.Transactions.Journal() != nil || a.Transactions.State != session.TxIdle {
 					t.Fatal("transaction end retained private CREATE")
 				}
 			})
@@ -417,7 +417,7 @@ func TestSequenceCreateRestartConstructorFailure(t *testing.T) {
 					}
 				}
 				before.assertUnchanged(t, e, s)
-				if s.Transactions.Catalog != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil || s.Transactions.State != session.TxIdle {
+				if s.Transactions.Journal() != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil || s.Transactions.State != session.TxIdle {
 					t.Fatal("constructor failure retained a private batch")
 				}
 				sequenceScalar(t, s, "SELECT nextval('kept')", 32)

@@ -59,8 +59,8 @@ func (s *StatementScope) BeginEventCommand(tag string) (*EventCommand, error) {
 		return nil, nil
 	}
 	holds := matched || previous != nil && previous.holdsEffects
-	if holds && s.Catalog == nil {
-		s.Catalog = s.Owner.Catalog.Clone()
+	if holds {
+		s.EditCatalog()
 	}
 	s.EventCommand = &EventCommand{Tag: tag, CollectDDL: collectDDL, holdsEffects: holds}
 	if holds {

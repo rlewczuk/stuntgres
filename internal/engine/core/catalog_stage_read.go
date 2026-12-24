@@ -14,13 +14,17 @@ import (
 	"stuntgres/internal/engine/view"
 )
 
+// stageJournalLocked is the pending journal s reads. A transaction that keeps
+// nothing after this statement has no pending journal of its own to read.
 func stageJournalLocked(s *CatalogStage) *session.Journal {
-	if s.statement != nil && !s.statement.Finished && s.statement.Catalog != nil {
-		return s.statement.Catalog
+	if s.statement != nil && !s.statement.Finished {
+		if own := s.statement.StatementCatalog(); own != nil {
+			return own
+		}
 	}
 	if s.Authorization.Session != nil &&
 		(s.Authorization.Session.Transactions.State == session.TxActive || s.Authorization.Session.Transactions.RetainsTransaction()) {
-		return s.Authorization.Session.Transactions.Catalog
+		return s.Authorization.Session.Transactions.Journal()
 	}
 	return nil
 }

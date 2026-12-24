@@ -37,7 +37,7 @@ func TestDriverBatchMaterializedReplacementRoots(t *testing.T) {
 					}
 				}
 				e.Mu.Lock()
-				view := e.PrivateCatalogLocked(s.Transactions.Catalog)
+				view := e.PrivateCatalogLocked(s.Transactions.Journal())
 				e.Mu.Unlock()
 				target := enginetest.CatalogRef(t, e, view, name)
 				original := e.Storage.Relations[target.Address]
@@ -54,13 +54,13 @@ func TestDriverBatchMaterializedReplacementRoots(t *testing.T) {
 				var previous *storage.Relation
 				for _, suffix := range []string{"WITH DATA", "WITH NO DATA", "WITH DATA"} {
 					e.Mu.Lock()
-					entry := e.PrivateStorageLocked(s.Transactions.Catalog, target.Address)
+					entry := e.PrivateStorageLocked(s.Transactions.Journal(), target.Address)
 					e.Mu.Unlock()
 					if _, err := m.step(enginetest.Statement(t, "REFRESH MATERIALIZED VIEW "+name+" "+suffix)); err != nil {
 						t.Fatal(err)
 					}
-					shape := s.Transactions.Catalog.Storage[target.Address]
-					if shape.Shape.Original != original || !storage.SameVersionRoot(shape.Shape.Root, root) || shape.Shape.ObservedEnds != ends || shape.Shape.Generation != generation || shape.Shape.Replacement == entry || shape.Shape.Replacement == previous || shape.Shape.Replacement.Generation != entry.Generation+1 || !shape.Shape.Rewritten || shape.HasSnapshot || shape.Relation != s.Transactions.Catalog.Descriptors[target.Address] {
+					shape := s.Transactions.Journal().Storage[target.Address]
+					if shape.Shape.Original != original || !storage.SameVersionRoot(shape.Shape.Root, root) || shape.Shape.ObservedEnds != ends || shape.Shape.Generation != generation || shape.Shape.Replacement == entry || shape.Shape.Replacement == previous || shape.Shape.Replacement.Generation != entry.Generation+1 || !shape.Shape.Rewritten || shape.HasSnapshot || shape.Relation != s.Transactions.Journal().Descriptors[target.Address] {
 						t.Fatal("replacement lost first committed or immediate private predecessor", shape)
 					}
 					if len(s.Transactions.Writes[target.Address]) != 0 {
@@ -140,10 +140,10 @@ func TestDriverBatchMaterializedPublicationGuards(t *testing.T) {
 				}
 			}
 			e.Mu.Lock()
-			view := e.PrivateCatalogLocked(s.Transactions.Catalog)
+			view := e.PrivateCatalogLocked(s.Transactions.Journal())
 			e.Mu.Unlock()
 			pending := enginetest.CatalogRef(t, e, view, "refresh_pending_idx")
-			replacement := s.Transactions.Catalog.Storage[target.Address].Shape.Replacement
+			replacement := s.Transactions.Journal().Storage[target.Address].Shape.Replacement
 			var err error
 			switch fence {
 			case "cancel":
@@ -214,7 +214,7 @@ func TestDriverBatchMaterializedPromotionSavepoint(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	shape := s.Transactions.Catalog.Storage[target.Address]
+	shape := s.Transactions.Journal().Storage[target.Address]
 	ref, ticket, start := s.Transactions.Ref, s.Transactions.Ticket, s.Transactions.Start
 	for _, q := range []string{"BEGIN", "SAVEPOINT kept", "INSERT INTO refresh_source VALUES(3)"} {
 		if _, err := m.step(enginetest.Statement(t, q)); err != nil {
@@ -226,7 +226,7 @@ func TestDriverBatchMaterializedPromotionSavepoint(t *testing.T) {
 		t.Fatal("promoted mark did not preserve failed-block recovery", err)
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO kept")
-	restored := s.Transactions.Catalog.Storage[target.Address]
+	restored := s.Transactions.Journal().Storage[target.Address]
 	if s.Transactions.State != session.TxActive || s.Transactions.Ref != ref || s.Transactions.Ticket != ticket || s.Transactions.Start != start || restored.Shape.Original != shape.Shape.Original || restored.Shape.Replacement != shape.Shape.Replacement || restored.Shape.Generation != shape.Shape.Generation || restored.Shape.ObservedEnds != shape.Shape.ObservedEnds || !restored.Shape.Rewritten || len(s.Transactions.Writes[source.Address]) != 1 || e.Storage.Relations[target.Address] != original || e.Visibility.CommitSeq() != frontier {
 		t.Fatal("savepoint recovery rebuilt or published retained replacement authority")
 	}
@@ -270,7 +270,7 @@ func TestDriverBatchProducerRoleAuthorityLifetime(t *testing.T) {
 				if _, err := m.step(enginetest.Statement(t, tc.query)); err != nil {
 					t.Fatal(err)
 				}
-				journal := s.Transactions.Catalog
+				journal := s.Transactions.Journal()
 				if journal == nil || journal.RolesBase != nil || journal.Roles != nil {
 					t.Fatal("producer read acquired private role-write authority")
 				}
@@ -290,7 +290,7 @@ func TestDriverBatchProducerRoleAuthorityLifetime(t *testing.T) {
 					if _, err := m.step(enginetest.Statement(t, "CREATE ROLE producer_own")); err != nil {
 						t.Fatal(err)
 					}
-					if journal.RolesBase != nil || s.Transactions.Catalog.RolesBase != roles || s.Transactions.Catalog.Roles == nil {
+					if journal.RolesBase != nil || s.Transactions.Journal().RolesBase != roles || s.Transactions.Journal().Roles == nil {
 						t.Fatal("real role write lost baseline or mutated retained producer journal")
 					}
 				} else {
@@ -343,14 +343,14 @@ func TestDriverBatchProducerRoleAuthoritySavepoint(t *testing.T) {
 	for _, q := range []string{"CREATE TABLE source(v INT)", "INSERT INTO source VALUES(1)", "CREATE INDEX source_idx ON source(v)", "BEGIN", "ALTER INDEX source_idx SET(fillfactor=80)", "SAVEPOINT before_producer"} {
 		enginetest.SessionSQL(t, s, q)
 	}
-	metadata := s.Transactions.Catalog
+	metadata := s.Transactions.Journal()
 	enginetest.SessionSQL(t, s, "CREATE TABLE discarded AS SELECT v FROM source")
-	producer := s.Transactions.Catalog
+	producer := s.Transactions.Journal()
 	if producer == metadata {
 		t.Fatal("producer mutated metadata journal")
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO before_producer")
-	if s.Transactions.Catalog != metadata {
+	if s.Transactions.Journal() != metadata {
 		t.Fatal("savepoint did not restore producer-free journal")
 	}
 	// The discarded immutable journal still owns its producer read; it must

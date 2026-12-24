@@ -216,7 +216,7 @@ func eventTriggerDDLPublicationFences(t *testing.T) {
 			if change == "completed_transaction" {
 				ref := enginetest.TransactionBegin(t, actor)
 				enginetest.SessionSQL(t, actor, "ALTER EVENT TRIGGER et_fence ENABLE ALWAYS")
-				if e.CatalogRead().State() != before.State() || actor.Transactions.Catalog == nil {
+				if e.CatalogRead().State() != before.State() || actor.Transactions.Journal() == nil {
 					t.Fatal("transaction mutation did not remain private")
 				}
 				// The successful statement consumed its execution fence. Later
@@ -233,7 +233,7 @@ func eventTriggerDDLPublicationFences(t *testing.T) {
 				// transaction; replacement retires that journal's actual epoch.
 				ref := enginetest.TransactionBegin(t, actor)
 				enginetest.SessionSQL(t, actor, "ALTER EVENT TRIGGER et_fence ENABLE ALWAYS")
-				journal := actor.Transactions.Catalog
+				journal := actor.Transactions.Journal()
 				if journal == nil || e.CatalogRead().State() != before.State() {
 					t.Fatal("missing unpublished transaction")
 				}
@@ -267,7 +267,7 @@ func eventTriggerDDLPublicationFences(t *testing.T) {
 					t.Fatal(err)
 				}
 				published := e.CatalogRead()
-				if !scope.Completed || scope.Catalog != nil || scope.CatalogAuthority != nil || published.Get(address).(*catalog.EventTrigger).FiringMode != catalog.TriggerAlways {
+				if !scope.Completed || scope.StatementCatalog() != nil || scope.CatalogAuthority != nil || published.Get(address).(*catalog.EventTrigger).FiringMode != catalog.TriggerAlways {
 					t.Fatal("standalone utility lost immediate completion")
 				}
 				if err = scope.Finish(nil); err != nil || e.CatalogRead().State() != published.State() {
@@ -361,7 +361,7 @@ func eventTriggerDDLPublicationRoutineDepth(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer scope.Finish(errors.New("unfinished depth-only routine"))
-				if scope.UsesCatalogOverlay() || scope.Catalog != nil || scope.Owner.Catalog != nil || scope.CatalogAuthority != nil || scope.EventCommand != nil || core.ScopeActiveSQLRoutineDepth(scope) != 0 {
+				if scope.UsesCatalogOverlay() || scope.StatementCatalog() != nil || scope.Owner.Journal() != nil || scope.CatalogAuthority != nil || scope.EventCommand != nil || core.ScopeActiveSQLRoutineDepth(scope) != 0 {
 					t.Fatal("routine witness already has an overlay route")
 				}
 				// The routine's first and only body statement is ineligible for an
@@ -377,7 +377,7 @@ func eventTriggerDDLPublicationRoutineDepth(t *testing.T) {
 				if err = result.Rows.Close(); err != nil {
 					t.Fatal(err)
 				}
-				if scope.Completed || scope.Catalog == nil || scope.EventCommand != nil || core.ScopeActiveSQLRoutineDepth(scope) != 0 || e.CatalogRead().State() != before.State() {
+				if scope.Completed || scope.StatementCatalog() == nil || scope.EventCommand != nil || core.ScopeActiveSQLRoutineDepth(scope) != 0 || e.CatalogRead().State() != before.State() {
 					t.Fatal("routine did not leave a private pending mutation with balanced depth")
 				}
 				authority := scope.CatalogAuthority

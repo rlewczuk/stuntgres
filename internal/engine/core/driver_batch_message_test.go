@@ -186,7 +186,7 @@ func TestDriverBatchQueuedPrefixCancellation(t *testing.T) {
 			if explicit {
 				want = session.TxAborted
 			}
-			if a.TransactionState() != want || a.Transactions.Writes != nil || a.Transactions.Catalog != nil || a.Transactions.RetainedMessage {
+			if a.TransactionState() != want || a.Transactions.Writes != nil || a.Transactions.Journal() != nil || a.Transactions.RetainedMessage {
 				t.Fatal("cancellation retained private effects")
 			}
 			enginetest.TransactionRows(t, b, "SELECT v FROM prefix")

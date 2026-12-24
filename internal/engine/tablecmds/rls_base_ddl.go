@@ -46,7 +46,7 @@ func stageRowSecurityFlagsAndUnlock(
 	err = scope.ValidateLockedRelation()
 	if err == nil {
 		e.CatalogChangeLocked(changes, old.Address(), next)
-		scope.Catalog = changes
+		scope.InstallCatalog(changes)
 	}
 	e.Mu.Unlock()
 	return core.Result{}, err

@@ -200,7 +200,7 @@ func TestTemporaryTableStagedNamespaceAuthority(t *testing.T) {
 	if err != nil || ref.Address != table.Namespace() || core.TemporaryNamespace(auth) != table.Namespace() {
 		t.Fatal("owned stage namespace unresolved", err)
 	}
-	if op.Session.TemporaryNamespace != (ids.ObjectAddress{}) || op.Session.Transactions.Catalog != nil {
+	if op.Session.TemporaryNamespace != (ids.ObjectAddress{}) || op.Session.Transactions.Journal() != nil {
 		t.Fatal("stage namespace published before CREATE success")
 	}
 	auth.StagedTemporary = ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}

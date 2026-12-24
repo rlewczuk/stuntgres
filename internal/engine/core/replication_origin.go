@@ -136,10 +136,10 @@ func (cluster *DatabaseCluster) reconcileStatementReplicationOriginsLocked(t *se
 		if reservation.Ref != t.Ref || reservation.TwoPhase || reservation.Stage != nil {
 			continue
 		}
-		retained := journalOwnsReplicationOrigin(t.Catalog, id, reservation.Address) || journalOwnsReplicationOrigin(statement, id, reservation.Address)
+		retained := journalOwnsReplicationOrigin(t.Journal(), id, reservation.Address) || journalOwnsReplicationOrigin(statement, id, reservation.Address)
 		for _, mark := range t.Savepoints {
 			retained = retained ||
-				journalOwnsReplicationOrigin(mark.Catalog, id, reservation.Address) ||
+				journalOwnsReplicationOrigin(mark.Journal(), id, reservation.Address) ||
 				journalOwnsReplicationOrigin(mark.StatementCatalog, id, reservation.Address)
 		}
 		if !retained {

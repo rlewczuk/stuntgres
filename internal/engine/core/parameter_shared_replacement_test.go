@@ -71,7 +71,7 @@ func TestParameterACLSharedReplacementFences(t *testing.T) {
 		s := enginetest.StartSession(t, b, nil)
 		enginetest.SessionSQL(t, s, "BEGIN")
 		enginetest.SessionSQL(t, s, "GRANT SET ON PARAMETER shared_unit.pending TO grant_reader")
-		original := s.Transactions.Catalog
+		original := s.Transactions.Journal()
 		enginetest.SessionSQL(t, s, "SAVEPOINT original")
 		enginetest.SessionSQL(t, s, "GRANT SET ON PARAMETER shared_unit.suffix TO grant_reader")
 		if err := engine.Restore(context.Background(), a, bytes.NewReader(nil)); err != nil {

@@ -39,9 +39,9 @@ func TestEnumIndexLayoutGenerationPrivateRoots(t *testing.T) {
 				enginetest.SessionSQL(t, s, "CREATE TABLE enum_generation_private_sibling(n INT)")
 				enginetest.SessionSQL(t, s, "INSERT INTO enum_generation_private_sibling VALUES(70)")
 				enginetest.SessionSQL(t, s, "CREATE INDEX enum_generation_private_sibling_idx ON enum_generation_private_sibling(n)")
-				privateView := e.PrivateCatalogLocked(s.Transactions.Catalog)
+				privateView := e.PrivateCatalogLocked(s.Transactions.Journal())
 				sibling := enginetest.CatalogRef(t, e, privateView, "enum_generation_private_sibling_idx").Address
-				siblingJournal := index.JournalIndexesOrZero(s.Transactions.Catalog)
+				siblingJournal := index.JournalIndexesOrZero(s.Transactions.Journal())
 				siblingRoot, siblingCandidate := siblingJournal.UniqueRoots[sibling], siblingJournal.Candidates[sibling]
 				siblingEntries := transactionalIndexSnapshot(siblingRoot)
 				if populated {
@@ -97,7 +97,7 @@ func TestEnumIndexLayoutGenerationPrivateRoots(t *testing.T) {
 				for _, retained := range []enumIndexGenerationReceipt{built, before, generated} {
 					retained.immutable(t)
 				}
-				current := index.JournalIndexesOrZero(s.Transactions.Catalog)
+				current := index.JournalIndexesOrZero(s.Transactions.Journal())
 				if current.UniqueRoots[sibling] != siblingRoot || current.Candidates[sibling] != siblingCandidate || !reflect.DeepEqual(siblingRoot.Entries, siblingEntries) || e.Storage.IndexRoots[unrelated.Address()] != unrelatedRoot || !reflect.DeepEqual(unrelatedRoot.Entries, unrelatedEntries) || e.Catalog.State.Get(before.descriptor.Address()) != nil || e.Storage.IndexRoots[before.descriptor.Address()] != nil {
 					t.Fatal("generation/column DDL changed sibling authority or published the private index early")
 				}
@@ -115,7 +115,7 @@ func TestEnumIndexLayoutGenerationPrivateRoots(t *testing.T) {
 				if e.Storage.IndexRoots[unrelated.Address()] != unrelatedRoot || !reflect.DeepEqual(unrelatedRoot.Entries, unrelatedEntries) || !reflect.DeepEqual(siblingRoot.Entries, siblingEntries) {
 					t.Fatal("commit mutated unrelated or retained private sibling roots")
 				}
-				if s.Transactions.Catalog != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil {
+				if s.Transactions.Journal() != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil {
 					t.Fatal("commit retained terminal private authority")
 				}
 				enginetest.LockEmpty(t, e)
@@ -213,7 +213,7 @@ func TestEnumIndexLayoutGenerationSavepointRoots(t *testing.T) {
 			enumIndexGenerationOutputs(t, restored, 1, 1)
 			enumIndexGenerationOutputTransport(t, generated, restored)
 			generated.immutable(t)
-			if e.PrivateCatalogLocked(s.Transactions.Catalog).MustRelation(prefix.parent.Address()).Columns[0].Usage.Type != generated.codec || len(restored.parent.Columns) != 2 {
+			if e.PrivateCatalogLocked(s.Transactions.Journal()).MustRelation(prefix.parent.Address()).Columns[0].Usage.Type != generated.codec || len(restored.parent.Columns) != 2 {
 				t.Fatal("column rollback lost correct generation/shape")
 			}
 			retained = append(retained, restored)
@@ -242,7 +242,7 @@ func TestEnumIndexLayoutGenerationSavepointRoots(t *testing.T) {
 	redoHeap := enginetest.CaptureHeapAbort(redo.store)
 	enginetest.TransactionEnd(t, s, tx, false)
 	indexMaintenanceUnchanged(t, e, committed)
-	if e.Visibility.CommitSeq() != frontier || s.Transactions.Catalog != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil || s.TransactionState() != session.TxIdle || e.Catalog.State.Get(prefix.parent.Address()) != nil || e.Storage.IndexRoots[prefix.descriptor.Address()] != nil {
+	if e.Visibility.CommitSeq() != frontier || s.Transactions.Journal() != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil || s.TransactionState() != session.TxIdle || e.Catalog.State.Get(prefix.parent.Address()) != nil || e.Storage.IndexRoots[prefix.descriptor.Address()] != nil {
 		t.Fatal("outer rollback published or retained private generation/root/rows")
 	}
 	// Physical tuple allocators are monotonic even for discarded private work;

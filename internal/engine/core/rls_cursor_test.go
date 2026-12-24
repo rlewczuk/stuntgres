@@ -112,7 +112,7 @@ func TestRLSCursorPublication(t *testing.T) {
 	target := roleTableRef(t, e, "t")
 	core.SetScopeAuthority(scope, &exec.Authority{Host: core.HostOf(scope)})
 	e.Mu.Lock()
-	descriptor := e.PrivateCatalogLocked(scope.Owner.Catalog).MustRelation(target.Address)
+	descriptor := e.PrivateCatalogLocked(scope.Owner.Journal()).MustRelation(target.Address)
 	program, err := core.EngineCaptureRowSecurityRelock(e, scope, descriptor, authorization.PrincipalRef{}, catalog.PolicySelect, false, false)
 	if err == nil {
 		err = core.EngineMaterializePolicySourcesLocked(e, scope)

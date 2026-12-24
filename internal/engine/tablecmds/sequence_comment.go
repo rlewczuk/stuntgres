@@ -61,7 +61,7 @@ func ExecuteSequenceComment(scope *core.StatementScope, s *parser.Comment, count
 	changes := scope.PendingCatalog().Clone()
 	e.CatalogChangeLocked(changes, ref.Address, &next)
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ref, e.Catalog.State.Get(ref.Address))
-	scope.Catalog = changes
+	scope.InstallCatalog(changes)
 	scope.RecordDDLCommand("COMMENT", ref.Address)
 	return core.Result{}, nil
 }

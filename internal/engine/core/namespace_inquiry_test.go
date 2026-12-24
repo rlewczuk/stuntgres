@@ -44,9 +44,9 @@ func TestNamespaceIdentityStagedAuthorityAndFinishVeto(t *testing.T) {
 			e.Mu.Lock()
 			var carried *catalog.Namespace
 			if prior {
-				scope.Catalog = session.NewJournal()
+				scope.InstallCatalog(session.NewJournal())
 				carried = &catalog.Namespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 999999}, ObjectName: "private_carried", Owner: e.RoleStore.Domain.Principal(10), ObjectRevision: 1}
-				e.CatalogChangeLocked(scope.Catalog, carried.Address(), carried)
+				e.CatalogChangeLocked(scope.StatementCatalog(), carried.Address(), carried)
 			}
 			auth, path, err := core.ScopeSchemaInquiryPathLocked(scope, e)
 			if err != nil {
@@ -54,7 +54,7 @@ func TestNamespaceIdentityStagedAuthorityAndFinishVeto(t *testing.T) {
 				t.Fatal(err)
 			}
 			id := core.TemporaryNamespace(auth)
-			candidate := scope.Catalog
+			candidate := scope.StatementCatalog()
 			if id == (ids.ObjectAddress{}) || len(path) != 2 || path[0] != id || candidate == nil || e.Catalog.State != base || s.TemporaryNamespace != (ids.ObjectAddress{}) {
 				e.Mu.Unlock()
 				t.Fatal("private first-use candidate", id, path)
@@ -65,7 +65,7 @@ func TestNamespaceIdentityStagedAuthorityAndFinishVeto(t *testing.T) {
 			}
 			before := len(candidate.Descriptors)
 			auth2, path2, err := core.ScopeSchemaInquiryPathLocked(scope, e)
-			if err != nil || core.TemporaryNamespace(auth2) != id || len(path2) != len(path) || len(candidate.Descriptors) != before || candidate != scope.Catalog {
+			if err != nil || core.TemporaryNamespace(auth2) != id || len(path2) != len(path) || len(candidate.Descriptors) != before || candidate != scope.StatementCatalog() {
 				e.Mu.Unlock()
 				t.Fatal("repeated inquiry allocated or lost overlay", err)
 			}
@@ -103,7 +103,7 @@ func TestNamespaceIdentityStagedAuthorityAndFinishVeto(t *testing.T) {
 			if err := scope.Finish(failure); !errors.Is(err, failure) {
 				t.Fatal(err)
 			}
-			if e.Catalog.State != base || s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Catalog != nil {
+			if e.Catalog.State != base || s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Journal() != nil {
 				t.Fatal("Finish veto published namespace")
 			}
 		})
@@ -127,7 +127,7 @@ func TestNamespaceIdentityNoPendingFastPath(t *testing.T) {
 	defer e.Mu.Unlock()
 	base, next := e.Catalog.State, e.Catalog.NextOID()
 	_, path, err := core.ScopeSchemaInquiryPathLocked(scope, e)
-	if err != nil || len(path) != 1 || scope.Catalog != nil || e.Catalog.State != base || e.Catalog.NextOID() != next {
+	if err != nil || len(path) != 1 || scope.StatementCatalog() != nil || e.Catalog.State != base || e.Catalog.NextOID() != next {
 		t.Fatal("no-pending path introduced catalog work", path, err)
 	}
 }

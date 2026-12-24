@@ -77,7 +77,7 @@ func TestAlterValidateConstraintForeignKeyOrdering(t *testing.T) {
 			// before exposing its shared stage; do not borrow a nil TX predecessor.
 			e.Mu.Lock()
 			predecessor := scope.PendingCatalog()
-			scope.Catalog = predecessor.Clone()
+			scope.InstallCatalog(predecessor.Clone())
 			stage := e.BeginCatalogStage(auth.Catalog)
 			stage.AuthorizeLocked(auth, s)
 			scope.Inheritance.Alter = &core.InheritanceAlterState{Stage: stage, InheritanceAlterPlan: table.InheritanceAlterPlan{
@@ -94,7 +94,7 @@ func TestAlterValidateConstraintForeignKeyOrdering(t *testing.T) {
 			if len(physical) != 1 {
 				t.Fatal("missing actual work item", len(physical))
 			}
-			if scope.Owner.Catalog != predecessor {
+			if scope.Owner.Journal() != predecessor {
 				t.Fatal("collector installed its private journal before Finish")
 			}
 			scheduled, changed := tablecmds.AlterForeignKeyWorklist(physical[0])

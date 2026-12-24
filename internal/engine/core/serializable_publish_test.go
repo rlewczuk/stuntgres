@@ -137,7 +137,7 @@ func TestSerializablePublicationDoomedCatalogIndexSequenceProviderAtomicity(t *t
 	e.Mu.Unlock()
 	validatedBefore := validations.Load()
 	op := enginetest.TransactionOperation(t, a)
-	err := core.EnginePublishRows(e, op, node.Ref, a.Transactions.Writes, a.Transactions.Deletes, a.Transactions.Catalog, nil, nil)
+	err := core.EnginePublishRows(e, op, node.Ref, a.Transactions.Writes, a.Transactions.Deletes, a.Transactions.Journal(), nil, nil)
 	serializableUnitDiagnostic(t, err, "Canceled on identification as a pivot, during commit attempt.")
 	if validations.Load() <= validatedBefore {
 		t.Fatal("real provider did not validate nonempty private catalog preparation")
@@ -169,7 +169,7 @@ func TestSerializablePublicationNonemptyLateOrdinaryFailureCannotDoomPeer(t *tes
 	before := serializableSnapshotPublication(e)
 	e.Mu.Unlock()
 	op := enginetest.TransactionOperation(t, a)
-	err := core.EnginePublishRows(e, op, node.Ref, a.Transactions.Writes, a.Transactions.Deletes, a.Transactions.Catalog, nil, nil)
+	err := core.EnginePublishRows(e, op, node.Ref, a.Transactions.Writes, a.Transactions.Deletes, a.Transactions.Journal(), nil, nil)
 	if err == nil || err.Error() != "stuntgres: storage generation exhausted" {
 		t.Fatal("nonempty final ordinary veto", err)
 	}

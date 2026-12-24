@@ -83,7 +83,7 @@ func TestAmcheckCallableAuthorityPrecedence(t *testing.T) {
 					core.CommandStateRuleAction(&scratch).Auth = &ruleAuth
 					core.ScopeInstallRuleScratch(scope, scratch)
 					beforeRole := scope.Op.RoleState()
-					beforeCatalog := scope.Catalog
+					beforeCatalog := scope.StatementCatalog()
 					ctx, cancel := context.WithCancel(context.Background())
 					defer cancel()
 					scope.Op.Ctx = ctx
@@ -148,7 +148,7 @@ func TestAmcheckCallableAuthorityPrecedence(t *testing.T) {
 								t.Fatal("missing authorized contents", object)
 							}
 						case "lo_put":
-							if object.OID != 920191 || scope.Catalog == beforeCatalog {
+							if object.OID != 920191 || scope.StatementCatalog() == beforeCatalog {
 								t.Fatal("authorized write missing", object)
 							}
 						case "pgrowlocks":
@@ -164,7 +164,7 @@ func TestAmcheckCallableAuthorityPrecedence(t *testing.T) {
 							message = "permission denied for table callable_rows"
 						}
 						amcheckUnitDiagnostic(t, err, sqlstate.Error{Code: "42501", Message: message})
-						if value != 0 || object != (functions.LargeObjectResult{}) || rows != nil || scope.Catalog != beforeCatalog {
+						if value != 0 || object != (functions.LargeObjectResult{}) || rows != nil || scope.StatementCatalog() != beforeCatalog {
 							t.Fatal("denied host returned contents or staged effects", value, object, rows)
 						}
 					}

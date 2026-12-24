@@ -75,7 +75,7 @@ func TestConstraintEnforcementHistoryOrdering(t *testing.T) {
 			}
 			e.Mu.Lock()
 			predecessor := scope.PendingCatalog()
-			scope.Catalog = predecessor.Clone()
+			scope.InstallCatalog(predecessor.Clone())
 			stage := e.BeginCatalogStage(auth.Catalog)
 			stage.AuthorizeLocked(auth, s)
 			scope.Inheritance.Alter = &core.InheritanceAlterState{Stage: stage, InheritanceAlterPlan: table.InheritanceAlterPlan{Root: old, Actions: raw.Actions, Types: prep.Types, Events: map[ids.ObjectAddress][]table.InheritanceAlterEvent{}}}
@@ -137,7 +137,7 @@ func TestConstraintEnforcementHistoryOrdering(t *testing.T) {
 			if _, err := table.ResolveAlterForeignKeys(next, invalid, nil); !errors.Is(err, ids.ErrCatalogReplaced) {
 				t.Fatal("never-admitted invalid work accepted", err)
 			}
-			if scope.Owner.Catalog != predecessor || e.Catalog.State != base || e.Storage.Relations[old.Address()] != store || !reflect.DeepEqual(old.Constraints.ForeignKeys, original) {
+			if scope.Owner.Journal() != predecessor || e.Catalog.State != base || e.Storage.Relations[old.Address()] != store || !reflect.DeepEqual(old.Constraints.ForeignKeys, original) {
 				t.Fatal("private queue published or changed original")
 			}
 			scope.Inheritance.Alter = nil

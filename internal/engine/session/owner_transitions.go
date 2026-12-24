@@ -150,7 +150,7 @@ func (t *TransactionOwner) TwoPhaseEntry(gid string, ref ids.TxRef, owner author
 		GinRevision:    t.GinRevision,
 		Deletes:        t.Deletes,
 		Stats:          t.Stats,
-		Catalog:        t.Catalog,
+		Catalog:        t.Journal(),
 		LogicalChanges: t.LogicalChanges,
 		Roots:          t.Roots,
 		Frontier:       t.Frontier,

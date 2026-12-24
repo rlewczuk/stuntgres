@@ -143,8 +143,8 @@ func (r *alterTableRun) adoptChangesLocked() error {
 			return err
 		}
 	}
-	r.previousCatalog = r.scope.Catalog
-	r.scope.Catalog = r.changes
+	r.previousCatalog = r.scope.StatementCatalog()
+	r.scope.InstallCatalog(r.changes)
 	return nil
 }
 
@@ -207,13 +207,13 @@ func (r *alterTableRun) stageForeignKeys(actions []parser.AlterTableAction) erro
 // settleCandidate bumps the revision and stages persistence and access-method changes; done reports a statement that changed nothing.
 func (r *alterTableRun) settleCandidate(actions []parser.AlterTableAction) (done bool, err error) {
 	if table.ConstraintModesOnly(actions) && r.next == r.old && r.stage.DescriptorCount() == 0 && r.stage.RemovalCount() == 0 {
-		r.scope.Catalog = r.previousCatalog
+		r.scope.InstallCatalog(r.previousCatalog)
 		return true, nil
 	}
 	if (r.hasCluster || r.materializedOptions) && r.finish.NoOp && r.next == r.old && !r.preparation.Persistence.Changed && !r.preparation.AccessMethod.Changed {
 		// Deferred metadata validated without changing the candidate.
 		// Keep the private analysis environment's exact journal identity too.
-		r.scope.Catalog = r.previousCatalog
+		r.scope.InstallCatalog(r.previousCatalog)
 		return true, nil
 	}
 	if (r.hasValidations || r.hasRuleModes || r.hasTriggerModes || r.hasColumnStorage || r.hasColumnStatistics || r.hasReplicaIdentity || r.materializedOptions) &&

@@ -106,9 +106,9 @@ func TestBtreeGINCompoundHelperOwnerACL(t *testing.T) {
 			writes := session.Transactions.Writes[idx.SQLIndex.Parent]
 			enginetest.SessionSQL(t, session, alter)
 			e.Mu.Lock()
-			privateView := e.PrivateCatalogLocked(session.Transactions.Catalog)
+			privateView := e.PrivateCatalogLocked(session.Transactions.Journal())
 			privateIndex := privateView.MustRelation(idx.Address())
-			privateRoot := index.EffectiveRoot(e.Storage.IndexRoots, session.Transactions.Catalog, idx.Address())
+			privateRoot := index.EffectiveRoot(e.Storage.IndexRoots, session.Transactions.Journal(), idx.Address())
 			e.Mu.Unlock()
 			assertProjection(privateView, privateIndex, privateRoot)
 			nextWrites := session.Transactions.Writes[idx.SQLIndex.Parent]

@@ -43,7 +43,7 @@ func resetStatsKey(t *testing.T, e *core.Engine, s *session.Session, name string
 func resetStatsCreate(t *testing.T, e *core.Engine, s *session.Session, name string) statistics.Key {
 	t.Helper()
 	statsFunctionExec(t, s, "CREATE SUBSCRIPTION "+name+" CONNECTION '' PUBLICATION p WITH (connect=false,slot_name=NONE)")
-	key := resetStatsKey(t, e, s, name, s.Transactions.Catalog)
+	key := resetStatsKey(t, e, s, name, s.Transactions.Journal())
 	var snapshot statistics.Reader
 	snapshot.Configure("snapshot", 1)
 	if got := snapshot.Read(&e.Statistics, key, time.Now()); got != (statistics.Fact{Generation: got.Generation}) || !statsLifetimeSnapshotContains(&snapshot, key) {

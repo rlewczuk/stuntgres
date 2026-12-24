@@ -72,7 +72,7 @@ func finishForeignTableCreation(scope *core.StatementScope, stage *core.CatalogS
 		var options []catalog.ForeignOption
 		if jobs[i].Attribute != 0 {
 			e.Mu.Lock()
-			read := e.PrivateCatalogLocked(scope.Catalog)
+			read := e.PrivateCatalogLocked(scope.PendingCatalog())
 			prepared, values, err := fdw.PrepareColumnValidation(read, jobs[i])
 			e.Mu.Unlock()
 			if err != nil {

@@ -40,9 +40,7 @@ func (s *StatementScope) StageForeignConstruction(stage *CatalogStage, address i
 			return nil, fmt.Errorf("stuntgres: invalid foreign column construction schedule")
 		}
 	}
-	if s.Catalog == nil {
-		s.Catalog = s.PendingCatalog().Clone()
-	}
+	s.EditCatalog()
 	token := &ForeignConstruction{scope: s, expected: complete, foreign: complete.Foreign, columns: slices.Clone(columns)}
 	if s.foreignConstructions == nil {
 		s.foreignConstructions = make(map[ids.ObjectAddress]*ForeignConstruction)
@@ -51,17 +49,18 @@ func (s *StatementScope) StageForeignConstruction(stage *CatalogStage, address i
 	if _, err := e.PublishCatalogOperation(s.Op, s, prepared, PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 		return nil, err
 	}
-	// Publication is forced private by s.Catalog. Its return and this journal
+	// Publication is forced private by EditCatalog. Its return and this journal
 	// substitution contain no SQL/application callback or reentrant user hook.
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	current, ok := e.PrivateCatalogLocked(s.Catalog).Relation(address)
+	changes := s.EditCatalog()
+	current, ok := e.PrivateCatalogLocked(changes).Relation(address)
 	if !ok || current != complete {
 		return nil, catalog.Conflict{}
 	}
 	shell := *current
 	shell.Foreign = nil
-	e.CatalogChangeLocked(s.Catalog, address, &shell)
+	e.CatalogChangeLocked(changes, address, &shell)
 	token.expected = &shell
 	return token, nil
 }
@@ -142,7 +141,7 @@ func (t *ForeignConstruction) currentLocked() error {
 	if s == nil || s.Finished || s.foreignConstructions[t.expected.Address()] != t {
 		return fmt.Errorf("stuntgres: inactive foreign construction")
 	}
-	read := s.Engine().PrivateCatalogLocked(s.Catalog)
+	read := s.Engine().PrivateCatalogLocked(s.PendingCatalog())
 	current, ok := read.Relation(t.expected.Address())
 	if read.Epoch() != s.TxRef.Epoch() || !ok || current != t.expected {
 		return catalog.Conflict{}
@@ -160,7 +159,7 @@ func (t *ForeignConstruction) Complete() error {
 	e := s.Engine()
 	e.Mu.Lock()
 	err := t.currentLocked()
-	read := e.PrivateCatalogLocked(s.Catalog)
+	read := e.PrivateCatalogLocked(s.PendingCatalog())
 	current := t.expected
 	e.Mu.Unlock()
 	if err != nil {

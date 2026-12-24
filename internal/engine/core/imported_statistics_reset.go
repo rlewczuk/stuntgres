@@ -45,7 +45,7 @@ func (s *StatementScope) truncateResetsImportedStatisticsLocked(current *session
 	var entry *session.Journal
 	if marks := s.Owner.Savepoints; len(marks) != 0 {
 		mark := marks[len(marks)-1]
-		entry = mark.Catalog
+		entry = mark.Journal()
 		if mark.Internal && mark.StatementCatalog != nil {
 			entry = mark.StatementCatalog
 		}

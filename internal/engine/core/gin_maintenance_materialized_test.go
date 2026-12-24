@@ -215,7 +215,7 @@ func ginCoreMaterializedCleanRefresh(t *testing.T, e *core.Engine, explicit bool
 				e.Mu.Lock()
 				defer e.Mu.Unlock()
 				for _, prior := range old {
-					candidate, ok := index.JournalIndexesOrZero(actor.Transactions.Catalog).Candidates[prior.target.Address()]
+					candidate, ok := index.JournalIndexesOrZero(actor.Transactions.Journal()).Candidates[prior.target.Address()]
 					if !ok || candidate.Root == nil || candidate.Root.Gin == nil || len(candidate.Root.Entries) != len(want) || storage.GinPendingIncidences(candidate.Root.Gin) != 0 || e.Storage.IndexRoots[prior.target.Address()] != prior.root {
 						t.Fatal("private concurrent refresh lost cleaned source placement or published its candidate")
 					}

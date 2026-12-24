@@ -37,7 +37,7 @@ func TestPGInitPrivsExtensionPrivateAuthority(t *testing.T) {
 	private := func() catalog.Read {
 		e.Mu.Lock()
 		defer e.Mu.Unlock()
-		return e.PrivateCatalogLocked(session.TxOwnerOf(tx).Catalog)
+		return e.PrivateCatalogLocked(session.TxOwnerOf(tx).Journal())
 	}
 	run("ALTER EXTENSION pageinspect ADD TABLE ip_private_member")
 	initial := private().State().InitialPrivilege(address)
@@ -45,7 +45,7 @@ func TestPGInitPrivsExtensionPrivateAuthority(t *testing.T) {
 		t.Fatal("private ADD did not transfer initial delta")
 	}
 	run("GRANT INSERT ON ip_private_member TO ip_private_reader")
-	changes := session.TxOwnerOf(tx).Catalog
+	changes := session.TxOwnerOf(tx).Journal()
 	if changes.RolesBase != publishedRoles || changes.Roles == nil || changes.Roles.Revision == publishedRoles.Revision {
 		t.Fatal("GRANT fixture did not distinguish committed/private role authority")
 	}

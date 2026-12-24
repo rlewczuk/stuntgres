@@ -51,10 +51,7 @@ func (s *StatementScope) prepareForeignValidator(
 	// This seam admits only actual SQL-validator invocations, including table
 	// ALTER and IMPORT. Preserve any journal already owned by the statement so
 	// routine row effects and the outer catalog candidate reach root Finish.
-	if s.Catalog == nil {
-		s.Catalog = s.Owner.Catalog.Clone()
-	}
-	read := e.PrivateCatalogLocked(s.Catalog)
+	read := e.PrivateCatalogLocked(s.EditCatalog())
 	e.Mu.Unlock()
 	return foreignValidatorFrame(read, d, kind, options)
 }

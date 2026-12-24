@@ -57,30 +57,30 @@ func TestReplicationOriginReservationLifecycle(t *testing.T) {
 	}
 	journal := session.NewJournal()
 	journal.Descriptors[address] = d
-	owner.Catalog = journal
+	owner.InstallJournal(journal)
 	e.Cluster.reconcileReplicationOriginsLocked(owner)
 	if len(e.Cluster.origins.reservations) != 1 {
 		t.Fatal("current journal lost exclusion")
 	}
 	// Keep the actual ancestor journal, not a reconstruction after rollback.
-	mark := session.SavepointMark{TransactionEffects: session.TransactionEffects{Catalog: journal}}
+	mark := session.SavepointMark{TransactionEffects: session.EffectsWithJournal(journal)}
 	owner.Savepoints = []session.SavepointMark{mark}
-	owner.Catalog = journal.Clone()
-	owner.Catalog.Descriptors[address] = nil
-	owner.Catalog.InvalidatePrivateRead()
+	owner.InstallJournal(journal.Clone())
+	owner.Journal().Descriptors[address] = nil
+	owner.Journal().InvalidatePrivateRead()
 	e.Cluster.reconcileReplicationOriginsLocked(owner)
 	if len(e.Cluster.origins.reservations) != 1 {
 		t.Fatal("revivable create/drop lost exclusion")
 	}
-	owner.Catalog = mark.Catalog
+	owner.InstallJournal(mark.Journal())
 	owner.Savepoints = nil
 	e.Cluster.reconcileReplicationOriginsLocked(owner)
 	if len(e.Cluster.origins.reservations) != 1 || journal.Descriptors[address] != d {
 		t.Fatal("ancestor journal changed")
 	}
-	owner.Catalog = journal.Clone()
-	owner.Catalog.Descriptors[address] = nil
-	owner.Catalog.InvalidatePrivateRead()
+	owner.InstallJournal(journal.Clone())
+	owner.Journal().Descriptors[address] = nil
+	owner.Journal().InvalidatePrivateRead()
 	// A procedural mark retains the actual outer statement journal separately.
 	owner.Savepoints = []session.SavepointMark{{StatementCatalog: journal}}
 	e.Cluster.reconcileReplicationOriginsLocked(owner)

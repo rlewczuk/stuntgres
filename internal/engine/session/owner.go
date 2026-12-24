@@ -113,7 +113,7 @@ type TransactionEffects struct {
 	Writes  map[ids.ObjectAddress][]storage.RowVersion
 	Deletes map[ids.ObjectAddress]*visibility.PrivateDeletes
 	Stats   statistics.Ledger
-	Catalog *Journal
+	journal *Journal // used only through Journal and InstallJournal
 	CommitEffects
 }
 

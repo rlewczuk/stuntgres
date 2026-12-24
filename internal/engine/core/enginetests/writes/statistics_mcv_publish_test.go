@@ -181,7 +181,7 @@ func TestStatisticsMCVJournalOwnership(t *testing.T) {
 			store := e.Storage.Relations[ref.Address]
 			enginetest.SessionSQL(t, s, "BEGIN")
 			enginetest.SessionSQL(t, s, "ANALYZE nd_owner(a,b)")
-			journal := s.Transactions.Catalog
+			journal := s.Transactions.Journal()
 			selected := journal.Statistics[ref.Address].Extended[a]
 			if selected == nil || selected == old || selected.MCVData.Rows != 3 || selected.ExpressionLen() != 1 || len(selected.Items) != 4 || len(selected.DependencyItems) == 0 || analyzeFacts(e, ref.Address) != before || journal.Clone().Statistics[ref.Address].Extended[a] != selected || e.Storage.Relations[ref.Address] != store {
 				t.Fatal("private combined ownership lost")
@@ -189,7 +189,7 @@ func TestStatisticsMCVJournalOwnership(t *testing.T) {
 			enginetest.SessionSQL(t, s, "SAVEPOINT mcv_mark")
 			enginetest.SessionSQL(t, s, "ANALYZE nd_owner(a,c)")
 			enginetest.SessionSQL(t, s, "ROLLBACK TO mcv_mark")
-			if s.Transactions.Catalog.Statistics[ref.Address].Extended[a] != selected {
+			if s.Transactions.Journal().Statistics[ref.Address].Extended[a] != selected {
 				t.Fatal("savepoint replaced backing")
 			}
 			enginetest.SessionSQL(t, peer, "ANALYZE nd_owner(a,c)")

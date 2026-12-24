@@ -550,7 +550,7 @@ func TestPreparedCompetingGIDDisposesWholeLoser(t *testing.T) {
 		t.Fatal("wrong registry winner")
 	}
 	for i, owner := range owners {
-		if owner.TransactionState() != session.TxIdle || owner.Transactions.Ticket != nil || owner.Transactions.Catalog != nil || len(owner.Transactions.Writes) != 0 || len(owner.Transactions.Deletes) != 0 || len(owner.Transactions.Roots) != 0 {
+		if owner.TransactionState() != session.TxIdle || owner.Transactions.Ticket != nil || owner.Transactions.Journal() != nil || len(owner.Transactions.Writes) != 0 || len(owner.Transactions.Deletes) != 0 || len(owner.Transactions.Roots) != 0 {
 			t.Fatal("whole transaction did not detach/end", i)
 		}
 		owner.Settings.Mu.Lock()

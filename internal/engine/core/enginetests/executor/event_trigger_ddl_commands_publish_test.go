@@ -102,7 +102,7 @@ func TestEventTriggerDDLCommandsPublication(t *testing.T) {
 				if _, err := scope.Execute(enginetest.Statement(t, q), 0, nil); err != nil {
 					t.Fatal(err)
 				}
-				if scope.Catalog == nil || scope.Completed || scope.EventCommand != nil {
+				if scope.StatementCatalog() == nil || scope.Completed || scope.EventCommand != nil {
 					t.Fatal("helper callback escaped private Finish ownership or retained lexical state")
 				}
 				private := e.PrivateCatalogLocked(scope.PendingCatalog())
@@ -135,7 +135,7 @@ func TestEventTriggerDDLCommandsPublication(t *testing.T) {
 				if e.CatalogRead().State() != before.State() || e.RoleStore.Published != roles || e.Visibility.CommitSeq() != frontier || e.Storage.Relations[target.Address] != targetStore || e.Storage.Relations[audit.Address] != auditStore {
 					t.Fatal("rejected command published catalog/roles/rows/frontier")
 				}
-				if !scope.Finished || scope.EventCommand != nil || scope.View != nil || scope.Stage.Rows != nil || scope.Stage.Deletes != nil || scope.OwnWrites != nil || scope.OwnDeletes != nil || core.ActiveScopeOfLease(op.Lease) != nil || core.OperationCatalog(op) != op.Session.Transactions.Catalog {
+				if !scope.Finished || scope.EventCommand != nil || scope.View != nil || scope.Stage.Rows != nil || scope.Stage.Deletes != nil || scope.OwnWrites != nil || scope.OwnDeletes != nil || core.ActiveScopeOfLease(op.Lease) != nil || core.OperationCatalog(op) != op.Session.Transactions.Journal() {
 					t.Fatal("rejected Finish retained live statement/stage authority")
 				}
 				e.Mu.Lock()

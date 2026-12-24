@@ -33,7 +33,7 @@ func TestTransactionalPoliciesPayload(t *testing.T) {
 	}
 	enginetest.SessionSQL(t, s, "BEGIN")
 	enginetest.SessionSQL(t, s, "CREATE POLICY original ON payload_t AS RESTRICTIVE FOR UPDATE TO payload_b,payload_a,payload_b USING(id>0)")
-	private := func() *catalog.Relation { return s.Transactions.Catalog.Descriptors[ref.Address].(*catalog.Relation) }
+	private := func() *catalog.Relation { return s.Transactions.Journal().Descriptors[ref.Address].(*catalog.Relation) }
 	first := private()
 	p := first.Security.Policies[0]
 	wantRoles := []catalog.PolicyRole{{Ref: b.Ref}, {Ref: a.Ref}, {Ref: b.Ref}}

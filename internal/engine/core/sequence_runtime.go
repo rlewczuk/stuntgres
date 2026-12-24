@@ -28,8 +28,8 @@ func (h *statementHost) Sequence(request functions.SequenceRequest) (int64, erro
 	}
 	e.Mu.Lock()
 	before, beforeErr := scope.callableAuthorizationLocked(e)
-	if beforeErr == nil && scope.Catalog != nil {
-		before.Catalog = e.PrivateCatalogLocked(scope.Catalog)
+	if beforeErr == nil && scope.StatementCatalog() != nil {
+		before.Catalog = e.PrivateCatalogLocked(scope.StatementCatalog())
 		before.Recapture(before.Catalog)
 	}
 	if beforeErr == nil &&
@@ -66,8 +66,8 @@ func (h *statementHost) Sequence(request functions.SequenceRequest) (int64, erro
 	if err != nil {
 		return 0, err
 	}
-	if scope.Catalog != nil {
-		auth.Catalog = e.PrivateCatalogLocked(scope.Catalog)
+	if scope.StatementCatalog() != nil {
+		auth.Catalog = e.PrivateCatalogLocked(scope.StatementCatalog())
 		auth.Recapture(auth.Catalog)
 	}
 	d, ok := auth.Catalog.Relation(ref.Address)

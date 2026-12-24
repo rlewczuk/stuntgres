@@ -211,7 +211,7 @@ func TestAlterAccessMethodPublication(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.Mu.Lock()
-		err = e.CatalogPreflightLocked(s.Transactions.Catalog)
+		err = e.CatalogPreflightLocked(s.Transactions.Journal())
 		e.Mu.Unlock()
 		var conflict catalog.Conflict
 		if !errors.As(err, &conflict) {
@@ -285,7 +285,7 @@ func TestAlterAccessMethodAdmissionJournal(t *testing.T) {
 	relation := enginetest.PrimaryKeyUnitRelation(t, e, "method_admission")
 	ref := e.Catalog.Domain.Ref(e.CatalogRead().Epoch(), relation.Address())
 	got, read, err := scope.WriteHost().UniqueParent(ref)
-	if err != nil || got != relation || scope.PendingCatalog() != before || scope.Catalog != nil {
+	if err != nil || got != relation || scope.PendingCatalog() != before || scope.StatementCatalog() != nil {
 		t.Fatal("read admission manufactured private catalog work", err)
 	}
 	if _, err := visibility.ResolveRelationHeapAccess(read, ref); err != nil {

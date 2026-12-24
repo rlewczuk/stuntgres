@@ -118,7 +118,7 @@ func (s *StatementScope) advanceSepgsqlPublish(before, next *catalog.State) {
 	}
 }
 func (s *StatementScope) captureSepgsqlObservations() error {
-	if len(s.receipts.sepgsqlObservations) == 0 || len(s.Stage.Rows) == 0 && len(s.Stage.Deletes) == 0 && s.Catalog == nil {
+	if len(s.receipts.sepgsqlObservations) == 0 || len(s.Stage.Rows) == 0 && len(s.Stage.Deletes) == 0 && s.StatementCatalog() == nil {
 		return nil
 	}
 	e := s.Engine()
@@ -139,6 +139,6 @@ func (s *StatementScope) captureSepgsqlObservations() error {
 	if err := s.validateSepgsqlObservations(e.Catalog.State); err != nil {
 		return err
 	}
-	s.Catalog = journal
+	s.InstallCatalog(journal)
 	return nil
 }

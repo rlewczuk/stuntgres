@@ -56,11 +56,11 @@ func TestTransactionalIndexMaintenanceRootIdentity(t *testing.T) {
 			entries := transactionalIndexSnapshot(root)
 			tx := enginetest.TransactionBegin(t, s)
 			for _, q := range []string{"ALTER INDEX ix RENAME TO fresh", "ALTER INDEX fresh SET(fillfactor=80.0,deduplicate_items=off)", "ALTER INDEX fresh RESET(fillfactor)", "ALTER INDEX fresh RESET(deduplicate_items)"} {
-				previous := e.PrivateCatalogLocked(s.Transactions.Catalog).MustRelation(old.Address())
+				previous := e.PrivateCatalogLocked(s.Transactions.Journal()).MustRelation(old.Address())
 				previousName := previous.Name()
 				previousOptions := slices.Clone(previous.StorageOptions.Base)
 				enginetest.SessionSQL(t, s, q)
-				view := e.PrivateCatalogLocked(s.Transactions.Catalog)
+				view := e.PrivateCatalogLocked(s.Transactions.Journal())
 				next := view.MustRelation(old.Address())
 				if previous.Name() != previousName || !reflect.DeepEqual(previous.StorageOptions.Base, previousOptions) {
 					t.Fatal("metadata operation mutated retained predecessor descriptor/option slice")
@@ -68,11 +68,11 @@ func TestTransactionalIndexMaintenanceRootIdentity(t *testing.T) {
 				if next.Address() != old.Address() || next.SQLIndex != definition || view.Get(definition.Parent) != parent || e.Storage.Relations[definition.Parent] != store || e.Storage.IndexRoots[old.Address()] != root || e.Storage.IndexRoots[sibling.Address()] != siblingRoot {
 					t.Fatal("metadata-only operation changed identity/providers/root/store")
 				}
-				j := index.JournalIndexesOrZero(s.Transactions.Catalog)
+				j := index.JournalIndexesOrZero(s.Transactions.Journal())
 				if len(j.Candidates) != 0 || len(j.Rebuilds) != 0 {
 					t.Fatal("metadata operation requested a key build", j)
 				}
-				journal := s.Transactions.Catalog
+				journal := s.Transactions.Journal()
 				if journal.RolesBase != nil || journal.Roles != nil || len(journal.Storage) != 0 {
 					t.Fatal("metadata operation retained role-root or heap replacement authority")
 				}
@@ -128,7 +128,7 @@ func TestTransactionalIndexMaintenanceJournalSavepoints(t *testing.T) {
 	for _, q := range []string{"ALTER INDEX ix RENAME TO fresh", "ALTER INDEX fresh SET(fillfactor=80.0,deduplicate_items=off)", "INSERT INTO t VALUES(3,'before')", "SAVEPOINT keep"} {
 		enginetest.SessionSQL(t, s, q)
 	}
-	prefix := s.Transactions.Catalog
+	prefix := s.Transactions.Journal()
 	copy := prefix.Clone()
 	writes := s.Transactions.Writes[old.SQLIndex.Parent]
 	deletes := s.Transactions.Deletes[old.SQLIndex.Parent]
@@ -142,7 +142,7 @@ func TestTransactionalIndexMaintenanceJournalSavepoints(t *testing.T) {
 		for _, q := range []string{"ALTER INDEX fresh RESET(fillfactor)", "ALTER INDEX fresh RENAME TO later", "DROP INDEX later,expression", "INSERT INTO t VALUES(1,'after')"} {
 			enginetest.SessionSQL(t, s, q)
 		}
-		removed := e.PrivateCatalogLocked(s.Transactions.Catalog)
+		removed := e.PrivateCatalogLocked(s.Transactions.Journal())
 		if removed.Get(old.Address()) != nil || removed.Get(derived.Address()) != nil {
 			t.Fatal("drop did not remove exact private identities")
 		}
@@ -158,8 +158,8 @@ func TestTransactionalIndexMaintenanceJournalSavepoints(t *testing.T) {
 		}
 		discarded = append(discarded, suffix[len(writes)])
 		enginetest.SessionSQL(t, s, "ROLLBACK TO keep")
-		restored := e.PrivateCatalogLocked(s.Transactions.Catalog)
-		enginetest.AssertJournalDiscards(t, s.Transactions.Catalog, prefix, old.SQLIndex.Parent, stored, discarded...)
+		restored := e.PrivateCatalogLocked(s.Transactions.Journal())
+		enginetest.AssertJournalDiscards(t, s.Transactions.Journal(), prefix, old.SQLIndex.Parent, stored, discarded...)
 		enginetest.AssertHeapAbort(t, stored, heapBefore, 0)
 		if restored.Get(old.Address()) != prefixDescriptor || restored.MustRelation(old.Address()).SQLIndex != prefixDefinition || restored.Get(derived.Address()) != derived || !storage.SameVersionRoot(s.Transactions.Writes[old.SQLIndex.Parent], writes) || !reflect.DeepEqual(s.Transactions.Deletes[old.SQLIndex.Parent], deleteCapture) || !reflect.DeepEqual(deletes, deleteCapture) {
 			t.Fatal("savepoint did not restore exact descriptor/provider/write/deletion authority")
@@ -207,7 +207,7 @@ func TestTransactionalIndexMaintenanceAtomicPublication(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if scope.Catalog == nil || scope.Catalog.Descriptors[old.Address()] == nil || s.Transactions.Catalog != nil || e.Catalog.State.Get(old.Address()) != old || e.Storage.IndexRoots[old.Address()] != root {
+			if scope.StatementCatalog() == nil || scope.StatementCatalog().Descriptors[old.Address()] == nil || s.Transactions.Journal() != nil || e.Catalog.State.Get(old.Address()) != old || e.Storage.IndexRoots[old.Address()] != root {
 				t.Fatal("Execute did not retain private, unmerged complete candidate")
 			}
 			var primary error
@@ -245,7 +245,7 @@ func TestTransactionalIndexMaintenanceAtomicPublication(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			journal := s.Transactions.Catalog
+			journal := s.Transactions.Journal()
 			if journal == nil {
 				t.Fatal("Finish failed to merge successful completed utility")
 			}
@@ -263,7 +263,7 @@ func TestTransactionalIndexMaintenanceAtomicPublication(t *testing.T) {
 					t.Fatal("metadata-only utility retained pending producer role authority")
 				}
 			}
-			if err := scope.Finish(nil); err != nil || s.Transactions.Catalog != journal {
+			if err := scope.Finish(nil); err != nil || s.Transactions.Journal() != journal {
 				t.Fatal("Finish merged twice", err)
 			}
 			// New unrelated/auth frontiers and parent DML are legitimate, not stale
@@ -320,7 +320,7 @@ func TestTransactionalIndexMaintenanceAtomicPublication(t *testing.T) {
 		for _, q := range []string{"ALTER INDEX ix RENAME TO fresh", "ALTER INDEX fresh SET(fillfactor=80)", "DROP INDEX fresh", "INSERT INTO t VALUES(1)"} {
 			enginetest.SessionSQL(t, s, q)
 		}
-		if e.PrivateCatalogLocked(s.Transactions.Catalog).Get(roleTableRef(t, e, "ix").Address) != nil {
+		if e.PrivateCatalogLocked(s.Transactions.Journal()).Get(roleTableRef(t, e, "ix").Address) != nil {
 			t.Fatal("fixture did not assemble private removal")
 		}
 		ctx, cancel := context.WithCancel(context.Background())
@@ -337,7 +337,7 @@ func TestTransactionalIndexMaintenanceAtomicPublication(t *testing.T) {
 		indexMaintenanceUnchanged(t, e, before)
 		// An admitted native Commit consumes its handle even on a context veto.
 		// Recover through the current SQL owner, never reuse the retired TxRef.
-		if s.TransactionState() != session.TxIdle || s.Transactions.Catalog != nil {
+		if s.TransactionState() != session.TxIdle || s.Transactions.Journal() != nil {
 			t.Fatal("canceled commit retained private transaction state")
 		}
 		enginetest.SessionSQL(t, s, "ROLLBACK")

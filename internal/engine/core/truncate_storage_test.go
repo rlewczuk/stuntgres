@@ -76,7 +76,7 @@ func TestTruncateGeneration(t *testing.T) {
 			descriptor, frontier := e.Catalog.State.MustRelation(p.Address), e.Visibility.CommitSeq()
 			scope := truncateUnitStage(t, e, s, "p", "q")
 			for _, ref := range []ids.ObjectRef{p, q} {
-				shape := scope.Catalog.Storage[ref.Address]
+				shape := scope.StatementCatalog().Storage[ref.Address]
 				if shape.Shape.Original != e.Storage.Relations[ref.Address] || len(shape.Shape.Replacement.Versions) != 0 || shape.Shape.Replacement.Ends != nil || !shape.Truncated || !shape.Shape.Rewritten || shape.Shape.Replacement.Generation != shape.Shape.Original.Generation+1 {
 					t.Fatal("not an empty generation replacement", shape)
 				}
@@ -114,7 +114,7 @@ func TestTruncateIndexes(t *testing.T) {
 	retained := e.Storage.IndexRoots[idx.Address]
 	tx := enginetest.TransactionBegin(t, s)
 	scope := truncateUnitStage(t, e, s, "p")
-	candidate := index.JournalIndexesOrZero(scope.Catalog).UniqueRoots[idx.Address]
+	candidate := index.JournalIndexesOrZero(scope.StatementCatalog()).UniqueRoots[idx.Address]
 	if candidate == nil || len(candidate.Entries) != 0 || len(retained.Entries) != 2 || e.Storage.IndexRoots[idx.Address] != retained {
 		t.Fatal("private index root not rebuilt independently")
 	}
@@ -122,7 +122,7 @@ func TestTruncateIndexes(t *testing.T) {
 		t.Fatal(err)
 	}
 	scope.Op.Done()
-	shape := s.Transactions.Catalog.Storage[p.Address]
+	shape := s.Transactions.Journal().Storage[p.Address]
 	if e.Storage.Relations[p.Address] == shape.Shape.Replacement {
 		t.Fatal("explicit generation published before commit")
 	}
@@ -141,7 +141,7 @@ func TestTruncatePrivateRoots(t *testing.T) {
 	qWrites := s.Transactions.Writes[q.Address]
 	original := e.Storage.Relations[p.Address]
 	truncateUnitExecute(t, e, s, truncateUnitAST("p"))
-	first := s.Transactions.Catalog.Storage[p.Address]
+	first := s.Transactions.Journal().Storage[p.Address]
 	if len(s.Transactions.Writes[p.Address]) != 0 || s.Transactions.Deletes[p.Address] != nil || !storage.SameVersionRoot(s.Transactions.Writes[q.Address], qWrites) {
 		t.Fatal("selected roots not retired or unrelated roots lost")
 	}
@@ -150,7 +150,7 @@ func TestTruncatePrivateRoots(t *testing.T) {
 	}
 	enginetest.SessionSQL(t, s, "INSERT INTO p VALUES(4)")
 	truncateUnitExecute(t, e, s, truncateUnitAST("p"))
-	second := s.Transactions.Catalog.Storage[p.Address]
+	second := s.Transactions.Journal().Storage[p.Address]
 	if second.Shape.Original != original || second.Shape.Replacement == first.Shape.Replacement || second.Shape.Replacement.TruncateLineage != first.Shape.Replacement.TruncateLineage || !storage.SameVersionRoot(second.Shape.Root, first.Shape.Root) || second.Shape.ObservedEnds != first.Shape.ObservedEnds || second.Shape.Generation != first.Shape.Generation || len(s.Transactions.Writes[p.Address]) != 0 {
 		t.Fatal("repeat did not retain first committed fences/retire latest writes")
 	}
@@ -165,15 +165,15 @@ func TestTruncateSavepoints(t *testing.T) {
 	enginetest.SessionSQL(t, s, "INSERT INTO p VALUES(3)")
 	enginetest.SessionSQL(t, s, "SAVEPOINT before")
 	beforeMark := s.Transactions.Savepoints[s.Transactions.FindSavepoint("before")]
-	beforeWrites, beforeCatalog := beforeMark.Writes[p.Address], beforeMark.Catalog
+	beforeWrites, beforeCatalog := beforeMark.Writes[p.Address], beforeMark.Journal()
 	truncateUnitExecute(t, e, s, truncateUnitAST("p"))
-	first := s.Transactions.Catalog.Storage[p.Address].Shape.Replacement
-	firstJournal := s.Transactions.Catalog
+	first := s.Transactions.Journal().Storage[p.Address].Shape.Replacement
+	firstJournal := s.Transactions.Journal()
 	firstFences := len(firstJournal.Fences)
 	firstDiscards := len(firstJournal.DiscardedHeaps)
 	enginetest.SessionSQL(t, s, "SAVEPOINT empty")
 	emptyMark := s.Transactions.Savepoints[s.Transactions.FindSavepoint("empty")]
-	emptyCatalog := emptyMark.Catalog
+	emptyCatalog := emptyMark.Journal()
 	emptyFences, emptyDiscards := len(emptyCatalog.Fences), len(emptyCatalog.DiscardedHeaps)
 	if emptyCatalog.Storage[p.Address].Shape.Replacement != first || len(emptyMark.Writes[p.Address]) != 0 {
 		t.Fatal("savepoint did not capture actual empty journal/write authority")
@@ -186,7 +186,7 @@ func TestTruncateSavepoints(t *testing.T) {
 	truncateUnitExecute(t, e, s, truncateUnitAST("p"))
 	enginetest.SessionSQL(t, s, "CREATE TABLE child_private(id INT)")
 	truncateReplayRetain(t, e, s, false, "p")
-	discarded := s.Transactions.Catalog
+	discarded := s.Transactions.Journal()
 	discardedRoot := discarded.Storage[p.Address].Shape.Replacement
 	discardedFences := len(discarded.Fences)
 	var childBatch session.HeapDiscard
@@ -204,7 +204,7 @@ func TestTruncateSavepoints(t *testing.T) {
 	}
 	assertEmpty := func() *session.Journal {
 		t.Helper()
-		restored := s.Transactions.Catalog
+		restored := s.Transactions.Journal()
 		// Rollback retains the child's discarded tuple against this surviving
 		// heap in a fresh header. Every saved authority field must stay exact.
 		authority := *restored
@@ -212,7 +212,7 @@ func TestTruncateSavepoints(t *testing.T) {
 		if restored == emptyCatalog || !reflect.DeepEqual(authority, *emptyCatalog) || !slices.Contains(restored.DiscardedHeaps, childBatch) || len(s.Transactions.Writes[p.Address]) != 0 {
 			t.Fatal("rollback did not restore exact saved authority with genuine tuple retention")
 		}
-		if s.Transactions.Savepoints[s.Transactions.FindSavepoint("empty")].Catalog != emptyCatalog || len(emptyCatalog.Fences) != emptyFences || len(emptyCatalog.DiscardedHeaps) != emptyDiscards || emptyCatalog.Storage[p.Address].Shape.Replacement != first || len(firstJournal.Fences) != firstFences || len(firstJournal.DiscardedHeaps) != firstDiscards || firstJournal.Storage[p.Address].Shape.Replacement != first {
+		if s.Transactions.Savepoints[s.Transactions.FindSavepoint("empty")].Journal() != emptyCatalog || len(emptyCatalog.Fences) != emptyFences || len(emptyCatalog.DiscardedHeaps) != emptyDiscards || emptyCatalog.Storage[p.Address].Shape.Replacement != first || len(firstJournal.Fences) != firstFences || len(firstJournal.DiscardedHeaps) != firstDiscards || firstJournal.Storage[p.Address].Shape.Replacement != first {
 			t.Fatal("rollback changed saved/original parent journal, roots or fence slice")
 		}
 		return restored
@@ -228,7 +228,7 @@ func TestTruncateSavepoints(t *testing.T) {
 	assertEmpty()
 	enginetest.SessionSQL(t, s, "RELEASE empty")
 	enginetest.SessionSQL(t, s, "ROLLBACK TO before")
-	if s.Transactions.Catalog != beforeCatalog || !storage.SameVersionRoot(s.Transactions.Writes[p.Address], beforeWrites) {
+	if s.Transactions.Journal() != beforeCatalog || !storage.SameVersionRoot(s.Transactions.Writes[p.Address], beforeWrites) {
 		t.Fatal("savepoint did not restore exact prior catalog/write roots")
 	}
 	enginetest.TransactionEnd(t, s, tx, false)

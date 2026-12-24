@@ -97,7 +97,7 @@ func TestAnalyzeForeignJournalOwnership(t *testing.T) {
 			rowFrontier, versionFrontier := e.Storage.RowFrontier(), e.Storage.VersionFrontier()
 			enginetest.SessionSQL(t, s, "BEGIN")
 			enginetest.SessionSQL(t, s, "ANALYZE foreign_analyze_owner(a)")
-			first := s.Transactions.Catalog
+			first := s.Transactions.Journal()
 			selected := first.Statistics[ref.Address]
 			if selected.Original != nil || selected.OriginalRelation != relation || selected.Relation != relation || len(selected.Columns) != 1 || selected.Columns[a] == nil || selected.Columns[a] == fact {
 				t.Fatal("missing actual selected foreign journal", selected)
@@ -108,11 +108,11 @@ func TestAnalyzeForeignJournalOwnership(t *testing.T) {
 			}
 			enginetest.SessionSQL(t, s, "SAVEPOINT kept")
 			enginetest.SessionSQL(t, s, "ANALYZE foreign_analyze_owner(b)")
-			if len(first.Statistics[ref.Address].Columns) != 1 || len(s.Transactions.Catalog.Statistics[ref.Address].Columns) != 2 {
+			if len(first.Statistics[ref.Address].Columns) != 1 || len(s.Transactions.Journal().Statistics[ref.Address].Columns) != 2 {
 				t.Fatal("selected merge mutated predecessor")
 			}
 			enginetest.SessionSQL(t, s, "ROLLBACK TO kept")
-			own := session.ResolveStatistics(s.Transactions.Catalog, ref.Address, e.Storage.RelationMetadata[ref.Address], relation, e.CatalogRead())
+			own := session.ResolveStatistics(s.Transactions.Journal(), ref.Address, e.Storage.RelationMetadata[ref.Address], relation, e.CatalogRead())
 			if own.Columns[a] != selected.Columns[a] || own.Columns[b] != baseline.Statistics.Columns[b] || enginetest.AnalyzeFacts(e, ref.Address) != baseline.Statistics {
 				t.Fatal("private facts leaked or unselected backing copied")
 			}
@@ -122,7 +122,7 @@ func TestAnalyzeForeignJournalOwnership(t *testing.T) {
 			if strings.Contains(completion, "PREPARED") {
 				enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'foreign_analyze_owner'")
 				entry := core.EngineTwoPhaseRef(e).Lookup("foreign_analyze_owner")
-				if entry == nil || entry.Catalog.Statistics[ref.Address].Columns[a] != selected.Columns[a] || s.Transactions.Catalog != nil {
+				if entry == nil || entry.Catalog.Statistics[ref.Address].Columns[a] != selected.Columns[a] || s.Transactions.Journal() != nil {
 					t.Fatal("prepared owner lost selected backing")
 				}
 				enginetest.SessionSQL(t, peer, completion)

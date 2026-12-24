@@ -31,12 +31,12 @@ func queryTemporaryAdmissionError(t *testing.T, err error, code, message, positi
 // Capture actual roots rather than deriving an expectation from the candidate.
 func queryTemporaryAdmissionRoots(t *testing.T, e *core.Engine, s *session.Session) func() {
 	t.Helper()
-	journal := s.Transactions.Catalog
+	journal := s.Transactions.Journal()
 	unchanged := queryTemporaryAdmissionPublishedRoots(t, e, s)
 	return func() {
 		t.Helper()
 		unchanged()
-		if s.Transactions.Catalog != journal {
+		if s.Transactions.Journal() != journal {
 			t.Fatal("rejected/skipped CTAS changed active journal root")
 		}
 	}
@@ -110,7 +110,7 @@ func TestQueryTableCreateTemporaryTablespaceAdmission(t *testing.T) {
 						if err != nil {
 							t.Fatal("TEMP consulted default_tablespace", err)
 						}
-						d := queryTemporaryRelation(t, e.PrivateCatalogLocked(scope.Catalog), s.SessionToken, "admission_copy")
+						d := queryTemporaryRelation(t, e.PrivateCatalogLocked(scope.StatementCatalog()), s.SessionToken, "admission_copy")
 						count := 1
 						if noData {
 							count = 0
@@ -118,7 +118,7 @@ func TestQueryTableCreateTemporaryTablespaceAdmission(t *testing.T) {
 						if d.Persistence != "temporary" || result.Count != int64(count) || result.Rows != nil || scope.Completed || len(scope.Stage.Rows[d.Address()]) != count {
 							t.Fatal("missing private resolved-TEMP destination", result, d)
 						}
-						queryTemporaryType(t, e.PrivateCatalogLocked(scope.Catalog), d)
+						queryTemporaryType(t, e.PrivateCatalogLocked(scope.StatementCatalog()), d)
 						if e.CatalogRead().Get(d.Address()) != nil || e.Storage.Relations[d.Address()] != nil {
 							t.Fatal("Execute published before Finish")
 						}
@@ -131,7 +131,7 @@ func TestQueryTableCreateTemporaryTablespaceAdmission(t *testing.T) {
 						}
 					} else {
 						queryTemporaryAdmissionError(t, err, "22023", "only shared relations can be placed in pg_global tablespace", "", "")
-						if scope.Catalog != nil || len(scope.Stage.Rows) != 0 {
+						if scope.StatementCatalog() != nil || len(scope.Stage.Rows) != 0 {
 							t.Fatal("rejection allocated a catalog stage or demanded rows")
 						}
 						unchanged()
@@ -180,7 +180,7 @@ func TestQueryTableCreateTemporaryTablespaceSelection(t *testing.T) {
 			for i := range 6 {
 				queryTemporaryCommand(t, e, s, enginetest.Statement(t, "SAVEPOINT admission_attempt"))
 				unchanged := queryTemporaryAdmissionRoots(t, e, s)
-				journal := s.Transactions.Catalog
+				journal := s.Transactions.Journal()
 				op, scope := queryTemporaryScope(t, e, s, context.Background())
 				if op.TempTablespaceAssignment != a {
 					t.Fatal("operation did not capture SET assignment")
@@ -191,17 +191,17 @@ func TestQueryTableCreateTemporaryTablespaceSelection(t *testing.T) {
 					if err != nil {
 						t.Fatal("next actual member should be default", err)
 					}
-					d := queryTemporaryRelation(t, e.PrivateCatalogLocked(scope.Catalog), s.SessionToken, fmt.Sprintf("admission_cycle_%d", i))
+					d := queryTemporaryRelation(t, e.PrivateCatalogLocked(scope.StatementCatalog()), s.SessionToken, fmt.Sprintf("admission_cycle_%d", i))
 					count := int64(1)
 					if noData {
 						count = 0
 					}
-					if result.Count != count || result.Rows != nil || scope.Completed || s.Transactions.Catalog != journal || e.CatalogRead().Get(d.Address()) != nil {
+					if result.Count != count || result.Rows != nil || scope.Completed || s.Transactions.Journal() != journal || e.CatalogRead().Get(d.Address()) != nil {
 						t.Fatal("successful selection escaped private journal", result)
 					}
 				} else {
 					queryTemporaryAdmissionError(t, err, "22023", "only shared relations can be placed in pg_global tablespace", "", "")
-					if scope.Catalog != nil || len(scope.Stage.Rows) != 0 {
+					if scope.StatementCatalog() != nil || len(scope.Stage.Rows) != 0 {
 						t.Fatal("failed selection allocated destination")
 					}
 					unchanged()
@@ -214,7 +214,7 @@ func TestQueryTableCreateTemporaryTablespaceSelection(t *testing.T) {
 				if i%2 != 0 {
 					unchanged()
 					queryTemporaryCommand(t, e, s, enginetest.Statement(t, "ROLLBACK TO admission_attempt"))
-					if s.Transactions.Catalog == nil || !maps.Equal(s.Transactions.Catalog.Descriptors, journal.Descriptors) {
+					if s.Transactions.Journal() == nil || !maps.Equal(s.Transactions.Journal().Descriptors, journal.Descriptors) {
 						t.Fatal("failed attempt lost predecessor descriptors")
 					}
 				}
@@ -252,7 +252,7 @@ func TestQueryTableCreateTemporaryRestrictedAdmission(t *testing.T) {
 					}
 					ref := enginetest.TransactionBegin(t, s)
 					queryTemporaryCommand(t, e, s, enginetest.Statement(t, "CREATE TABLE public.admission_predecessor(v INT)"))
-					before := s.Transactions.Catalog
+					before := s.Transactions.Journal()
 					descriptors := maps.Clone(before.Descriptors)
 					syntax := queryTemporaryAdmissionSyntax(t, target, noData)
 					description := queryTemporaryAdmissionDescribe(t, e, s, syntax)
@@ -266,7 +266,7 @@ func TestQueryTableCreateTemporaryRestrictedAdmission(t *testing.T) {
 					}
 					_, err := scope.Execute(syntax, 0, nil)
 					queryTemporaryAdmissionError(t, err, "42501", "cannot create temporary table within security-restricted operation", "", "")
-					if scope.Catalog != nil || len(scope.Stage.Rows) != 0 || !maps.Equal(before.Descriptors, descriptors) {
+					if scope.StatementCatalog() != nil || len(scope.Stage.Rows) != 0 || !maps.Equal(before.Descriptors, descriptors) {
 						t.Fatal("restriction allocated stage/rows or changed original journal")
 					}
 					unchanged()
@@ -278,7 +278,7 @@ func TestQueryTableCreateTemporaryRestrictedAdmission(t *testing.T) {
 					}
 					// Failed explicit Finish aborts the predecessor journal, not its
 					// immutable backing or any already-published root.
-					if s.Transactions.State != session.TxAborted || s.Transactions.Catalog != nil || !maps.Equal(before.Descriptors, descriptors) {
+					if s.Transactions.State != session.TxAborted || s.Transactions.Journal() != nil || !maps.Equal(before.Descriptors, descriptors) {
 						t.Fatal("failed Finish did not discard the explicit journal immutably")
 					}
 					publishedUnchanged()
@@ -348,7 +348,7 @@ func queryTemporaryRestrictedSkip(t *testing.T) {
 		} else {
 			queryTemporaryAdmissionError(t, err, "42P01", `relation "admission_missing_source" does not exist`, strconv.Itoa(strings.Index(q, "admission_missing_source")+1), "")
 		}
-		if scope.Catalog != nil || len(scope.Stage.Rows) != 0 || s.Transactions.TempTablespaces.Next() != 1664 {
+		if scope.StatementCatalog() != nil || len(scope.Stage.Rows) != 0 || s.Transactions.TempTablespaces.Next() != 1664 {
 			t.Fatal("skip/earlier error consumed TEMP policy or allocated destination")
 		}
 		unchanged()

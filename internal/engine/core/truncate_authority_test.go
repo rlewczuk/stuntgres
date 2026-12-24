@@ -206,7 +206,7 @@ func truncateGraphTemporarySessions(t *testing.T, retained bool) {
 		truncateReplayRetain(t, e, owner, false, "p")
 	}
 	scope := truncateUnitStage(t, e, owner, "p")
-	_, stagedPeer := scope.Catalog.Storage[peerAddress]
+	_, stagedPeer := scope.StatementCatalog().Storage[peerAddress]
 	excluded := core.ScopeTruncateOrZero(scope).Selected[peerAddress] == 0 && !stagedPeer && len(core.ScopeTruncateOrZero(scope).Relations) == 3
 	lockState := e.Locks.Inspect(scope.LockTicket)
 	_, journaledPeer := lockState.Journals[scope.LockTicket][lock.Resource{ObjectRef: peerRef}]
@@ -440,7 +440,7 @@ func TestTruncateFinalVeto(t *testing.T) {
 			}
 			if explicit {
 				enginetest.SessionSQL(t, s, "ROLLBACK TO recover")
-				if !storage.SameVersionRoot(s.Transactions.Writes[p.Address], priorWrites) || s.Transactions.Catalog != nil && len(s.Transactions.Catalog.Storage) != 0 {
+				if !storage.SameVersionRoot(s.Transactions.Writes[p.Address], priorWrites) || s.Transactions.Journal() != nil && len(s.Transactions.Journal().Storage) != 0 {
 					t.Fatal("failed statement/savepoint lost prior private root")
 				}
 				enginetest.TransactionEnd(t, s, tx, false)
@@ -458,7 +458,7 @@ func truncateReplayRetain(t *testing.T, e *core.Engine, s *session.Session, rest
 	for range 4 {
 		truncateUnitExecute(t, e, s, stmt)
 		e.Mu.Lock()
-		err := e.CatalogPreflightLocked(s.Transactions.Catalog)
+		err := e.CatalogPreflightLocked(s.Transactions.Journal())
 		e.Mu.Unlock()
 		if err != nil {
 			t.Fatal("prior complete retained preflight", err)

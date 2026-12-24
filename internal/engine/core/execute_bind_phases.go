@@ -263,7 +263,7 @@ func (e *Engine) acceptPreparedAnalysisLocked(
 		}
 		reconciled.foldPlanning.Environment.Namespace = auth.Catalog.State().NamespaceGeneration()
 		if reconciled.foldPlanning.Portal {
-			reconciled.foldPlanning.Environment.Private = auth.Session.Transactions.Catalog.OverlayIdentity()
+			reconciled.foldPlanning.Environment.Private = auth.Session.Transactions.Journal().OverlayIdentity()
 		}
 	}
 	return auth, nil

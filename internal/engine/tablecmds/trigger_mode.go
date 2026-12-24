@@ -249,6 +249,6 @@ func triggerModesAndUnlock(
 		}
 		e.CatalogChangeLocked(changes, descriptor.Address(), descriptor)
 	}
-	scope.Catalog = changes
+	scope.InstallCatalog(changes)
 	return core.Result{}, op.Context().Err()
 }

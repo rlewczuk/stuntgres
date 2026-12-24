@@ -193,7 +193,7 @@ func (s *StatementScope) snapshotDataPhaseForUtility(statement parser.Statement)
 	sess.Mu.Lock()
 	err = s.utilitySnapshotCurrentLocked()
 	if err == nil {
-		t.Catalog = projected
+		t.ProjectJournal(projected)
 		t.Roots, t.Frontier = pending.roots, pending.frontier
 		t.SequenceCatalog = pending.sequenceCatalog
 		t.SnapshotSet = true
@@ -251,7 +251,7 @@ func (s *StatementScope) captureUtilitySnapshotLocked() (utilitySnapshot, bool, 
 		t.SnapshotSet = true
 		return utilitySnapshot{}, true, e.captureStatementSnapshotLocked(s)
 	}
-	return utilitySnapshot{roots: roots, frontier: frontier, sequenceCatalog: sequenceCatalog, catalog: t.Catalog}, false, nil
+	return utilitySnapshot{roots: roots, frontier: frontier, sequenceCatalog: sequenceCatalog, catalog: t.Journal()}, false, nil
 }
 
 // captureStatementSnapshotLocked installs the command's immutable public value

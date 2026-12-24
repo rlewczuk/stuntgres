@@ -29,7 +29,7 @@ func TestAnalyzeForeignExtendedJournalOwnership(t *testing.T) {
 			peer.s = enginetest.StartSession(t, f.e, nil)
 			enginetest.SessionSQL(t, f.s, "BEGIN")
 			directAnalyze(t, f, true, "(a)")
-			first := f.s.Transactions.Catalog
+			first := f.s.Transactions.Journal()
 			delta := first.Statistics[f.foreign.Address]
 			selected := delta.Extended[expressionKey]
 			if delta.Original != nil || delta.OriginalRelation != relation || delta.Relation != relation || len(delta.Columns) != 1 || delta.Columns[a] == nil || delta.Columns[a] == baseline.Columns[a] || len(delta.Extended) != 1 || selected == nil || selected == baseline.Extended[expressionKey] || enginetest.AnalyzeFacts(f.e, f.foreign.Address) != baseline {
@@ -42,12 +42,12 @@ func TestAnalyzeForeignExtendedJournalOwnership(t *testing.T) {
 			keep := retainMixedExtended(t, selected)
 			enginetest.SessionSQL(t, f.s, "SAVEPOINT kept")
 			directAnalyze(t, f, false, "(b)")
-			latest := f.s.Transactions.Catalog.Statistics[f.foreign.Address]
+			latest := f.s.Transactions.Journal().Statistics[f.foreign.Address]
 			if len(latest.Columns) != 2 || latest.Columns[a] != delta.Columns[a] || latest.Extended[expressionKey] == selected || first.Statistics[f.foreign.Address].Extended[expressionKey] != selected || len(first.Statistics[f.foreign.Address].Columns) != 1 {
 				t.Fatal("later selected merge mutated predecessor instead of replacing owning delta")
 			}
 			enginetest.SessionSQL(t, f.s, "ROLLBACK TO kept")
-			own := session.ResolveStatistics(f.s.Transactions.Catalog, f.foreign.Address, f.e.Storage.RelationMetadata[f.foreign.Address], relation, f.e.CatalogRead())
+			own := session.ResolveStatistics(f.s.Transactions.Journal(), f.foreign.Address, f.e.Storage.RelationMetadata[f.foreign.Address], relation, f.e.CatalogRead())
 			if own.Columns[a] != delta.Columns[a] || own.Columns[b] != baseline.Columns[b] || own.Extended[expressionKey] != selected || own.Extended[jointKey] != baseline.Extended[jointKey] {
 				t.Fatal("savepoint/resolver lost selected or unselected exact backing")
 			}
@@ -64,7 +64,7 @@ func TestAnalyzeForeignExtendedJournalOwnership(t *testing.T) {
 			if strings.Contains(completion, "PREPARED") {
 				enginetest.SessionSQL(t, f.s, "PREPARE TRANSACTION 'direct_extended'")
 				entry := core.EngineTwoPhaseRef(f.e).Lookup("direct_extended")
-				if entry == nil || entry.Catalog.Statistics[f.foreign.Address].Extended[expressionKey] != selected || entry.Catalog.Statistics[f.foreign.Address].Columns[a] != delta.Columns[a] || f.s.Transactions.Catalog != nil {
+				if entry == nil || entry.Catalog.Statistics[f.foreign.Address].Extended[expressionKey] != selected || entry.Catalog.Statistics[f.foreign.Address].Columns[a] != delta.Columns[a] || f.s.Transactions.Journal() != nil {
 					t.Fatal("PREPARE lost genuine selected owner")
 				}
 				enginetest.SessionSQL(t, peer.s, completion)
@@ -109,7 +109,7 @@ func TestAnalyzeForeignExtendedPrivateOwnership(t *testing.T) {
 			}
 			var address ids.ObjectAddress
 			var delta session.StatisticsChange
-			for a, change := range f.s.Transactions.Catalog.Statistics {
+			for a, change := range f.s.Transactions.Journal().Statistics {
 				if change.Relation.Name() == "direct_private" {
 					address, delta = a, change
 				}
@@ -117,7 +117,7 @@ func TestAnalyzeForeignExtendedPrivateOwnership(t *testing.T) {
 			if delta.PrivateMetadata == nil || delta.PrivateMetadata.AnalyzeCount != 1 || delta.PrivateMetadata.ForeignAnalyze == nil || delta.PrivateMetadata.ForeignAnalyze.SampleRows != 3 || delta.PrivateMetadata.ForeignAnalyze.TotalRows != 30.5 || delta.Original != nil || delta.OriginalRelation != nil || len(delta.Columns) != 2 || len(delta.Extended) != 2 || f.e.Storage.RelationMetadata[address] != nil || f.e.Storage.Relations[address] != nil {
 				t.Fatal("private direct foreign creation lacks real isolated scalar/extended ownership", delta)
 			}
-			clone := f.s.Transactions.Catalog.Clone()
+			clone := f.s.Transactions.Journal().Clone()
 			if clone.Statistics[address].PrivateMetadata != delta.PrivateMetadata {
 				t.Fatal("private metadata cloned instead of shared immutably")
 			}

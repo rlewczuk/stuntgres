@@ -94,7 +94,7 @@ func extensionLiveAuthorityFences(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.Mu.Lock()
-		private := e.PrivateCatalogLocked(session.TxOwnerOf(tx).Catalog)
+		private := e.PrivateCatalogLocked(session.TxOwnerOf(tx).Journal())
 		e.Mu.Unlock()
 		a := private.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "unaccent"})
 		ext := private.MustExtension(a)
@@ -109,7 +109,7 @@ func extensionLiveAuthorityFences(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.Mu.Lock()
-		private = e.PrivateCatalogLocked(session.TxOwnerOf(tx).Catalog)
+		private = e.PrivateCatalogLocked(session.TxOwnerOf(tx).Journal())
 		e.Mu.Unlock()
 		for _, a := range ext.Members {
 			if private.Get(a) != nil {

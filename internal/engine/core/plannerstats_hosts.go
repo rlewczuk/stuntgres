@@ -85,10 +85,4 @@ func (h *statementHost) PublishedRelationLocked(address ids.ObjectAddress) (*cat
 
 // StatementCatalogLocked is the statement's private catalog journal, cloned
 // from the pending one on its first write.
-func (h *statementHost) StatementCatalogLocked() *session.Journal {
-	s := h.scope()
-	if s.Catalog == nil {
-		s.Catalog = s.PendingCatalog().Clone()
-	}
-	return s.Catalog
-}
+func (h *statementHost) StatementCatalogLocked() *session.Journal { return h.scope().EditCatalog() }

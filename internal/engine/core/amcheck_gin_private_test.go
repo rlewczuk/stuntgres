@@ -93,7 +93,7 @@ func TestAmcheckGINPrivateAuthority(t *testing.T) {
 				}
 				c.Index = d
 				c.IndexRef.Address = d.Address()
-				c.Root = index.EffectiveRoot(e.Storage.IndexRoots, reader.Transactions.Catalog, d.Address())
+				c.Root = index.EffectiveRoot(e.Storage.IndexRoots, reader.Transactions.Journal(), d.Address())
 				c.Writes = append([]storage.RowVersion(nil), reader.Transactions.Writes[parent.Address()]...)
 				for i := range c.Writes {
 					c.Writes[i].IndexOutputs = maps.Clone(c.Writes[i].IndexOutputs)

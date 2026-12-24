@@ -51,7 +51,7 @@ func TestRLSBaseDeniedTargetHistory(t *testing.T) {
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	auth.Catalog = e.PrivateCatalogLocked(scope.Owner.Catalog)
+	auth.Catalog = e.PrivateCatalogLocked(scope.Owner.Journal())
 	auth.Recapture(auth.Catalog)
 	b, err := core.Describe(op.Ctx, e.AnalysisHost(op), ast, auth, scope.LockedRef, scope.Input, nil, &scope.QueryLockAdmission)
 	if err != nil {

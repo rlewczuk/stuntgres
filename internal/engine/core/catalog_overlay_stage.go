@@ -139,7 +139,7 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 		scope.Stage.DiscardedHeaps = nil
 		e.Cluster.transferReplicationOriginsLocked(stage, scope.TxRef)
 		scope.absorbStatsPopulation()
-		scope.Catalog = changes
+		scope.InstallCatalog(changes)
 		e.commitCatalogStageGrantsLocked(scope, stage, installed, changes)
 		if scope.CatalogAuthority == nil {
 			scope.CatalogAuthority = stage.FinishAuthority
@@ -173,10 +173,7 @@ func (e *Engine) captureCatalogOverlayLocked(scope *StatementScope, stage *Catal
 	if err := scope.CheckPendingRelationDrops(stage); err != nil {
 		return nil, err
 	}
-	prior := scope.Catalog
-	if prior == nil {
-		prior = scope.Owner.Catalog
-	}
+	prior := scope.PendingCatalog()
 	if !index.RoutineSourcesMatch(stage.IndexesOrZero().Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
 		return nil, catalog.Conflict{}
 	}

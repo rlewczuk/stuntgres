@@ -38,7 +38,7 @@ func TestDriverBatchPolicyIdentityPublication(t *testing.T) {
 				if _, err := m.step(enginetest.Statement(t, q)); err != nil {
 					t.Fatal(q, err)
 				}
-				private = s.Transactions.Catalog.Descriptors[ownerRef.Address].(*catalog.Relation)
+				private = s.Transactions.Journal().Descriptors[ownerRef.Address].(*catalog.Relation)
 				if len(private.Security.Policies) != 1 || private.Security.Policies[0].OID == 0 {
 					t.Fatal("missing actual private policy identity", private.Security.Policies)
 				}
@@ -55,7 +55,7 @@ func TestDriverBatchPolicyIdentityPublication(t *testing.T) {
 				t.Fatal("ALTER/rename lost private policy definition", private.Security.Policies)
 			}
 			e.Mu.Lock()
-			view := e.PrivateCatalogLocked(s.Transactions.Catalog)
+			view := e.PrivateCatalogLocked(s.Transactions.Journal())
 			e.Mu.Unlock()
 			stage := e.BeginCatalogStage(view)
 			defer e.DiscardCatalogStage(stage)
@@ -87,8 +87,8 @@ func TestDriverBatchPolicyIdentityPublication(t *testing.T) {
 				if _, err := m.step(enginetest.Statement(t, "DROP SEQUENCE policy_dependency CASCADE")); err != nil {
 					t.Fatal(err)
 				}
-				candidate := s.Transactions.Catalog.Descriptors[ownerRef.Address].(*catalog.Relation)
-				if len(candidate.Security.Policies) != 0 || s.Transactions.Catalog.Descriptors[dependency.Address] != nil || e.Catalog.State != base || e.Catalog.State.Get(dependency.Address) == nil {
+				candidate := s.Transactions.Journal().Descriptors[ownerRef.Address].(*catalog.Relation)
+				if len(candidate.Security.Policies) != 0 || s.Transactions.Journal().Descriptors[dependency.Address] != nil || e.Catalog.State != base || e.Catalog.State.Get(dependency.Address) == nil {
 					t.Fatal("private cascade omitted policy pruning or published early")
 				}
 			}

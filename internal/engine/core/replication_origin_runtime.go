@@ -171,16 +171,13 @@ func (h *functionHost) ReplicationOrigin(kind functions.ReplicationOriginKind, v
 			ObjectRevision: revision,
 			ObjectName:     name,
 		}
-		changes := s.Catalog
-		if changes == nil {
-			changes = s.PendingCatalog().Clone()
-		}
+		changes := s.CandidateCatalog()
 		e.CatalogChangeLocked(changes, d.Address(), d)
 		if e.Cluster.origins.reservations == nil {
 			e.Cluster.origins.reservations = make(map[ids.OID]replicationOriginReservation)
 		}
 		e.Cluster.origins.reservations[id] = replicationOriginReservation{Ref: s.TxRef, Address: d.Address()}
-		s.Catalog = changes
+		s.InstallCatalog(changes)
 		return sqltype.OIDValue(result, uint32(id))
 	}
 	if d == nil {
@@ -197,17 +194,14 @@ func (h *functionHost) ReplicationOrigin(kind functions.ReplicationOriginKind, v
 		if err := e.Cluster.originActiveErrorLocked(id, true); err != nil {
 			return sqltype.Value{}, err
 		}
-		changes := s.Catalog
-		if changes == nil {
-			changes = s.PendingCatalog().Clone()
-		}
+		changes := s.CandidateCatalog()
 		if err := e.AssignTransactionXIDLocked(s.TxRef); err != nil {
 			return sqltype.Value{}, err
 		}
 		delete(e.Cluster.origins.progress, id)
 		e.bumpOriginProgressLocked(view, d)
 		e.CatalogChangeLocked(changes, d.Address(), nil)
-		s.Catalog = changes
+		s.InstallCatalog(changes)
 		return sqltype.VoidValue(result), nil
 	case functions.ReplicationOriginAdvance:
 		if err := e.Cluster.originActiveErrorLocked(id, false); err != nil {

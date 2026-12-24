@@ -67,7 +67,7 @@ func TestTransactionalPrivilegesFinishAuthority(t *testing.T) {
 					t.Fatal(err)
 				}
 				oldRoles := e.RoleStore.Published
-				if scope.Catalog == nil || scope.CatalogAuthority == nil || scope.CatalogAuthority.SessionRoles != oldRoles || scope.CatalogAuthority.ACLPublishedRoles != oldRoles || op.Session.Transactions.Catalog != nil {
+				if scope.StatementCatalog() == nil || scope.CatalogAuthority == nil || scope.CatalogAuthority.SessionRoles != oldRoles || scope.CatalogAuthority.ACLPublishedRoles != oldRoles || op.Session.Transactions.Journal() != nil {
 					t.Fatal("selected candidate escaped its statement or lost captured authority")
 				}
 				if general.PublishedRoles != oldRoles || general.Roles != oldRoles.Revision {
@@ -101,7 +101,7 @@ func TestTransactionalPrivilegesFinishAuthority(t *testing.T) {
 				}
 				err = scope.Finish(nil)
 				if roleMutation {
-					if !errors.As(err, &conflict) || e.RoleStore.Published != peerRoles || op.Session.Transactions.Catalog != nil {
+					if !errors.As(err, &conflict) || e.RoleStore.Published != peerRoles || op.Session.Transactions.Journal() != nil {
 						t.Fatal("actual peer role-root mutation was accepted", err)
 					}
 					return
@@ -109,7 +109,7 @@ func TestTransactionalPrivilegesFinishAuthority(t *testing.T) {
 				if err != nil {
 					t.Fatal("independent ACL publication invalidated selected Finish", err)
 				}
-				if e.RoleStore.Published != peerRoles || op.Session.Transactions.Catalog == nil {
+				if e.RoleStore.Published != peerRoles || op.Session.Transactions.Journal() == nil {
 					t.Fatal("Finish installed private ACLs early or lost the owner journal")
 				}
 				if defaults && e.Catalog.State.DefaultACL(firstKey) != nil {
@@ -178,7 +178,7 @@ func TestTransactionalPrivilegesPendingPrivateAuthority(t *testing.T) {
 				if _, err := e.Execute(op, initial, 0, nil); err != nil {
 					t.Fatal("initial completed private ACL", err)
 				}
-				private, published := op.Session.Transactions.Catalog, e.RoleStore.Published
+				private, published := op.Session.Transactions.Journal(), e.RoleStore.Published
 				if private == nil || private.Roles == nil {
 					t.Fatal("initial ACL has no private authority")
 				}
@@ -191,10 +191,10 @@ func TestTransactionalPrivilegesPendingPrivateAuthority(t *testing.T) {
 				if _, err := scope.Execute(pending, 0, nil); err != nil {
 					t.Fatal("pending private grant option", err)
 				}
-				if scope.Catalog == nil || scope.CatalogAuthority == nil || scope.CatalogAuthority.SessionRoles != private.Roles || scope.CatalogAuthority.ACLPublishedRoles != published || op.Session.Transactions.Catalog != private {
+				if scope.StatementCatalog() == nil || scope.CatalogAuthority == nil || scope.CatalogAuthority.SessionRoles != private.Roles || scope.CatalogAuthority.ACLPublishedRoles != published || op.Session.Transactions.Journal() != private {
 					t.Fatal("pending statement lost its original private/published authority pair")
 				}
-				delta := scope.Catalog.Roles.Revision - scope.Catalog.RolesBase.Revision
+				delta := scope.StatementCatalog().Roles.Revision - scope.StatementCatalog().RolesBase.Revision
 				if roleMutation {
 					roleAttributeCreate(t, e, peer, "finish_private_peer_role", false, parser.RoleOptions{})
 				} else if _, err := e.Execute(peer, second, 0, nil); err != nil {

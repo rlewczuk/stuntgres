@@ -102,6 +102,6 @@ func RenameConstraintAndUnlock(
 	for a, d := range stage.Descriptors() {
 		e.CatalogChangeLocked(changes, a, d)
 	}
-	scope.Catalog = changes
+	scope.InstallCatalog(changes)
 	return core.Result{}, nil
 }

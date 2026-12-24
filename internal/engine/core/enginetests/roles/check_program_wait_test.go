@@ -112,7 +112,7 @@ func TestCheckProgramOriginalCallsAfterUniqueWait(t *testing.T) {
 				owner := reader.Session.Transactions
 				owner.Mu.Lock()
 				retainedWrites, retainedDeletes := len(owner.Writes), len(owner.Deletes)
-				retainedCatalog := owner.Catalog
+				retainedCatalog := owner.Journal()
 				owner.Mu.Unlock()
 				if retainedWrites != 0 || retainedDeletes != 0 || retainedCatalog != nil {
 					t.Fatal("terminal worker retained a private journal", retainedWrites, retainedDeletes, retainedCatalog)

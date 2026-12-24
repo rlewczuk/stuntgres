@@ -79,7 +79,7 @@ func TestPGDatabaseIdentityDMLPublicationAndRoots(t *testing.T) {
 		if e.Catalog.State != beforeState {
 			t.Fatal("uncommitted raw pg_database UPDATE leaked to published catalog")
 		}
-		if !own.Transactions.Catalog.RawDatabaseDML {
+		if !own.Transactions.Journal().RawDatabaseDML {
 			t.Fatal("expected RawDatabaseDML flag on private transaction journal")
 		}
 		enginetest.TransactionEnd(t, own, tx, false)

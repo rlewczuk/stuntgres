@@ -37,7 +37,7 @@ func TestJournalCloneConcurrentGINOwner(t *testing.T) {
 			target := ginCoreRelation(t, e, "gin_cohort_i")
 			a.Transactions.Mu.Lock()
 			e.Mu.Lock()
-			journal := a.Transactions.Catalog
+			journal := a.Transactions.Journal()
 			before := e.PrivateCatalogLocked(journal)
 			base := e.Catalog.State
 			version := before.CaptureDescriptorVersion()
@@ -86,7 +86,7 @@ func TestJournalCloneConcurrentGINOwner(t *testing.T) {
 
 			a.Transactions.Mu.Lock()
 			e.Mu.Lock()
-			next := a.Transactions.Catalog
+			next := a.Transactions.Journal()
 			after := e.PrivateCatalogLocked(next)
 			nextCandidate := index.JournalIndexesOrZero(next).Candidates[target.Address()]
 			current := e.Catalog.Current()

@@ -33,7 +33,7 @@ func TestStatsXactBlocksIdentity(t *testing.T) {
 			}
 			statsFunctionExec(t, s, "SELECT k FROM block_identity")
 			e.Mu.Lock()
-			read := e.PrivateCatalogLocked(s.Transactions.Catalog)
+			read := e.PrivateCatalogLocked(s.Transactions.Journal())
 			e.Mu.Unlock()
 			ref := enginetest.CatalogRef(t, e, read, "block_identity")
 			key := statistics.Key{Object: ref, Category: statistics.Relation}

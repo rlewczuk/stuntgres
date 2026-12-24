@@ -53,8 +53,8 @@ func TestMaterializedStoragePublication(t *testing.T) {
 			if _, err := scope.Execute(statement, 0, nil); err != nil {
 				t.Fatal(err)
 			}
-			candidate := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
-			candidateIndex := scope.Catalog.Descriptors[indexRef.Address].(*catalog.Relation)
+			candidate := scope.StatementCatalog().Descriptors[ref.Address].(*catalog.Relation)
+			candidateIndex := scope.StatementCatalog().Descriptors[indexRef.Address].(*catalog.Relation)
 			if policy := candidate.ColumnStorage(1); policy.Storage != "e" || policy.Compression != "p" {
 				t.Fatal("mixed storage/compression intent missing", policy)
 			}

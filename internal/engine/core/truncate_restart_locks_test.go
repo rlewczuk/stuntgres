@@ -100,7 +100,7 @@ func TestTruncateRestartLocks(t *testing.T) {
 				enginetest.SequenceScalar(t, waiter, "SELECT nextval('p_id_seq')", 3)
 				tx := enginetest.TransactionBegin(t, holder)
 				truncateUnitExecute(t, e, holder, truncateRestartUnitAST("p"))
-				candidate := holder.Transactions.Catalog.Generators[ps.Address]
+				candidate := holder.Transactions.Journal().Generators[ps.Address]
 				done, _ := truncateRestartUnitAsyncSQL(t, e, waiter, query)
 				enginetest.LockPending(t, e, 1)
 				lockState := e.Locks.Inspect()

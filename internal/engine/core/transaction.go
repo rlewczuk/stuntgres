@@ -37,18 +37,18 @@ func clearTransaction(t *session.TransactionOwner, ticket *lock.Ticket, committe
 		discardStatementStatsPortals(t)
 		e := EngineOf(t.Session)
 		e.Mu.Lock()
-		e.discardWritesLocked(t.Ref, ticket, t.Catalog, t.Writes, nil, nil, nil)
+		e.discardWritesLocked(t.Ref, ticket, t.Journal(), t.Writes, nil, nil, nil)
 		e.Mu.Unlock()
 	}
-	if committed && t.Catalog != nil {
+	if committed && t.Journal() != nil {
 		e := EngineOf(t.Session)
 		e.Mu.Lock()
-		e.settleHeapDiscardsLocked(t.Ref, t.Catalog.DiscardedHeaps, nil, nil)
+		e.settleHeapDiscardsLocked(t.Ref, t.Journal().DiscardedHeaps, nil, nil)
 		e.Mu.Unlock()
 	}
 	releaseReplicationOrigins(t)
 	settleStatsLedger(EngineOf(t.Session), t.Session, &t.Stats, false)
-	retireStatsObjects(EngineOf(t.Session), t.Session, t.Ref.Epoch(), committed, t.Catalog)
+	retireStatsObjects(EngineOf(t.Session), t.Session, t.Ref.Epoch(), committed, t.Journal())
 	clearTransactionContents(t)
 }
 

@@ -112,10 +112,10 @@ func (p sequenceDeletePublicationSnapshot) assertUnchanged(t *testing.T, e *core
 func assertSequenceDeletePrivateBatch(t *testing.T, s *session.Session, table, sequence ids.ObjectAddress, firstTemp bool) {
 	t.Helper()
 	tx := s.Transactions
-	if tx.State != session.TxActive || len(tx.Writes[table]) != 2 || tx.Deletes[table].Len() != 3 || tx.Catalog == nil {
+	if tx.State != session.TxActive || len(tx.Writes[table]) != 2 || tx.Deletes[table].Len() != 3 || tx.Journal() == nil {
 		t.Fatal("fixture must contain private appended rows, committed/own deletions and sequence overlay")
 	}
-	g := tx.Catalog.Generators[sequence]
+	g := tx.Journal().Generators[sequence]
 	if g == nil || g.Last != 100 || g.Called || g == core.EngineOf(s).Storage.Sequences[sequence] {
 		t.Fatal("fixture must contain a private restarted generator")
 	}
@@ -124,16 +124,16 @@ func assertSequenceDeletePrivateBatch(t *testing.T, s *session.Session, table, s
 			t.Fatal("fixture reused a published TEMP namespace")
 		}
 		var namespaces, temps int
-		for a, d := range tx.Catalog.Descriptors {
+		for a, d := range tx.Journal().Descriptors {
 			if ns, ok := d.(*catalog.Namespace); ok && ns.Temporary == s.SessionToken {
 				namespaces++
-				if tx.Catalog.Originals[a] != nil || core.EngineOf(s).Catalog.State.Get(a) != nil {
+				if tx.Journal().Originals[a] != nil || core.EngineOf(s).Catalog.State.Get(a) != nil {
 					t.Fatal("TEMP namespace was not genuinely new")
 				}
 			}
 			if r, ok := d.(*catalog.Relation); ok && r.Name() == "first_temp" {
 				temps++
-				if tx.Catalog.Generators[a] == nil || core.EngineOf(s).Storage.Sequences[a] != nil {
+				if tx.Journal().Generators[a] == nil || core.EngineOf(s).Storage.Sequences[a] != nil {
 					t.Fatal("TEMP generator is not private")
 				}
 			}
@@ -147,7 +147,7 @@ func assertSequenceDeletePrivateBatch(t *testing.T, s *session.Session, table, s
 func assertSequenceDeleteEndCleanup(t *testing.T, e *core.Engine, s *session.Session, old *lock.Ticket) {
 	t.Helper()
 	tx := s.Transactions
-	if tx.State != session.TxIdle || tx.Ref != (ids.TxRef{}) || tx.Command != 0 || !tx.Start.IsZero() || tx.Writes != nil || tx.Deletes != nil || tx.Catalog != nil || tx.Ticket != nil {
+	if tx.State != session.TxIdle || tx.Ref != (ids.TxRef{}) || tx.Command != 0 || !tx.Start.IsZero() || tx.Writes != nil || tx.Deletes != nil || tx.Journal() != nil || tx.Ticket != nil {
 		t.Fatal("failed native Commit did not discard the complete private transaction incarnation")
 	}
 	if len(e.Locks.Inspect(old).Journals[old]) != 0 {

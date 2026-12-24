@@ -145,7 +145,7 @@ func TestFDWSQLValidatorInvocation(t *testing.T) {
 				t.Fatal("validator retained frame/activation or published metadata")
 			}
 			primary := err
-			if scope.Catalog == nil {
+			if scope.StatementCatalog() == nil {
 				t.Fatal("validator effects lack statement-private journal")
 			}
 			if outcome != "cancel" && len(scope.Stage.Rows[logAddress]) != 1 {

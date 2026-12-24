@@ -21,10 +21,7 @@ const (
 // only their own TEMP access; admitted runtime targets can record an attempted
 // foreign TEMP access before storage admission rejects it.
 func (e *Engine) markTemporaryAccessLocked(scope *StatementScope, ref ids.ObjectRef, mode temporaryAccessMode) {
-	catalog := e.PrivateCatalogLocked(scope.Owner.Catalog)
-	if scope.Catalog != nil {
-		catalog = e.PrivateCatalogLocked(scope.Catalog)
-	}
+	catalog := e.PrivateCatalogLocked(scope.PendingCatalog())
 	d, ok := catalog.Relation(ref.Address)
 	if !ok {
 		return

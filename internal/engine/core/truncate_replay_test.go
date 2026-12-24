@@ -27,7 +27,7 @@ func TestTruncateReplayPrivateGraphVeto(t *testing.T) {
 			enginetest.SessionSQL(t, s, "CREATE TABLE private_before(id INT)")
 			truncateReplayRetain(t, e, s, false, "p")
 			enginetest.SessionSQL(t, s, "SAVEPOINT edge_prefix")
-			parent := s.Transactions.Catalog
+			parent := s.Transactions.Journal()
 			root := parent.Storage[p.Address].Shape.Replacement
 			query := "CREATE TABLE late_child(id INT REFERENCES p)"
 			if kind == "inheritance" {
@@ -40,7 +40,7 @@ func TestTruncateReplayPrivateGraphVeto(t *testing.T) {
 			if err != (catalog.Conflict{}) {
 				t.Fatal("later private incoming edge escaped retained graph", err)
 			}
-			if s.Transactions.Catalog != parent || parent.Storage[p.Address].Shape.Replacement != root || e.Storage.Relations[p.Address] != oldP || e.Storage.Relations[q.Address] != oldQ || len(oldP.Versions) != 2 || oldP.TruncateLineage != nil {
+			if s.Transactions.Journal() != parent || parent.Storage[p.Address].Shape.Replacement != root || e.Storage.Relations[p.Address] != oldP || e.Storage.Relations[q.Address] != oldQ || len(oldP.Versions) != 2 || oldP.TruncateLineage != nil {
 				t.Fatal("failed private graph change published or mutated admitted prefix")
 			}
 			enginetest.TransactionEnd(t, s, tx, false)
@@ -116,7 +116,7 @@ func TestTruncateReplayHiddenHostPredecessor(t *testing.T) {
 	truncateReplayRetain(t, e, s, false, "p")
 	enginetest.SessionSQL(t, s, "ALTER TABLE c ADD private_note TEXT")
 	truncateReplayRetain(t, e, s, false, "p")
-	parent := s.Transactions.Catalog
+	parent := s.Transactions.Journal()
 	original := parent.Originals[child.Address]
 	scope := truncateUnitStage(t, e, s, "p")
 	truncateUnitFK(t, e, p, child)
@@ -161,7 +161,7 @@ func TestTruncateReplayPartitionMembership(t *testing.T) {
 	}
 	truncateUnitPublish(t, e, stage)
 	graph := dml.TruncateGraph{Base: base.CaptureDescriptorVersion(), Targets: map[ids.ObjectAddress]int{root.Address: 1}}
-	if err := graph.CheckCurrent(e.CatalogRead(), e.CatalogRead(), scope.Catalog, e.Storage.Sequences); err != (catalog.Conflict{}) {
+	if err := graph.CheckCurrent(e.CatalogRead(), e.CatalogRead(), scope.StatementCatalog(), e.Storage.Sequences); err != (catalog.Conflict{}) {
 		t.Fatal("actual late membership did not fail graph reconciliation", err)
 	}
 	if err := scope.Finish(nil); err != (catalog.Conflict{}) {
@@ -217,7 +217,7 @@ func TestTruncateReplayMissingTemporaryNamespace(t *testing.T) {
 	address := base.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: peer.TemporaryNamespace, Name: "peer_child"})
 	tx := enginetest.TransactionBegin(t, owner)
 	truncateReplayRetain(t, e, owner, false, "p")
-	journal := owner.Transactions.Catalog
+	journal := owner.Transactions.Journal()
 	graph := dml.TruncateGraph{Base: base.CaptureDescriptorVersion(), Targets: map[ids.ObjectAddress]int{parent.Address: 1}, Token: owner.SessionToken}
 	if err := graph.CheckCurrent(base, e.CatalogRead(), journal, e.Storage.Sequences); err != nil {
 		t.Fatal("unchanged genuine peer TEMP graph", err)
@@ -242,7 +242,7 @@ func TestTruncateReplayMissingTemporaryNamespace(t *testing.T) {
 	if err := graph.CheckCurrent(current, e.CatalogRead(), changed, e.Storage.Sequences); err != (catalog.Conflict{}) {
 		t.Fatal("missing TEMP namespace authority escaped graph reconciliation", err)
 	}
-	if owner.Transactions.Catalog != journal || base.Get(peer.TemporaryNamespace) == nil {
+	if owner.Transactions.Journal() != journal || base.Get(peer.TemporaryNamespace) == nil {
 		t.Fatal("invalid candidate mutated installed/saved namespace authority")
 	}
 	enginetest.TransactionEnd(t, owner, tx, false)
@@ -255,7 +255,7 @@ func TestTruncateReplayPLExceptionRoots(t *testing.T) {
 	truncateReplayRetain(t, e, s, false, "p")
 	enginetest.SessionSQL(t, s, "INSERT INTO p VALUES(55)")
 	retained := enginetest.SessionSQL(t, s, "SELECT id FROM p")
-	parent := s.Transactions.Catalog
+	parent := s.Transactions.Journal()
 	parentRoot := parent.Storage[p.Address].Shape.Replacement
 	fences := len(parent.Fences)
 	writes := s.Transactions.Writes[p.Address]
@@ -269,11 +269,11 @@ func TestTruncateReplayPLExceptionRoots(t *testing.T) {
 			PERFORM 1;
 		END;
 	END $$`)
-	if s.Transactions.Catalog != parent || parent.Storage[p.Address].Shape.Replacement != parentRoot || len(parent.Fences) != fences || !storage.SameVersionRoot(s.Transactions.Writes[p.Address], writes) {
+	if s.Transactions.Journal() != parent || parent.Storage[p.Address].Shape.Replacement != parentRoot || len(parent.Fences) != fences || !storage.SameVersionRoot(s.Transactions.Writes[p.Address], writes) {
 		t.Fatal("real procedural rollback lost enclosing graph journal/write/storage roots")
 	}
 	e.Mu.Lock()
-	private := e.PrivateCatalogLocked(s.Transactions.Catalog)
+	private := e.PrivateCatalogLocked(s.Transactions.Journal())
 	e.Mu.Unlock()
 	if private.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "exception_child"}) != (ids.ObjectAddress{}) {
 		t.Fatal("discarded procedural child retained private DDL authority")
@@ -290,7 +290,7 @@ func TestTruncateReplayPLExceptionRoots(t *testing.T) {
 	enginetest.TransactionRows(t, s, "SELECT id FROM p", 77)
 	truncateUnitExecute(t, e, s, truncateUnitAST("p"))
 	enginetest.SessionSQL(t, s, "INSERT INTO p VALUES(88)")
-	if parent.Storage[p.Address].Shape.Replacement != parentRoot || len(parent.Fences) != fences || len(writes) != 1 || parent == s.Transactions.Catalog {
+	if parent.Storage[p.Address].Shape.Replacement != parentRoot || len(parent.Fences) != fences || len(writes) != 1 || parent == s.Transactions.Journal() {
 		t.Fatal("successful procedural release/reappend mutated saved parent authority or rows")
 	}
 	if got := enginetest.Tuples(retained); !reflect.DeepEqual(got, [][]driver.Value{{int64(55)}}) {

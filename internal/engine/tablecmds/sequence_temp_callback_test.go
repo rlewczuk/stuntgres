@@ -49,7 +49,7 @@ func TestSequencePreparedPeerTemporaryNamespace(t *testing.T) {
 			enginetest.SessionSQL(t, b, "BEGIN")
 			enginetest.SessionSQL(t, b, "CREATE TEMP SEQUENCE unrelated_temp")
 			e.Mu.Lock()
-			private := e.PrivateCatalogLocked(b.Transactions.Catalog).State()
+			private := e.PrivateCatalogLocked(b.Transactions.Journal()).State()
 			e.Mu.Unlock()
 			if scenario == "Rollback" {
 				enginetest.SessionSQL(t, b, "ROLLBACK")

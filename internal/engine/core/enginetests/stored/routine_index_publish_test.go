@@ -168,7 +168,7 @@ func routinePublicationIndexLifecycle(t *testing.T, e *core.Engine, published ca
 	} {
 		enginetest.SessionSQL(t, session, q)
 		e.Mu.Lock()
-		journal := session.Transactions.Catalog
+		journal := session.Transactions.Journal()
 		private := e.PrivateCatalogLocked(journal)
 		candidates := index.JournalIndexesOrZero(journal).Candidates
 		valid := index.RoutineSourcesMatch(candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations)

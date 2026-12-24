@@ -98,7 +98,7 @@ func TestQueryTableCreateOnCommitPrecedence(t *testing.T) {
 						}
 						result, err := scope.Execute(syntax, 0, nil)
 						if witness.skip {
-							if err != nil || result.Count != 0 || result.Rows != nil || scope.Catalog != nil || len(scope.Stage.Rows) != 0 {
+							if err != nil || result.Count != 0 || result.Rows != nil || scope.StatementCatalog() != nil || len(scope.Stage.Rows) != 0 {
 								t.Fatal("existing target reached planning/check/runtime", result, err)
 							}
 						} else {
@@ -112,7 +112,7 @@ func TestQueryTableCreateOnCommitPrecedence(t *testing.T) {
 						if !errors.Is(finishErr, err) {
 							t.Fatal("Finish changed primary failure", err, finishErr)
 						}
-						if e.Catalog.State != before || e.Storage.Relations[source] != store || &store.Versions[0] != &root[0] || store.Ends != ends || !reflect.DeepEqual(store.Versions, rows) || *e.Storage.Sequences[sequence.Address] != generator || e.Storage.RowFrontier() != rowCounter || e.Storage.VersionFrontier() != versionCounter || e.Visibility.CommitSeq() != frontier || s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Catalog != nil || core.PayloadOf(s).Sequences.Len() != 0 {
+						if e.Catalog.State != before || e.Storage.Relations[source] != store || &store.Versions[0] != &root[0] || store.Ends != ends || !reflect.DeepEqual(store.Versions, rows) || *e.Storage.Sequences[sequence.Address] != generator || e.Storage.RowFrontier() != rowCounter || e.Storage.VersionFrontier() != versionCounter || e.Visibility.CommitSeq() != frontier || s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Journal() != nil || core.PayloadOf(s).Sequences.Len() != 0 {
 							t.Fatal("failed or skipped CTAS changed source/catalog/namespace/producer roots")
 						}
 						queryCreateAssertTypes(t, e, types)
@@ -160,7 +160,7 @@ func TestQueryTableCreateTemporaryFailedRoots(t *testing.T) {
 				}
 				_, err := scope.Execute(enginetest.Statement(t, query), 0, nil)
 				if cancellation {
-					if err != nil || scope.Catalog == nil || scope.Completed || len(scope.Stage.Rows) == 0 {
+					if err != nil || scope.StatementCatalog() == nil || scope.Completed || len(scope.Stage.Rows) == 0 {
 						t.Fatal("missing real unpublished destination", err)
 					}
 					cancel()
@@ -171,13 +171,13 @@ func TestQueryTableCreateTemporaryFailedRoots(t *testing.T) {
 					}
 				}
 				rowCounter, versionCounter := e.Storage.RowFrontier(), e.Storage.VersionFrontier()
-				candidate := scope.Catalog
+				candidate := scope.StatementCatalog()
 				err = scope.Finish(err)
 				op.Done()
 				if cancellation && !errors.Is(err, context.Canceled) {
 					t.Fatal("canceled Finish published destination", err)
 				}
-				if e.Catalog.State != before || e.Storage.Relations[source] != store || &store.Versions[0] != &root[0] || store.Ends != ends || !reflect.DeepEqual(store.Versions, rows) || e.Visibility.CommitSeq() != frontier || e.Storage.RowFrontier() != rowCounter || e.Storage.VersionFrontier() != versionCounter || s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Catalog != nil {
+				if e.Catalog.State != before || e.Storage.Relations[source] != store || &store.Versions[0] != &root[0] || store.Ends != ends || !reflect.DeepEqual(store.Versions, rows) || e.Visibility.CommitSeq() != frontier || e.Storage.RowFrontier() != rowCounter || e.Storage.VersionFrontier() != versionCounter || s.TemporaryNamespace != (ids.ObjectAddress{}) || s.Transactions.Journal() != nil {
 					t.Fatal("failed source/publication mutated committed roots or first namespace")
 				}
 				queryCreateAssertTypes(t, e, types)
@@ -209,7 +209,7 @@ func TestQueryTableCreateTemporaryResolvedAction(t *testing.T) {
 	s := enginetest.StartSession(t, e, nil)
 	ref := enginetest.TransactionBegin(t, s)
 	queryTemporaryCommand(t, e, s, enginetest.Statement(t, "CREATE TABLE pg_temp.resolved_copy ON COMMIT DROP AS SELECT 7::integer AS v"))
-	d := queryTemporaryRelation(t, e.PrivateCatalogLocked(s.Transactions.Catalog), s.SessionToken, "resolved_copy")
+	d := queryTemporaryRelation(t, e.PrivateCatalogLocked(s.Transactions.Journal()), s.SessionToken, "resolved_copy")
 	if d.Persistence != "temporary" || d.OnCommit != parser.OnCommitDrop || len(s.Transactions.Writes[d.Address()]) != 1 || s.TemporaryNamespace != (ids.ObjectAddress{}) {
 		t.Fatal("semantic check used requested rather than resolved persistence", d)
 	}

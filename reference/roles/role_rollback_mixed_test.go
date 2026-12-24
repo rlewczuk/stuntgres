@@ -88,6 +88,22 @@ func TestReferenceRoleRollbackMixedObjects(t *testing.T) {
 						[]string{newRole2}},
 					{"act_as_new_role", "CREATE ROLE rrb_new; CREATE SCHEMA rrb_s AUTHORIZATION rrb_new; SET ROLE rrb_new; CREATE TABLE rrb_s.rrb_t(i int); RESET ROLE",
 						[]string{newRole, "schema rrb_s rrb_new", "table rrb_t rrb_new"}},
+					// All three kinds of command, a rolled back block with all three, and all three again.
+					{"around_rollback", "CREATE TABLE rrb_t(i int); CREATE ROLE rrb_new; GRANT SELECT ON rrb_t TO rrb_new; " +
+						roleRollbackCaught("CREATE SCHEMA rrb_s; CREATE ROLE rrb_new2; GRANT INSERT ON rrb_t TO rrb_new2; ALTER TABLE rrb_t OWNER TO rrb_new2") +
+						"; CREATE SCHEMA rrb_s2 AUTHORIZATION rrb_new; ALTER ROLE rrb_new CREATEDB; GRANT UPDATE ON rrb_t TO rrb_new",
+						[]string{"role rrb_new createdb=true", "schema rrb_s2 rrb_new", "table rrb_t bootstrap", "table grant rrb_t rrb_new SELECT", "table grant rrb_t rrb_new UPDATE"}},
+					{"same_names_around_rollback", "CREATE ROLE rrb_new; GRANT SELECT ON rrb_t0 TO rrb_new; CREATE SCHEMA rrb_s2; " +
+						roleRollbackCaught("CREATE ROLE rrb_new2 CREATEDB; GRANT INSERT ON rrb_t0 TO rrb_new2; CREATE SCHEMA rrb_s AUTHORIZATION rrb_new2; CREATE TABLE rrb_t(i int)") +
+						"; CREATE ROLE rrb_new2; GRANT UPDATE ON rrb_t0 TO rrb_new2; CREATE SCHEMA rrb_s AUTHORIZATION rrb_new; CREATE TABLE rrb_t(i int); ALTER TABLE rrb_t OWNER TO rrb_new2",
+						[]string{newRole, newRole2, "schema rrb_s rrb_new", "schema rrb_s2 bootstrap", "table rrb_t rrb_new2", "table grant rrb_t0 rrb_new SELECT", "table grant rrb_t0 rrb_new2 UPDATE"}},
+					{"rollback_first", roleRollbackCaught("GRANT SELECT ON rrb_t0 TO rrb_b; CREATE SCHEMA rrb_s; CREATE ROLE rrb_new2") +
+						"; GRANT INSERT ON rrb_t0 TO rrb_b; CREATE SCHEMA rrb_s AUTHORIZATION rrb_b; CREATE ROLE rrb_new",
+						[]string{newRole, "schema rrb_s rrb_b", "table grant rrb_t0 rrb_b INSERT"}},
+					{"rolled_back_removal", "GRANT SELECT ON rrb_t0 TO rrb_c; CREATE ROLE rrb_new; CREATE TABLE rrb_t(i int); INSERT INTO rrb_t0 VALUES(1); " +
+						roleRollbackCaught("REVOKE SELECT ON rrb_t0 FROM rrb_c; DROP ROLE rrb_new; DROP TABLE rrb_t; ALTER TABLE rrb_t0 ADD COLUMN j int; INSERT INTO rrb_t0 VALUES(2)") +
+						"; GRANT INSERT ON rrb_t0 TO rrb_new; ALTER TABLE rrb_t OWNER TO rrb_new; CREATE ROLE rrb_new2; INSERT INTO rrb_t0 VALUES(3)",
+						[]string{newRole, newRole2, "table rrb_t rrb_new", "table grant rrb_t0 rrb_c SELECT", "table grant rrb_t0 rrb_new INSERT", "data 1", "data 3"}},
 				} {
 					s.run(c.name, func() {
 						s.resetObjects()

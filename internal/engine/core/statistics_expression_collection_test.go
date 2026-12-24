@@ -44,7 +44,7 @@ func TestStatisticsExpressionPublicationJournal(t *testing.T) {
 			enginetest.SessionSQL(t, s, "INSERT INTO expr_owner VALUES(3,30,30)")
 			enginetest.SessionSQL(t, s, "BEGIN")
 			enginetest.SessionSQL(t, s, "ANALYZE expr_owner(a)")
-			first := s.Transactions.Catalog
+			first := s.Transactions.Journal()
 			selected := first.Statistics[ref.Address].Extended[a]
 			if selected == nil || selected.ExpressionLen() != 1 || selected.Expression(0).Rows != 5 || selected.Value.Type() != nil || enginetest.AnalyzeFacts(e, ref.Address) != baseline || len(first.Statistics[ref.Address].Extended) != 1 {
 				t.Fatal("expression-only selected delta missing or leaked")
@@ -56,7 +56,7 @@ func TestStatisticsExpressionPublicationJournal(t *testing.T) {
 			enginetest.SessionSQL(t, s, "SAVEPOINT expr_mark")
 			enginetest.SessionSQL(t, s, "ANALYZE expr_owner(b,c)")
 			enginetest.SessionSQL(t, s, "ROLLBACK TO expr_mark")
-			if s.Transactions.Catalog.Statistics[ref.Address].Extended[a] != selected || len(s.Transactions.Catalog.Statistics[ref.Address].Extended) != 1 {
+			if s.Transactions.Journal().Statistics[ref.Address].Extended[a] != selected || len(s.Transactions.Journal().Statistics[ref.Address].Extended) != 1 {
 				t.Fatal("savepoint altered expression facts")
 			}
 			enginetest.SessionSQL(t, peer, "ANALYZE expr_owner(b,c)")

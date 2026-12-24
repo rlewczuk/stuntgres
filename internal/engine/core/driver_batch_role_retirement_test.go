@@ -39,7 +39,7 @@ func TestDriverBatchRoleRetirementPublicationGuard(t *testing.T) {
 					}
 				}
 				if carrier == "clone" {
-					a.Transactions.Catalog = a.Transactions.Catalog.Clone().Clone()
+					a.Transactions.InstallJournal(a.Transactions.Journal().Clone().Clone())
 				}
 				if carrier == "promotion" || carrier == "savepoint" || carrier == "prepared" {
 					if _, err := m.step(enginetest.Statement(t, "BEGIN")); err != nil {
@@ -150,21 +150,21 @@ func TestDriverBatchRoleRetirementCandidateRestoration(t *testing.T) {
 	defer m.end(context.Canceled)
 	// This is the catalog-root portion of a saved owner candidate, not a claim
 	// that native explicit-block DROP ROLE is eligible after SQL SAVEPOINT.
-	before := a.Transactions.Catalog.Clone()
+	before := a.Transactions.Journal().Clone()
 	if _, err := m.step(enginetest.Statement(t, "DROP ROLE restored")); err != nil {
 		t.Fatal(err)
 	}
-	retirement := a.Transactions.Catalog.Clone()
+	retirement := a.Transactions.Journal().Clone()
 	if _, err := m.step(enginetest.Statement(t, "DROP ROLE later")); err != nil {
 		t.Fatal(err)
 	}
-	if len(retirement.RetiredRoles) != 1 || len(a.Transactions.Catalog.RetiredRoles) != 2 {
+	if len(retirement.RetiredRoles) != 1 || len(a.Transactions.Journal().RetiredRoles) != 2 {
 		t.Fatal("later retirement mutated the saved candidate's obligation set")
 	}
 	if _, ok := retirement.RetiredRoles[role.Ref]; !ok {
 		t.Fatal("retirement fork lost the exact principal obligation")
 	}
-	a.Transactions.Catalog = before.Clone()
+	a.Transactions.InstallJournal(before.Clone())
 	enginetest.SessionSQL(t, b, "CREATE SCHEMA restoration_peer AUTHORIZATION restored")
 	if retirement.Roles == nil || retirement.Roles.Root.Read(authorization.PrincipalRef{}).LookupRef("restored") != (authorization.PrincipalRef{}) {
 		t.Fatal("retirement fork did not carry the private deletion")

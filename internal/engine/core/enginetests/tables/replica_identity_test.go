@@ -139,7 +139,7 @@ func TestReplicaIdentityPublication(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if scope.Catalog == nil || scope.Catalog.Descriptors[a.Address()] == nil || scope.Catalog.Descriptors[b.Address()] == nil || e.CatalogRead().MustRelation(old.Address()) != before {
+				if scope.StatementCatalog() == nil || scope.StatementCatalog().Descriptors[a.Address()] == nil || scope.StatementCatalog().Descriptors[b.Address()] == nil || e.CatalogRead().MustRelation(old.Address()) != before {
 					t.Fatal("complete candidate not privately retained")
 				}
 				cancel()

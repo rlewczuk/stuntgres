@@ -159,7 +159,7 @@ func TestAnalyzeInheritedForeignExtendedEligibilityJournal(t *testing.T) {
 	enginetest.SessionSQL(t, f.s, "SAVEPOINT admitted")
 	enginetest.SessionSQL(t, f.s, "UPDATE ONLY mixed_parent SET b=11")
 	f.analyze(t, true, "")
-	first := f.s.Transactions.Catalog
+	first := f.s.Transactions.Journal()
 	delta := first.Statistics[f.parent.Address]
 	key := ndistinctKey(t, f.e, "mixed_eligible_journal")
 	key.Inherited = true
@@ -171,7 +171,7 @@ func TestAnalyzeInheritedForeignExtendedEligibilityJournal(t *testing.T) {
 	enginetest.SessionSQL(t, f.s, "ALTER TABLE mixed_parent ALTER a SET STATISTICS 0")
 	enginetest.SessionSQL(t, f.s, "UPDATE ONLY mixed_parent SET b=12")
 	f.analyze(t, false, "")
-	current := f.s.Transactions.Catalog
+	current := f.s.Transactions.Journal()
 	if current.Statistics[f.parent.Address].Extended[key] != selected || current.Clone().Statistics[f.parent.Address].Extended[key] != selected || first.Statistics[f.parent.Address].Extended[key] != selected {
 		t.Fatal("skip rebuilt or dropped earlier immutable Journal delta")
 	}
@@ -188,7 +188,7 @@ func TestAnalyzeInheritedForeignExtendedEligibilityJournal(t *testing.T) {
 	if err := f.execute(t, context.Background(), "ANALYZE ONLY mixed_parent(b)", true); !errors.Is(err, failure) {
 		t.Fatal("later inherited failure missing", err)
 	}
-	failed := f.s.Transactions.Catalog.Statistics[f.parent.Address]
+	failed := f.s.Transactions.Journal().Statistics[f.parent.Address]
 	if failed.Extended[key] != selected {
 		t.Fatal("failed inherited target discarded earlier successful extended Journal")
 	}
@@ -202,7 +202,7 @@ func TestAnalyzeInheritedForeignExtendedEligibilityJournal(t *testing.T) {
 		t.Fatal("failed target changed typed/inherited facts or retracted completed local pass")
 	}
 	enginetest.SessionSQL(t, f.s, "ROLLBACK TO skipped")
-	if f.s.Transactions.Catalog.Statistics[f.parent.Address].Extended[key] != selected {
+	if f.s.Transactions.Journal().Statistics[f.parent.Address].Extended[key] != selected {
 		t.Fatal("rollback-to lost previous retained extended Journal")
 	}
 	keep()
@@ -210,7 +210,7 @@ func TestAnalyzeInheritedForeignExtendedEligibilityJournal(t *testing.T) {
 	if enginetest.AnalyzeFacts(f.e, f.parent.Address) != baseline {
 		t.Fatal("savepoint leaked typed payload")
 	}
-	if journal := f.s.Transactions.Catalog; journal != nil {
+	if journal := f.s.Transactions.Journal(); journal != nil {
 		if change, ok := journal.Statistics[f.parent.Address]; ok && len(change.Extended) != 0 {
 			t.Fatal("savepoint retained discarded extended delta")
 		}

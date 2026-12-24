@@ -59,8 +59,8 @@ func CaptureAggregateScratchOwnership(s *StatementScope) func() error {
 		}
 		capture("scratch", reflect.ValueOf(s.sqlRoutineScratch()))
 		capture("presentation", reflect.ValueOf(s.presentationOrZero()))
-		capture("journal", reflect.ValueOf(s.Catalog))
-		capture("ownerJournal", reflect.ValueOf(s.Owner.Catalog))
+		capture("journal", reflect.ValueOf(s.StatementCatalog()))
+		capture("ownerJournal", reflect.ValueOf(s.Owner.Journal()))
 		capture("stageRows", reflect.ValueOf(s.Stage.Rows))
 		capture("stageDeletes", reflect.ValueOf(s.Stage.Deletes))
 		capture("effectiveUser", reflect.ValueOf(s.Op.EffectiveUser))

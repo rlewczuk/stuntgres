@@ -96,7 +96,7 @@ func closePostgresCleanup(cleanup []remote.PostgresCleanup) error {
 func (s *StatementScope) invalidatePostgresPrivate() error {
 	e := s.Engine()
 	e.Mu.Lock()
-	read := e.PrivateCatalogLocked(s.Owner.Catalog)
+	read := e.PrivateCatalogLocked(s.Owner.Journal())
 	physical := s.Op.Session
 	physical.Mu.Lock()
 	var cleanup remote.PostgresCleanup

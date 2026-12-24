@@ -20,10 +20,7 @@ func (s *StatementScope) CaptureForeignKeyRows(ref ids.ObjectRef, idx ids.Object
 	if ref.Domain() != e.Catalog.Domain || ref.Epoch != e.Catalog.State.Epoch() || ref.Epoch != s.TxRef.Epoch() {
 		return table.ForeignKeyRows{}, ids.ErrCatalogReplaced
 	}
-	changes := s.Owner.Catalog
-	if s.Catalog != nil {
-		changes = s.Catalog
-	}
+	changes := s.PendingCatalog()
 	storage := e.PrivateStorageLocked(changes, ref.Address)
 	if storage == nil {
 		return table.ForeignKeyRows{}, ids.ErrCatalogReplaced
@@ -93,10 +90,7 @@ func (s *StatementScope) ForeignKeyGrant(ref ids.ObjectRef, row storage.RowVersi
 	if ref.Domain() != e.Catalog.Domain || ref.Epoch != e.Catalog.State.Epoch() || ref.Epoch != s.TxRef.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	changes := s.Owner.Catalog
-	if s.Catalog != nil {
-		changes = s.Catalog
-	}
+	changes := s.PendingCatalog()
 	if _, ok := e.PrivateCatalogLocked(changes).Find(ref.Address); !ok {
 		return ids.ErrCatalogReplaced
 	}
@@ -208,10 +202,7 @@ func (s *StatementScope) refreshForeignKeyRows(ref ids.ObjectRef, rows *table.Fo
 	if ref.Domain() != e.Catalog.Domain || ref.Epoch != e.Catalog.State.Epoch() || ref.Epoch != s.TxRef.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	changes := s.Owner.Catalog
-	if s.Catalog != nil {
-		changes = s.Catalog
-	}
+	changes := s.PendingCatalog()
 	storage := e.PrivateStorageLocked(changes, ref.Address)
 	if storage == nil || storage != rows.Storage {
 		return ids.ErrCatalogReplaced

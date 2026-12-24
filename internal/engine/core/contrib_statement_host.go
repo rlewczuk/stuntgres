@@ -184,8 +184,6 @@ func (h *statementHost) CatalogEpochLocked() ids.CatalogEpoch {
 	return h.scope().Engine().Catalog.State.Epoch()
 }
 
-func (h *statementHost) OwnerCatalog() *session.Journal { return h.Owner.Catalog }
-
 func (h *statementHost) JournalStorageLocked(changes *session.Journal, address ids.ObjectAddress) *storage.Relation {
 	return h.scope().Engine().PrivateStorageLocked(changes, address)
 }

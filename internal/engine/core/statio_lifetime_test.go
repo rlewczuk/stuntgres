@@ -16,7 +16,7 @@ import (
 
 func statioPrivateKey(t *testing.T, e *core.Engine, s *session.Session, name string) statistics.Key {
 	t.Helper()
-	for address, descriptor := range s.Transactions.Catalog.Descriptors {
+	for address, descriptor := range s.Transactions.Journal().Descriptors {
 		if d, ok := descriptor.(*catalog.Relation); ok && d.Name() == name && d.SQLIndex != nil {
 			return statistics.Key{Object: e.Catalog.Domain.Ref(s.Transactions.Ref.Epoch(), address), Category: statistics.Relation}
 		}
@@ -90,7 +90,7 @@ func statioPrivateLifetime(t *testing.T) {
 			temp := statioNamedKey(t, e, "statio_excluded_temp_i")
 			private := statioPrivateKey(t, e, s, "statio_excluded_private_i")
 			e.Mu.Lock()
-			read := e.PrivateCatalogLocked(s.Transactions.Catalog)
+			read := e.PrivateCatalogLocked(s.Transactions.Journal())
 			e.Mu.Unlock()
 			tempTable := read.MustRelation(read.MustRelation(temp.Object.Address).SQLIndex.Parent)
 			namespace, exists := read.Namespace(tempTable.Namespace())

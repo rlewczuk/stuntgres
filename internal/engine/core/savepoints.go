@@ -61,9 +61,9 @@ func restoreSavepoint(t *session.TransactionOwner, mark session.SavepointMark, s
 func (e *Engine) restoreSavepointLocked(t *session.TransactionOwner, mark session.SavepointMark, settings session.SettingsMark) {
 	e.abortOriginSubtransactionLocked(t, mark.Serial)
 	e.abortLogicalChildrenLocked(t, mark.Serial)
-	mark.Catalog = e.discardWritesLocked(t.Ref, t.Ticket, t.Catalog, t.Writes, mark.Writes, mark.Catalog, nil)
+	mark.InstallJournal(e.discardWritesLocked(t.Ref, t.Ticket, t.Journal(), t.Writes, mark.Writes, mark.Journal(), nil))
 	abortStatsFrames(e, t.Session, t.Stats, mark.StatsLevel)
-	retireStatsObjects(e, t.Session, t.Ref.Epoch(), false, t.Catalog, mark.Catalog, mark.StatementCatalog)
+	retireStatsObjects(e, t.Session, t.Ref.Epoch(), false, t.Journal(), mark.Journal(), mark.StatementCatalog)
 	ownerExtensionOf(t).detachCursors(PayloadOf(t.Session).Cursors.rollback(mark.Cursors))
 	ownerExtensionOf(t).largeObjects.rollback(mark.LargeObjects)
 	retireProtocolPortalsAfter(t, mark.Cursors)

@@ -265,8 +265,8 @@ func aclInquiryAuthorizationLocked(c *exec.Context, scope *StatementScope) (Auth
 	if err != nil {
 		return AuthorizationView{}, err
 	}
-	if scope.Catalog != nil {
-		auth.Recapture(e.PrivateCatalogLocked(scope.Catalog))
+	if scope.StatementCatalog() != nil {
+		auth.Recapture(e.PrivateCatalogLocked(scope.StatementCatalog()))
 	}
 	return auth, nil
 }

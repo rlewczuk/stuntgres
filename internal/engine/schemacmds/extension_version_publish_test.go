@@ -266,7 +266,7 @@ func TestExtensionVersionPublicationAfterTransfer(t *testing.T) {
 	if _, err := scope.Execute(extensionVersionUnitUpdate(), 0, nil); err != nil {
 		t.Fatal("private version transfer", err)
 	}
-	if scope.Catalog == nil || scope.Catalog.Originals[old.Address()] != old || e.CatalogRead().MustExtension(old.Address()) != old {
+	if scope.StatementCatalog() == nil || scope.StatementCatalog().Originals[old.Address()] != old || e.CatalogRead().MustExtension(old.Address()) != old {
 		t.Fatal("transfer lost committed predecessor or published prematurely")
 	}
 	if err := extensionUnitExecute(t, e, admin, extensionVersionUnitUpdate()); err != nil {
@@ -301,7 +301,7 @@ func TestExtensionPrivateJournalPublication(t *testing.T) {
 			enginetest.RoleExecute(t, e, op, "CREATE FUNCTION public.private_extension_member(integer) RETURNS integer LANGUAGE SQL AS 'SELECT $1'")
 			key := ids.NameKey{ClassID: ids.ProcedureClassID, Namespace: ext.TargetNamespace, Name: "private_extension_member", Signature: "23"}
 			e.Mu.Lock()
-			private := e.PrivateCatalogLocked(op.Session.Transactions.Catalog)
+			private := e.PrivateCatalogLocked(op.Session.Transactions.Journal())
 			address := private.NameAddress(key)
 			e.Mu.Unlock()
 			if address.ObjectID == 0 {
@@ -316,7 +316,7 @@ func TestExtensionPrivateJournalPublication(t *testing.T) {
 				"ALTER EXTENSION unaccent DROP FUNCTION private_extension_target.private_extension_renamed(integer)",
 			} {
 				enginetest.RoleExecute(t, e, op, query)
-				journal := op.Session.Transactions.Catalog
+				journal := op.Session.Transactions.Journal()
 				original, observed := journal.Originals[address]
 				if !observed || original != nil || journal.Originals[ext.Address()] != ext {
 					t.Fatal("private predecessor replaced committed original", query)
@@ -381,7 +381,7 @@ func TestExtensionPrivateSchemaMembership(t *testing.T) {
 	} {
 		enginetest.RoleExecute(t, e, op, query)
 		e.Mu.Lock()
-		private := e.PrivateCatalogLocked(op.Session.Transactions.Catalog)
+		private := e.PrivateCatalogLocked(op.Session.Transactions.Journal())
 		e.Mu.Unlock()
 		current := private.MustExtension(ext.Address())
 		if err := catalog.ValidateExtensionMembership(private, current); err != nil {

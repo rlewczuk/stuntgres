@@ -260,8 +260,8 @@ func unreadPublicationSavepoint(t *testing.T) {
 	enginetest.SessionSQL(t, owner, "SAVEPOINT before_refresh")
 	enginetest.SessionSQL(t, owner, "ALTER TABLE unread_source ALTER state TYPE unread_new USING state::text::unread_new")
 	e.Mu.Lock()
-	accepted := e.PrivateCatalogLocked(owner.Transactions.Catalog)
-	acceptedStore := e.PrivateStorageLocked(owner.Transactions.Catalog, source.Address())
+	accepted := e.PrivateCatalogLocked(owner.Transactions.Journal())
+	acceptedStore := e.PrivateStorageLocked(owner.Transactions.Journal(), source.Address())
 	e.Mu.Unlock()
 	acceptedSource := accepted.MustRelation(source.Address())
 	acceptedView := accepted.MustRelation(view.Address())
@@ -274,8 +274,8 @@ func unreadPublicationSavepoint(t *testing.T) {
 	for range 2 {
 		enginetest.SessionSQL(t, owner, "ROLLBACK TO before_refresh")
 		e.Mu.Lock()
-		private := e.PrivateCatalogLocked(owner.Transactions.Catalog)
-		privateStore := e.PrivateStorageLocked(owner.Transactions.Catalog, source.Address())
+		private := e.PrivateCatalogLocked(owner.Transactions.Journal())
+		privateStore := e.PrivateStorageLocked(owner.Transactions.Journal(), source.Address())
 		e.Mu.Unlock()
 		if private.Get(source.Address()) != source || private.Get(view.Address()) != view || privateStore != store {
 			t.Fatal("rollback did not restore exact original owner roots")

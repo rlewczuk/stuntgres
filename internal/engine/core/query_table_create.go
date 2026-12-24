@@ -170,7 +170,7 @@ func (e *Engine) prepareQueryTableLocked(
 	if useTableCreationPolicy && persistence == "temporary" {
 		// Even an existing TEMP namespace must follow the statement journal:
 		// CompleteUtility cannot bypass its rows or outer-commit actions.
-		scope.Catalog = changes
+		scope.InstallCatalog(changes)
 		scope.Owner.AccessedTemporary = true
 	}
 	return stage, d, false, nil

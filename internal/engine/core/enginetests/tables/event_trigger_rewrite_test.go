@@ -160,10 +160,10 @@ func eventTriggerRewriteVisibility(t *testing.T) {
 						t.Fatal("nested callback ALTER rewrote committed side storage")
 					}
 					if mode == "private_successor" {
-						if scope.Catalog == nil {
+						if scope.StatementCatalog() == nil {
 							t.Fatal("missing real callback successor journal")
 						}
-						next := e.PrivateCatalogLocked(scope.Catalog).MustRelation(physical[0].ref.Address)
+						next := e.PrivateCatalogLocked(scope.StatementCatalog()).MustRelation(physical[0].ref.Address)
 						if _, present := next.ColumnMeta.Defaults[next.Attributes[0]]; !present {
 							t.Fatal("failure did not reach actual private source mutation")
 						}
@@ -173,14 +173,14 @@ func eventTriggerRewriteVisibility(t *testing.T) {
 							t.Fatal("old physical/catalog source was mutated before Finish")
 						}
 						if executionErr == nil {
-							private := e.PrivateCatalogLocked(scope.Catalog)
-							store := e.PrivateStorageLocked(scope.Catalog, source.ref.Address)
+							private := e.PrivateCatalogLocked(scope.StatementCatalog())
+							store := e.PrivateStorageLocked(scope.StatementCatalog(), source.ref.Address)
 							if private.MustRelation(source.ref.Address).Columns[0].Usage.Type.ID() != sqltype.Int8 || store == source.store || store.Generation <= source.generation {
 								t.Fatal("metadata-first continuation did not retain genuine rewritten successor")
 							}
 						}
 					}
-					if executionErr == nil && (scope.Completed || len(scope.Stage.Rows[audit.Address]) != 2 || e.PrivateCatalogLocked(scope.Catalog).NameAddress(marker) == (ids.ObjectAddress{})) {
+					if executionErr == nil && (scope.Completed || len(scope.Stage.Rows[audit.Address]) != 2 || e.PrivateCatalogLocked(scope.StatementCatalog()).NameAddress(marker) == (ids.ObjectAddress{})) {
 						t.Fatal("callback effects or Finish ownership were lost")
 					}
 					failure := executionErr

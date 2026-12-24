@@ -24,7 +24,7 @@ func (s *StatementScope) CompleteClusterTarget() error {
 	if s.InOutsideBlockUtilityBlock() || t.State != session.TxImplicit {
 		return sqlstate.New("25001", "CLUSTER cannot run inside a transaction block")
 	}
-	if err := e.publishRows(s.Op, s.TxRef, s.Stage.Rows, s.Stage.Deletes, s.Catalog, s.CatalogAuthority, s); err != nil {
+	if err := e.publishRows(s.Op, s.TxRef, s.Stage.Rows, s.Stage.Deletes, s.StatementCatalog(), s.CatalogAuthority, s); err != nil {
 		return err
 	}
 	t.Mu.Lock()
@@ -36,7 +36,8 @@ func (s *StatementScope) CompleteClusterTarget() error {
 	t.Session.RetireTransactionTimeout()
 	t.Mu.Unlock()
 	e.EndLockOwner(ticket)
-	s.Catalog, s.CatalogAuthority = nil, nil
+	s.InstallCatalog(nil)
+	s.CatalogAuthority = nil
 	s.Stage = WriteStage{scope: s}
 	s.Stage.self = &s.Stage
 	s.OwnWrites, s.OwnDeletes = nil, nil

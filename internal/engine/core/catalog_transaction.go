@@ -28,14 +28,6 @@ func (e *Engine) CatalogChangeLocked(c *session.Journal, a ids.ObjectAddress, d 
 	c.RecordDescriptor(e.Catalog.State, a, d)
 }
 func (e *Engine) SequenceGeneratorLocked(s *StatementScope, a ids.ObjectAddress) *storage.SequenceGenerator {
-	if s.Catalog != nil {
-		if descriptor, exists := s.Catalog.Descriptors[a]; exists && descriptor == nil {
-			return nil
-		}
-		if g := s.Catalog.Generators[a]; g != nil {
-			return g
-		}
-	}
 	if c := s.PendingCatalog(); c != nil {
 		if descriptor, exists := c.Descriptors[a]; exists && descriptor == nil {
 			return nil

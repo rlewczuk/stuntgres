@@ -42,8 +42,8 @@ func TestLargeObjectSQLRoutineScratch(t *testing.T) {
 		return got
 	}
 	for _, primary := range []error{nil, errors.New("body failure"), context.Canceled} {
-		owner := &session.TransactionOwner{TransactionEffects: session.TransactionEffects{Catalog: session.NewJournal()}}
-		ownerJournal := owner.Catalog
+		owner := &session.TransactionOwner{TransactionEffects: session.EffectsWithJournal(session.NewJournal())}
+		ownerJournal := owner.Journal()
 		candidate := ownerJournal.Clone()
 		bodyObject := *object
 		bodyObject.Content, err = object.Content.Write(0, "bb")
@@ -90,11 +90,11 @@ func TestLargeObjectSQLRoutineScratch(t *testing.T) {
 		if got := bytesIn(core.ScopeLargeObjectRead(scope)); got != "aa" {
 			t.Fatalf("outer unwind restored %q, want original bytes aa", got)
 		}
-		if scope.Owner != owner || owner.Catalog != ownerJournal || scope.Catalog != candidate || len(ownerJournal.Descriptors) != 0 {
+		if scope.Owner != owner || owner.Journal() != ownerJournal || scope.StatementCatalog() != candidate || len(ownerJournal.Descriptors) != 0 {
 			t.Fatal("query activation replaced owner or effect journal")
 		}
 		e.Mu.Lock()
-		commandRead := e.PrivateCatalogLocked(scope.Catalog)
+		commandRead := e.PrivateCatalogLocked(scope.StatementCatalog())
 		e.Mu.Unlock()
 		if got := bytesIn(commandRead); got != "cc" {
 			t.Fatalf("unwind discarded shared command effect %q", got)

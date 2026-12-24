@@ -41,7 +41,7 @@ func TestTransactionalIndexPrivateRoots(t *testing.T) {
 				enginetest.SessionSQL(t, s, "CREATE TABLE t(n INT)")
 				enginetest.SessionSQL(t, s, "INSERT INTO t VALUES(1),(2),(3),(4)")
 			}
-			view := e.PrivateCatalogLocked(s.Transactions.Catalog)
+			view := e.PrivateCatalogLocked(s.Transactions.Journal())
 			parent := enginetest.CatalogRef(t, e, view, "t")
 			committed := e.Storage.Relations[parent.Address]
 			enginetest.SessionSQL(t, s, "UPDATE t SET n=10 WHERE n=1")
@@ -50,7 +50,7 @@ func TestTransactionalIndexPrivateRoots(t *testing.T) {
 			priorWrites := s.Transactions.Writes[parent.Address]
 			priorCopy := append([]storage.RowVersion(nil), priorWrites...)
 			enginetest.SessionSQL(t, s, "CREATE INDEX idx ON t(n)")
-			journal := s.Transactions.Catalog
+			journal := s.Transactions.Journal()
 			view = e.PrivateCatalogLocked(journal)
 			ref := enginetest.CatalogRef(t, e, view, "idx")
 			idx := view.MustRelation(ref.Address)
@@ -147,7 +147,7 @@ func TestTransactionalIndexSavepointRoots(t *testing.T) {
 	enginetest.SessionSQL(t, s, "UPDATE early SET n=10 WHERE n=1")
 	enginetest.SessionSQL(t, s, "DELETE FROM early WHERE n=2")
 	enginetest.SessionSQL(t, s, "CREATE INDEX early_idx ON early(n)")
-	prefix := s.Transactions.Catalog
+	prefix := s.Transactions.Journal()
 	early := enginetest.RoleTableRef(t, e, "early").Address
 	writes := s.Transactions.Writes[early]
 	deletes := s.Transactions.Deletes[early]
@@ -166,7 +166,7 @@ func TestTransactionalIndexSavepointRoots(t *testing.T) {
 	for range 2 {
 		enginetest.SessionSQL(t, s, "INSERT INTO later VALUES(3),(3)")
 		enginetest.SessionSQL(t, s, "CREATE INDEX later_idx ON later(n)")
-		view := e.PrivateCatalogLocked(s.Transactions.Catalog)
+		view := e.PrivateCatalogLocked(s.Transactions.Journal())
 		later := enginetest.CatalogRef(t, e, view, "later_idx").Address
 		suffix := s.Transactions.Writes[laterHeap]
 		if len(suffix) != 2 {
@@ -174,7 +174,7 @@ func TestTransactionalIndexSavepointRoots(t *testing.T) {
 		}
 		discarded = append(discarded, suffix...)
 		enginetest.SessionSQL(t, s, "ROLLBACK TO kept")
-		enginetest.AssertJournalDiscards(t, s.Transactions.Catalog, prefix, laterHeap, laterStore, discarded...)
+		enginetest.AssertJournalDiscards(t, s.Transactions.Journal(), prefix, laterHeap, laterStore, discarded...)
 		enginetest.AssertHeapAbort(t, laterStore, laterBefore, 0)
 		if !storage.SameVersionRoot(s.Transactions.Writes[early], writes) || !reflect.DeepEqual(s.Transactions.Deletes[early], deleteCapture) || !reflect.DeepEqual(deletes, deleteCapture) || !reflect.DeepEqual(prefix.Clone(), snapshot) {
 			t.Fatal("savepoint did not restore exact immutable prefix")
@@ -197,8 +197,8 @@ func TestTransactionalIndexSavepointRoots(t *testing.T) {
 		t.Fatal("duplicate build succeeded")
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO kept")
-	enginetest.AssertJournalDiscards(t, s.Transactions.Catalog, prefix, laterHeap, laterStore, discarded...)
-	if !reflect.DeepEqual(index.JournalIndexesOrZero(s.Transactions.Catalog), j) {
+	enginetest.AssertJournalDiscards(t, s.Transactions.Journal(), prefix, laterHeap, laterStore, discarded...)
+	if !reflect.DeepEqual(index.JournalIndexesOrZero(s.Transactions.Journal()), j) {
 		t.Fatal("failed build changed restored candidates")
 	}
 	enginetest.SessionSQL(t, s, "RELEASE kept")
@@ -210,7 +210,7 @@ func TestTransactionalIndexSavepointRoots(t *testing.T) {
 	if e.Catalog.State != catalogBefore || e.RoleStore.Published != rolesBefore || e.Visibility.CommitSeq() != frontier || len(e.Storage.IndexRoots) != 0 {
 		t.Fatal("rollback published catalog/roles/indexes/frontier")
 	}
-	if s.Transactions.Catalog != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil {
+	if s.Transactions.Journal() != nil || s.Transactions.Writes != nil || s.Transactions.Deletes != nil {
 		t.Fatal("end retained private journal")
 	}
 	enginetest.LockEmpty(t, e)

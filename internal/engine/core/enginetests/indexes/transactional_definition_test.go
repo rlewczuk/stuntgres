@@ -38,7 +38,7 @@ func definitionUnitGraph(t *testing.T, e *core.Engine, owner *session.Session) {
 func definitionUnitRead(e *core.Engine, owner *session.Session) catalog.Read {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return e.PrivateCatalogLocked(owner.Transactions.Catalog)
+	return e.PrivateCatalogLocked(owner.Transactions.Journal())
 }
 
 func definitionUnitClass(t *testing.T, v catalog.Read) (*catalog.OperatorClass, sqltype.IndexClass) {
@@ -85,9 +85,9 @@ func TestTransactionalDefinitionPrivateProviders(t *testing.T) {
 	changed.Function = 181
 	changed.ObjectRevision++
 	e.Mu.Lock()
-	next := owner.Transactions.Catalog.Clone()
+	next := owner.Transactions.Journal().Clone()
 	e.CatalogChangeLocked(next, changed.Address(), &changed)
-	owner.Transactions.Catalog = next
+	owner.Transactions.InstallJournal(next)
 	e.Mu.Unlock()
 	current := definitionUnitRead(e, owner)
 	_, freshClass := definitionUnitClass(t, current)
@@ -123,7 +123,7 @@ func TestTransactionalDefinitionPrivateProviders(t *testing.T) {
 	e.Mu.Lock()
 	missing := next.Clone()
 	e.CatalogChangeLocked(missing, member.Address(), nil)
-	owner.Transactions.Catalog = missing
+	owner.Transactions.InstallJournal(missing)
 	e.Mu.Unlock()
 	if _, err := routine.BindClassSupport(definitionUnitRead(e, owner), freshClass); err == nil {
 		t.Fatal("missing private support silently fell back")
@@ -135,7 +135,7 @@ func TestTransactionalDefinitionPrivateProviders(t *testing.T) {
 	e.Mu.Lock()
 	notCallable := next.Clone()
 	e.CatalogChangeLocked(notCallable, metadata.Address(), &metadata)
-	owner.Transactions.Catalog = notCallable
+	owner.Transactions.InstallJournal(notCallable)
 	e.Mu.Unlock()
 	if _, err := routine.BindClassSupport(definitionUnitRead(e, owner), freshClass); err == nil {
 		t.Fatal("physical optional metadata became callable support")
@@ -261,10 +261,10 @@ func definitionUnitResolution(t *testing.T, e *core.Engine, owner *session.Sessi
 	renamed.ObjectRevision++
 	renamed.ObjectName = "##"
 	e.Mu.Lock()
-	journal := owner.Transactions.Catalog.Clone()
+	journal := owner.Transactions.Journal().Clone()
 	e.CatalogChangeLocked(journal, changed.Address(), &changed)
 	e.CatalogChangeLocked(journal, renamed.Address(), &renamed)
-	owner.Transactions.Catalog = journal
+	owner.Transactions.InstallJournal(journal)
 	e.Mu.Unlock()
 	private := definitionUnitRead(e, owner)
 	if err := (catalog.CastProvider{}).Validate(private, &changed); err != nil {

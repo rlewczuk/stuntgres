@@ -35,7 +35,7 @@ func TestTriggerBeforeStatementPreparedOwnership(t *testing.T) {
 			if err := s.WriteHost().BeforeStatement(ref, stored.TriggerInsert, nil); err != nil {
 				t.Fatal(err)
 			}
-			if s.Catalog == nil || e.CatalogRead().Get(original.Address()) != original {
+			if s.StatementCatalog() == nil || e.CatalogRead().Get(original.Address()) != original {
 				t.Fatal("body bypassed private definition journal")
 			}
 			e.Mu.Lock()

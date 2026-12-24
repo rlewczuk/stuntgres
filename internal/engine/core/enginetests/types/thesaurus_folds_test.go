@@ -189,7 +189,7 @@ func thesaurusProtocolOwnership(t *testing.T) {
 	again := registry.Binding("thes_again")
 	refreshed := enginetest.DictionaryFoldDependency(t, again.Entry.Description, source)
 	e.Mu.Lock()
-	current := e.PrivateCatalogLocked(s.Transactions.Catalog).Get(source)
+	current := e.PrivateCatalogLocked(s.Transactions.Journal()).Get(source)
 	e.Mu.Unlock()
 	if again.Entry.Description.Analysis == analysis || refreshed.Ref != operand.Ref || refreshed.Revision == operand.Revision || refreshed.Revision != current.Revision() {
 		t.Fatal("normalizer analysis input not refreshed", operand, refreshed)

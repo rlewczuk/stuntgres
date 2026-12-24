@@ -400,7 +400,7 @@ func TestSepgsqlSimulationSupport(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			journal := scope.Catalog
+			journal := scope.StatementCatalog()
 			if journal == nil || journal.SecurityLabels.Reads[parentKey] != parentLabel {
 				t.Fatal("generated cohort lost its actual parent-label observation")
 			}

@@ -105,23 +105,23 @@ func TestConstraintRenamePrivateOverlay(t *testing.T) {
 	enginetest.SessionSQL(t, s, "BEGIN")
 	enginetest.SessionSQL(t, s, "ALTER TABLE t RENAME CONSTRAINT old TO new")
 	tx := s.Transactions
-	first := tx.Catalog
+	first := tx.Journal()
 	if first == nil || first.Originals[ref.Address] != old || e.Catalog.State.Get(ref.Address) != old {
 		t.Fatal("private overlay/original authority absent")
 	}
 	enginetest.SessionSQL(t, s, "SAVEPOINT saved")
 	enginetest.SessionSQL(t, s, "ALTER TABLE t RENAME CONSTRAINT new TO later")
-	second := tx.Catalog
+	second := tx.Journal()
 	if second == first || first.Descriptors[index].Name() != "new" || second.Descriptors[index].Name() != "later" || second.Originals[ref.Address] != old {
 		t.Fatal("repeated rename mutated saved overlay")
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO saved")
-	if tx.Catalog != first {
+	if tx.Journal() != first {
 		t.Fatal("savepoint did not restore exact overlay")
 	}
 	enginetest.SessionSQL(t, s, "ALTER TABLE t RENAME CONSTRAINT new TO old")
 	enginetest.SessionSQL(t, s, "ALTER TABLE t RENAME CONSTRAINT old TO new")
-	if tx.Catalog.Originals[ref.Address] != old || e.Storage.Relations[ref.Address] != store || e.Storage.IndexRoots[index] != root {
+	if tx.Journal().Originals[ref.Address] != old || e.Storage.Relations[ref.Address] != store || e.Storage.IndexRoots[index] != root {
 		t.Fatal("name reuse lost originals/storage/root")
 	}
 	enginetest.SessionSQL(t, s, "COMMIT")

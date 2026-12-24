@@ -114,7 +114,7 @@ func TestAlterAddColumnFinishFences(t *testing.T) {
 				}
 				priorWrites := worker.Transactions.Writes[ref.Address]
 				priorDeletes := worker.Transactions.Deletes[ref.Address]
-				priorCatalog := worker.Transactions.Catalog
+				priorCatalog := worker.Transactions.Journal()
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
 				op, err := worker.Acquire(ctx)
@@ -132,8 +132,8 @@ func TestAlterAddColumnFinishFences(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				candidate := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
-				shape := scope.Catalog.Storage[ref.Address]
+				candidate := scope.StatementCatalog().Descriptors[ref.Address].(*catalog.Relation)
+				shape := scope.StatementCatalog().Storage[ref.Address]
 				if candidate == old || candidate.ColumnMeta.HighWater != old.ColumnMeta.HighWater+1 || len(candidate.Columns) != 2 || shape.Shape.Replacement == stored || !shape.Shape.Rewritten || generator.Last != 6 {
 					t.Fatal("complete candidate/backfill missing", candidate, shape, generator.Last)
 				}
@@ -194,7 +194,7 @@ func TestAlterAddColumnFinishFences(t *testing.T) {
 					if e.Catalog.State.Get(ref.Address) != old || e.Storage.Relations[ref.Address] != wantStorage || old.ColumnMeta.HighWater != 1 || len(old.Columns) != 1 || generator.Last != 6 {
 						t.Fatal("veto published ADD or rewound sequence")
 					}
-					if explicit && (!storage.SameVersionRoot(worker.Transactions.Writes[ref.Address], priorWrites) || worker.Transactions.Deletes[ref.Address] != priorDeletes || worker.Transactions.Catalog != priorCatalog) {
+					if explicit && (!storage.SameVersionRoot(worker.Transactions.Writes[ref.Address], priorWrites) || worker.Transactions.Deletes[ref.Address] != priorDeletes || worker.Transactions.Journal() != priorCatalog) {
 						t.Fatal("savepoint private roots changed by veto")
 					}
 				} else {

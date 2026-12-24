@@ -313,7 +313,7 @@ func TestExtensionDependencyPublication(t *testing.T) {
 		}
 		_, err = schemacmds.PublishExtensionStage(dependentScope, dependent)
 		if err == nil {
-			original, observed := dependentScope.Catalog.Originals[cubeAddress]
+			original, observed := dependentScope.StatementCatalog().Originals[cubeAddress]
 			if !observed || original != nil {
 				err = errors.New("private prerequisite lost its committed absence original")
 			}

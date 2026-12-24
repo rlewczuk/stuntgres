@@ -24,9 +24,10 @@ func TestRelationStatisticsTruncateScratchOwnership(t *testing.T) {
 		change := journal.Statistics[address]
 		change.ImportedStorage = token
 		journal.Statistics[address] = change
-		s := &StatementScope{pendingState: pendingState{Catalog: journal}, Owner: &session.TransactionOwner{}, lexicalState: lexicalState{truncateSlot: outer}}
+		s := &StatementScope{Owner: &session.TransactionOwner{}, lexicalState: lexicalState{truncateSlot: outer}}
+		s.InstallCatalog(journal)
 		restore := s.ActivateSQLRoutine(nil, catalog.Read{})
-		if s.truncateSlot != nil || s.Catalog != journal {
+		if s.truncateSlot != nil || s.StatementCatalog() != journal {
 			t.Fatal("child inherited utility admission or lost live owner journal")
 		}
 		child := &dml.TruncateScope{Relations: make([]dml.TruncateRelation, 2)}
@@ -38,20 +39,20 @@ func TestRelationStatisticsTruncateScratchOwnership(t *testing.T) {
 		if err := innerRestore(nil); err != nil || s.truncateSlot != child {
 			t.Fatal("inner restoration lost exact child owner", err)
 		}
-		s.Catalog.RecordRelationStatistics(address, nil, nil, nil, storage.ImportedRelationStatistics{Mask: storage.RelationTuples, Tuples: 42.5}, nil, nil)
+		s.StatementCatalog().RecordRelationStatistics(address, nil, nil, nil, storage.ImportedRelationStatistics{Mask: storage.RelationTuples, Tuples: 42.5}, nil, nil)
 		if err := restore(primary); err != primary {
 			t.Fatal("activation replaced primary outcome", err, primary)
 		}
 		if s.truncateSlot != outer || len(outer.Relations) != 1 || outer.Selected[address] != 1 || len(child.Relations) != 2 {
 			t.Fatal("outer/child admission identity or contents changed")
 		}
-		if s.Catalog != journal || journal.Statistics[address].Imported.Tuples != 42.5 || journal.Statistics[address].ImportedStorage != token {
+		if s.StatementCatalog() != journal || journal.Statistics[address].Imported.Tuples != 42.5 || journal.Statistics[address].ImportedStorage != token {
 			t.Fatal("lexical restore discarded real journal effects/provenance")
 		}
 		// Transaction rotation must not resurrect predecessor utility admission.
 		rebased := s.rebaseRoutineScratch(s.sqlRoutineScratch())
 		s.installSQLRoutineScratch(rebased)
-		if s.truncateSlot != nil || s.Catalog != journal {
+		if s.truncateSlot != nil || s.StatementCatalog() != journal {
 			t.Fatal("rebase restored obsolete utility admission or replaced journal owner")
 		}
 	}

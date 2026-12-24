@@ -249,7 +249,7 @@ func TestInsertConflictIndexPositionHintsReusableTypeBaseline(t *testing.T) {
 	}
 	insertConflictWantHints(t, root, f.store, map[ids.RowID]int{2: 1})
 	scope, ref := insertConflictUnitScope(t, f)
-	scope.Owner.Catalog = changes
+	scope.Owner.InstallJournal(changes)
 	scope.Owner.Isolation = session.RepeatableRead
 	scope.Owner.Frontier = 2
 	admissionContext := scope.ActivateRuntime(scope.Op.Context())

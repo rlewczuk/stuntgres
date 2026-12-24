@@ -99,7 +99,7 @@ func TestStatsSnapshotObjectLifetime(t *testing.T) {
 					statsFunctionExec(t, actor, "SAVEPOINT creation")
 				}
 				statsFunctionExec(t, actor, "CREATE FUNCTION stats_created_function() RETURNS integer LANGUAGE plpgsql AS $$BEGIN RETURN 7; END$$")
-				key := statsPrivateFunctionKey(t, e, actor, "stats_created_function", actor.Transactions.Catalog)
+				key := statsPrivateFunctionKey(t, e, actor, "stats_created_function", actor.Transactions.Journal())
 				statsFunctionExec(t, actor, "SELECT stats_created_function()")
 				var late statistics.Writer
 				late.Add(&e.Statistics, key, statistics.Fact{Calls: 17})
@@ -231,8 +231,8 @@ func TestStatsSnapshotObjectLifetime(t *testing.T) {
 					"CREATE FUNCTION stats_lifetime_function() RETURNS integer LANGUAGE plpgsql AS $$BEGIN RETURN 9; END$$",
 					"SELECT stats_lifetime_function()",
 				)
-				newTable = statsPrivateMaintenanceKey(t, e, actor, actor.Transactions.Catalog, "stats_lifetime_table")
-				newFunction = statsPrivateFunctionKey(t, e, actor, "stats_lifetime_function", actor.Transactions.Catalog)
+				newTable = statsPrivateMaintenanceKey(t, e, actor, actor.Transactions.Journal(), "stats_lifetime_table")
+				newFunction = statsPrivateFunctionKey(t, e, actor, "stats_lifetime_function", actor.Transactions.Journal())
 				if newTable == tableKey || newFunction == functionKey {
 					t.Fatal("drop/recreate reused a retired identity")
 				}
@@ -352,7 +352,7 @@ func statsLifetimePL(t *testing.T, kind string) {
 	}
 	execute("SELECT stats_pl_function()")
 	if kind != "drop_rollback" {
-		key = statsPrivateFunctionKey(t, e, actor, "stats_pl_function", scope.Catalog, actor.Transactions.Catalog)
+		key = statsPrivateFunctionKey(t, e, actor, "stats_pl_function", scope.StatementCatalog(), actor.Transactions.Journal())
 	}
 	if kind == "drop_rollback" {
 		execute("DROP FUNCTION stats_pl_function()")

@@ -28,7 +28,7 @@ func beforeStatementTruncateAuthority(t *testing.T) {
 		t.Fatal("witness does not distinguish TRUNCATE's actual AX grant from a DML RX grant")
 	}
 	change, ok := scope.PendingCatalog().Storage[relation.Address()]
-	if !ok || change.Shape.Replacement == original || change.Shape.Replacement.Generation != original.Generation+1 || scope.Catalog == nil || e.Storage.Relations[relation.Address()] != original {
+	if !ok || change.Shape.Replacement == original || change.Shape.Replacement.Generation != original.Generation+1 || scope.StatementCatalog() == nil || e.Storage.Relations[relation.Address()] != original {
 		t.Fatal("TRUNCATE failed to stage replacement after the callback's private catalog work")
 	}
 	if err := scope.Finish(nil); err != nil {

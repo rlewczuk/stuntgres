@@ -230,7 +230,7 @@ func TestPGSequenceSnapshotsAndCancellation(t *testing.T) {
 	defer done()
 	owner := op.Session.Transactions
 	owner.SequenceCatalog = &base
-	owner.Catalog = own
+	owner.InstallJournal(own)
 	scope := &core.StatementScope{Op: op, Owner: owner}
 	e.Mu.Lock()
 	captured, err := core.EngineOpenRelationSourceAndUnlock(scope, ref, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), plan.RowMark{}, nil, nil)
@@ -269,7 +269,7 @@ func TestPGSequenceSnapshotOwnerLifecycle(t *testing.T) {
 				t.Fatal("snapshot pointer policy")
 			}
 			mark := core.CaptureSavepoint(owner, "s")
-			owner.Catalog = session.NewJournal()
+			owner.InstallJournal(session.NewJournal())
 			core.RestoreSavepoint(owner, mark, mark.Settings.Clone())
 			if isolation.Stable() && owner.SequenceCatalog != base {
 				t.Fatal("savepoint discarded transaction snapshot")

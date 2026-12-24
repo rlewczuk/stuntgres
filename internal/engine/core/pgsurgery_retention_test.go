@@ -345,7 +345,7 @@ func TestPgsurgeryFreezeRetention(t *testing.T) {
 		enginetest.SessionSQL(t, sess, "CREATE TABLE freeze_private(n integer)")
 		enginetest.SessionSQL(t, sess, "INSERT INTO freeze_private VALUES(1)")
 		var address ids.ObjectAddress
-		for a, change := range sess.Transactions.Catalog.Storage {
+		for a, change := range sess.Transactions.Journal().Storage {
 			if change.Relation != nil && change.Relation.Name() == "freeze_private" {
 				address = a
 			}

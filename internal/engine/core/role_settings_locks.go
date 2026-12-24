@@ -49,10 +49,6 @@ func (e *Engine) FenceRoleSettingDatabaseLocked(op *session.Operation, address i
 	if err := capture.ObserveDatabase(address, authority, e.Catalog.State.Get(address)); err != nil {
 		return err
 	}
-	if scope := ActiveScopeOfLease(op.Lease); scope != nil {
-		scope.Catalog = next
-	} else {
-		installOperationCatalog(op, next)
-	}
+	installOperationCatalog(op, next)
 	return nil
 }

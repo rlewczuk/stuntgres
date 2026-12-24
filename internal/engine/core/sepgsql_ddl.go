@@ -78,7 +78,7 @@ func (e *Engine) SepgsqlPostCreateSequenceLocked(scope *StatementScope, auth Aut
 		scope.Owner != scope.Op.Session.Transactions || ActiveScopeOfLease(scope.Op.Lease) != scope ||
 		auth.inputs != &e.Authority || auth.Statement != scope || auth.Session != scope.Op.Session ||
 		auth.CatalogOwner != &e.Catalog.Owner || auth.Sepgsql.Policy != e.Sepgsql ||
-		changes == nil || scope.Catalog != changes || scope.CatalogAuthority == nil ||
+		changes == nil || scope.StatementCatalog() != changes || scope.CatalogAuthority == nil ||
 		scope.CatalogAuthority.Session != auth.Session {
 		return fmt.Errorf("stuntgres: invalid sequence postcreate authority")
 	}

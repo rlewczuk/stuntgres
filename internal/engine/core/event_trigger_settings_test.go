@@ -49,15 +49,15 @@ func TestEventTriggerSettingCollection(t *testing.T) {
 			if err := scope.Gate(enginetest.Statement(t, "ALTER TABLE et_setting_owned ADD COLUMN n integer")); err != nil { t.Fatal(err) }
 			previous, err := scope.BeginEventCommand("ALTER TABLE")
 			if err != nil { t.Fatal(err) }
-			outer, journal := scope.EventCommand, scope.Catalog
+			outer, journal := scope.EventCommand, scope.StatementCatalog()
 			if previous != nil || outer == nil || !outer.CollectDDL || journal == nil || scope.Completed { t.Fatal("off discarded lexical inventory or journal") }
 			entryDescriptors, entryNames := maps.Clone(journal.Descriptors), maps.Clone(journal.Names)
 			if _, err := scope.Execute(enginetest.Statement(t, "CREATE TABLE et_setting_private(v integer)"), 0, nil); err != nil { t.Fatal(err) }
 			// Real DDL transfers an immutable journal successor to the same
 			// statement owner; only phase-only entry/exit preserves its pointer.
-			if scope.EventCommand != outer || scope.Catalog == nil || scope.Catalog == journal || scope.PendingCatalog() != scope.Catalog || core.OperationCatalog(op) != scope.Catalog || scope.Completed || e.Catalog.State != before { t.Fatal("off let nested DDL escape the enclosing journal") }
+			if scope.EventCommand != outer || scope.StatementCatalog() == nil || scope.StatementCatalog() == journal || scope.PendingCatalog() != scope.StatementCatalog() || core.OperationCatalog(op) != scope.StatementCatalog() || scope.Completed || e.Catalog.State != before { t.Fatal("off let nested DDL escape the enclosing journal") }
 			if !reflect.DeepEqual(entryDescriptors, journal.Descriptors) || !reflect.DeepEqual(entryNames, journal.Names) { t.Fatal("nested DDL mutated its predecessor journal") }
-			journal = scope.Catalog
+			journal = scope.StatementCatalog()
 			privateKey := ids.NameKey{ClassID: ids.RelationClassID, Namespace: before.MustRelation(target.Address).Namespace(), Name: "et_setting_private"}
 			if e.PrivateCatalogLocked(journal).NameAddress(privateKey) == (ids.ObjectAddress{}) || before.NameAddress(privateKey) != (ids.ObjectAddress{}) { t.Fatal("missing genuine private DDL effect") }
 			// Use a real catalog descriptor and the ordinary staged deletion
@@ -73,14 +73,14 @@ func TestEventTriggerSettingCollection(t *testing.T) {
 			commands, records := outer.Commands, outer.Records
 			enclosing, err := scope.BeginEventCommand("CREATE TABLE")
 			if err != nil { t.Fatal(err) }
-			if enclosing != outer || scope.EventCommand == outer || scope.Catalog != journal { t.Fatal("nested boundary replaced journal or enclosing owner") }
+			if enclosing != outer || scope.EventCommand == outer || scope.StatementCatalog() != journal { t.Fatal("nested boundary replaced journal or enclosing owner") }
 			primary := error(nil)
 			if fail { primary = errors.New("nested primary failure") }
 			if err := scope.FinishEventCommand(enclosing, primary); err != primary || scope.EventCommand != outer { t.Fatal("nested unwind lost exact enclosing pointer", err) }
 			// Later admission must not reset the collector's owned slices.
 			eventSettingStore(actor.Settings, true)
 			if err := scope.FinishEventCommand(previous, primary); err != primary { t.Fatal(err) }
-			if scope.EventCommand != nil || scope.Catalog != journal || &outer.Commands[0] != &commands[0] || &outer.Records[0] != &records[0] { t.Fatal("phase completion replaced collection or journal ownership") }
+			if scope.EventCommand != nil || scope.StatementCatalog() != journal || &outer.Commands[0] != &commands[0] || &outer.Records[0] != &records[0] { t.Fatal("phase completion replaced collection or journal ownership") }
 			if err := scope.Finish(veto); err != veto { t.Fatal(err) }
 			if e.Catalog.State != before || e.Visibility.CommitSeq() != frontier || core.ActiveScopeOfLease(op.Lease) != nil { t.Fatal("veto published effects or retained live scope") }
 		})

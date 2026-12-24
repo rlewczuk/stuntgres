@@ -127,11 +127,11 @@ func TestTransactionalIndexReplacementFences(t *testing.T) {
 				} else {
 					enginetest.SessionSQL(t, b, "CREATE INDEX idx ON t(n)")
 					enginetest.SessionSQL(t, b, "SAVEPOINT mark")
-					prior, epoch := b.Transactions.Catalog, e.Catalog.State.Epoch()
+					prior, epoch := b.Transactions.Journal(), e.Catalog.State.Epoch()
 					if err := engine.Restore(context.Background(), e, strings.NewReader("CREATE TABLE bad(n INT); INSERT INTO bad VALUES('bad');")); err == nil {
 						t.Fatal("invalid Restore succeeded")
 					}
-					if b.Transactions.Catalog != prior || e.Catalog.State.Epoch() != epoch {
+					if b.Transactions.Journal() != prior || e.Catalog.State.Epoch() != epoch {
 						t.Fatal("failed replacement changed eligible journal/epoch")
 					}
 				}

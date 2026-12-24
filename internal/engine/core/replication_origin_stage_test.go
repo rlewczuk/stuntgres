@@ -86,15 +86,15 @@ func TestReplicationOriginStageOwnership(t *testing.T) {
 	probe.Finish(context.Canceled)
 	probeDone()
 	transferOriginStage(t, e, first, stage)
-	if a.Transactions.Catalog != nil || first.Catalog == nil {
+	if a.Transactions.Journal() != nil || first.StatementCatalog() == nil {
 		t.Fatal("reservation did not survive Execute-to-Finish ownership interval")
 	}
-	retained := first.Catalog
+	retained := first.StatementCatalog()
 	if err := first.Finish(nil); err != nil {
 		t.Fatal(err)
 	}
 	finish()
-	if a.Transactions.Catalog != retained || retained.Descriptors[d.Address()] != d {
+	if a.Transactions.Journal() != retained || retained.Descriptors[d.Address()] != d {
 		t.Fatal("journal transfer lost actual descriptor")
 	}
 	a.Transactions.Mu.Lock()
@@ -105,7 +105,7 @@ func TestReplicationOriginStageOwnership(t *testing.T) {
 	a.Transactions.Mu.Lock()
 	core.RestoreSavepoint(a.Transactions, mark, mark.Settings.Clone())
 	a.Transactions.Mu.Unlock()
-	if a.Transactions.Catalog != retained {
+	if a.Transactions.Journal() != retained {
 		t.Fatal("savepoint failed to restore journal ownership")
 	}
 	enginetest.TransactionEnd(t, a, ref, false)
@@ -180,12 +180,12 @@ func TestReplicationOriginStageOwnership(t *testing.T) {
 	owner := commitSession.Transactions
 	owner.Admission.Lock()
 	owner.Mu.Lock()
-	ancestor := owner.Catalog
-	owner.Catalog = ancestor.Clone()
+	ancestor := owner.Journal()
+	owner.InstallJournal(ancestor.Clone())
 	forgedCommit := *committedCandidate
 	forgedCommit.ObjectRevision = 0
-	owner.Catalog.Descriptors[forgedCommit.Address()] = &forgedCommit
-	owner.Catalog.InvalidatePrivateRead()
+	owner.Journal().Descriptors[forgedCommit.Address()] = &forgedCommit
+	owner.Journal().InvalidatePrivateRead()
 	owner.Mu.Unlock()
 	owner.Admission.Unlock()
 	beforeCommit := e.CatalogRead().State()
@@ -232,7 +232,7 @@ func originRemoveStage(t *testing.T, e *core.Engine, scope *core.StatementScope,
 	}
 	transferOriginStage(t, e, scope, stage)
 	e.Mu.Lock()
-	private := e.PrivateCatalogLocked(scope.Catalog)
+	private := e.PrivateCatalogLocked(scope.StatementCatalog())
 	for _, d := range private.Subscriptions() {
 		if d.Address() == address || d.ReplicationOriginID == previous.ReplicationOriginID {
 			e.Mu.Unlock()
@@ -254,8 +254,8 @@ func TestReplicationOriginExceptionOwnership(t *testing.T) {
 	ref := enginetest.TransactionBegin(t, a)
 	scope, stage, d, done := originStage(t, e, a, "origin_exception_owned")
 	transferOriginStage(t, e, scope, stage)
-	actual := scope.Catalog
-	if a.Transactions.Catalog != nil {
+	actual := scope.StatementCatalog()
+	if a.Transactions.Journal() != nil {
 		t.Fatal("fixture registration must live only in the statement journal")
 	}
 	outer, err := scope.BeginPLException()
@@ -283,7 +283,7 @@ func TestReplicationOriginExceptionOwnership(t *testing.T) {
 	if err := scope.EndPLException(outer, true, errors.New("restore outer")); err != nil {
 		t.Fatal(err)
 	}
-	if scope.Catalog != actual || scope.Catalog.Descriptors[d.Address()] != d || len(a.Transactions.Savepoints) != 0 {
+	if scope.StatementCatalog() != actual || scope.StatementCatalog().Descriptors[d.Address()] != d || len(a.Transactions.Savepoints) != 0 {
 		t.Fatal("outer recovery did not restore exact immutable statement journal")
 	}
 	originRemoveStage(t, e, scope, d.Name())

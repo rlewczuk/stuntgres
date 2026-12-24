@@ -162,7 +162,7 @@ func TestTriggerBeforeStatementCancellation(t *testing.T) {
 		if err := s.WriteHost().BeforeStatement(ref, stored.TriggerInsert, nil); err != nil {
 			t.Fatal(err)
 		}
-		if s.Catalog == nil || len(core.ScopeBeforeTestMap(s)) != 1 {
+		if s.StatementCatalog() == nil || len(core.ScopeBeforeTestMap(s)) != 1 {
 			t.Fatal("body did not complete in its private journal")
 		}
 		published := e.Catalog.State

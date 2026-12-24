@@ -125,7 +125,7 @@ func TestStatsSequenceRuntimeLifecycle(t *testing.T) {
 			if outcome == "create_abort" || outcome == "create_drop" {
 				statsFunctionExec(t, s, "BEGIN", "CREATE SEQUENCE stats_sequence_lifetime", "SELECT nextval('stats_sequence_lifetime')")
 				e.Mu.Lock()
-				private := s.Transactions.Catalog.PrivateRead(&e.Catalog.Owner, e.Catalog.Current().State())
+				private := s.Transactions.Journal().PrivateRead(&e.Catalog.Owner, e.Catalog.Current().State())
 				e.Mu.Unlock()
 				key = statistics.Key{Object: enginetest.CatalogRef(t, e, private, "stats_sequence_lifetime")}
 			} else {

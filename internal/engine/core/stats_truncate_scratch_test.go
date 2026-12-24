@@ -61,7 +61,7 @@ func TestStatsSnapshotTruncateScratchOwnership(t *testing.T) {
 				t.Fatal("suspended outer pointer/backing changed")
 			}
 			if outcome == "success" {
-				current := scope.Catalog.Storage[q.Address].Shape.Replacement
+				current := scope.StatementCatalog().Storage[q.Address].Shape.Replacement
 				secondRestore := scope.ActivateSQLRoutine(nil, e.CatalogRead())
 				if core.ScopeTruncateSlot(scope) != nil {
 					t.Fatal("sequential command retained prior child")

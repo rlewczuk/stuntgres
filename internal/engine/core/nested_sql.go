@@ -62,11 +62,7 @@ func (h *statementHost) ParseNestedSQL(ctx context.Context, text string) (catalo
 	s := h.scope()
 	e := s.Engine()
 	e.Mu.Lock()
-	changes := s.Catalog
-	if changes == nil {
-		changes = s.Owner.Catalog
-	}
-	read := e.PrivateCatalogLocked(changes)
+	read := e.PrivateCatalogLocked(s.PendingCatalog())
 	e.Mu.Unlock()
 	settings := s.Op.EffectiveSettings()
 	settings.Mu.Lock()

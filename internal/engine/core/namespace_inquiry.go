@@ -14,11 +14,11 @@ func (s *StatementScope) namespaceAuthorizationLocked() (AuthorizationView, erro
 	if err != nil {
 		return auth, err
 	}
-	if s.Catalog != nil {
-		auth.Recapture(e.PrivateCatalogLocked(s.Catalog))
+	if s.StatementCatalog() != nil {
+		auth.Recapture(e.PrivateCatalogLocked(s.StatementCatalog()))
 	}
-	if s.Catalog != nil && temporaryNamespace(auth) == (ids.ObjectAddress{}) {
-		for a, d := range s.Catalog.Descriptors {
+	if s.StatementCatalog() != nil && temporaryNamespace(auth) == (ids.ObjectAddress{}) {
+		for a, d := range s.StatementCatalog().Descriptors {
 			if ns, ok := d.(*catalog.Namespace); ok && !ns.TemporaryToast && ns.Temporary == auth.Session.SessionToken {
 				auth.StagedTemporary = a
 				break
@@ -41,15 +41,12 @@ func (s *StatementScope) schemaInquiryPathLocked() (AuthorizationView, []ids.Obj
 	if err != nil || !pending {
 		return auth, path, err
 	}
-	changes := s.Catalog
-	if changes == nil {
-		changes = s.PendingCatalog().Clone()
-	}
+	changes := s.CandidateCatalog()
 	ref, err := e.temporaryNamespaceStagedLocked(auth, changes)
 	if err != nil {
 		return auth, nil, err
 	}
-	s.Catalog = changes
+	s.InstallCatalog(changes)
 	auth.Recapture(e.PrivateCatalogLocked(changes))
 	auth.StagedTemporary = ref.Address
 	s.Inquiry.CurrentSchemaResult = sqltype.Value{}

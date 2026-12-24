@@ -142,7 +142,7 @@ type lexicalState struct {
 // (checkpointPending), a rollback to it restores and a PL transaction segment
 // boundary clears. Data only: it declares no methods.
 type pendingState struct {
-	Catalog               *session.Journal
+	journal               session.StatementJournal // used only through the accessors in statement_catalog.go
 	CatalogAuthority      *session.CatalogAuthority
 	ProjectedRoots        bool                          // Stage owns complete private roots, not append-only suffixes.
 	alterNames            map[ids.NameKey]ids.ObjectRef // Phased ALTER claims acquired only at Finish.

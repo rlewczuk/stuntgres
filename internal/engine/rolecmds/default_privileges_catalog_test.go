@@ -79,7 +79,7 @@ func TestDefaultPrivilegesRetainedMessage(t *testing.T) {
 	if _, err = message.step(defaultUnitStatement("tables", "select", []string{"default_owner"}, nil, []string{"default_reader"})); err != nil {
 		t.Fatal(err)
 	}
-	changes := f.op.Session.Transactions.Catalog
+	changes := f.op.Session.Transactions.Journal()
 	f.e.Mu.Lock()
 	private := f.e.PrivateCatalogLocked(changes)
 	f.e.Mu.Unlock()
@@ -110,7 +110,7 @@ func TestDefaultPrivilegesRetainedMessage(t *testing.T) {
 	// Reject through the actual owning message admission; detached reads retain
 	// their earlier private result without installing either committed root.
 	defaultUnitDiagnostic(t, message.scope.FinishMessage(err), "42704", `role "missing" does not exist`)
-	if f.op.Session.Transactions.Catalog != nil || f.op.Session.Transactions.RetainedMessage || f.e.Catalog.State != committedCatalog || f.e.RoleStore.Published != committedRoles || combined.Get(table.Address()) != table || private.State().DefaultACL(key) == nil {
+	if f.op.Session.Transactions.Journal() != nil || f.op.Session.Transactions.RetainedMessage || f.e.Catalog.State != committedCatalog || f.e.RoleStore.Published != committedRoles || combined.Get(table.Address()) != table || private.State().DefaultACL(key) == nil {
 		t.Fatal("retained failure changed committed or retained snapshots")
 	}
 }
@@ -122,7 +122,7 @@ func TestTransactionalPrivilegesCreation(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.grant(t, "tables", "select", nil)
-	changes := f.op.Session.Transactions.Catalog
+	changes := f.op.Session.Transactions.Journal()
 	if changes == nil || changes.Roles == nil || changes.RolesBase != roles || f.e.Catalog.State != committed || f.e.RoleStore.Published != roles {
 		t.Fatal("private default directive leaked or lost its paired roles")
 	}

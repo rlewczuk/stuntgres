@@ -32,15 +32,15 @@ func TestEnumProvenanceSavepoints(t *testing.T) {
 	if typedef.EnumJournalOf(outer.Enum).UnsafeMembers()[10] || !typedef.EnumJournalOf(outer.Enum).CreatedTypes()[address] {
 		t.Fatal("provenance clone mutated mark")
 	}
-	owner := &session.TransactionOwner{TransactionEffects: session.TransactionEffects{Catalog: outer}}
-	mark := session.SavepointMark{TransactionEffects: session.TransactionEffects{Catalog: owner.Catalog}}
-	owner.Catalog = child
+	owner := &session.TransactionOwner{TransactionEffects: session.EffectsWithJournal(outer)}
+	mark := session.SavepointMark{TransactionEffects: session.EffectsWithJournal(owner.Journal())}
+	owner.InstallJournal(child)
 	// RELEASE retains child roots; ROLLBACK restores the exact marked root.
-	if typedef.EnumSafety(typedef.EnumJournalOf(owner.Catalog.Enum).UnsafeMembers())(45000, 10) {
+	if typedef.EnumSafety(typedef.EnumJournalOf(owner.Journal().Enum).UnsafeMembers())(45000, 10) {
 		t.Fatal("child unsafe member upgraded")
 	}
-	owner.Catalog = mark.Catalog
-	if !typedef.EnumSafety(typedef.EnumJournalOf(owner.Catalog.Enum).UnsafeMembers())(45000, 10) || typedef.EnumSafety(typedef.EnumJournalOf(owner.Catalog.Enum).UnsafeMembers())(45000, 9) {
+	owner.InstallJournal(mark.Journal())
+	if !typedef.EnumSafety(typedef.EnumJournalOf(owner.Journal().Enum).UnsafeMembers())(45000, 10) || typedef.EnumSafety(typedef.EnumJournalOf(owner.Journal().Enum).UnsafeMembers())(45000, 9) {
 		t.Fatal("rollback provenance")
 	}
 }

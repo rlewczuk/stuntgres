@@ -70,7 +70,7 @@ func finalizeMixedACLJournalRelock(
 	if err := e.AssignTransactionXIDLocked(scope.TxRef); err != nil {
 		return err
 	}
-	scope.Catalog = changes
+	scope.InstallCatalog(changes)
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ids.ObjectRef{}, nil)
 	scope.CatalogAuthority.ACLPublishedRoles = publishedRoles
 	return nil

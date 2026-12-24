@@ -343,13 +343,7 @@ func (e *Engine) invokerAuthorizationLocked(op *session.Operation) (Authorizatio
 	if err := e.refreshOperationRolesLocked(op); err != nil {
 		return AuthorizationView{}, err
 	}
-	view := e.Catalog.Current()
-	if s.Transactions != nil {
-		view = e.PrivateCatalogLocked(s.Transactions.Catalog)
-	}
-	if scope := ActiveScopeOfLease(op.Lease); scope != nil && scope.Catalog != nil {
-		view = e.PrivateCatalogLocked(scope.Catalog)
-	}
+	view := e.PrivateCatalogLocked(OperationCatalog(op))
 	r := e.RoleStore.Read(&e.Catalog.Owner, view, e.OperationRolesLocked(op))
 	bootstrap, err := r.Descriptor(a.State.Authenticated)
 	if err != nil {

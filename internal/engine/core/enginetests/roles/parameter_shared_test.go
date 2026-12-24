@@ -131,7 +131,7 @@ func TestParameterACLSharedPublicationFences(t *testing.T) {
 	sa, sb := enginetest.StartSession(t, a, nil), enginetest.StartSession(t, b, nil)
 	enginetest.SessionSQL(t, sb, "BEGIN")
 	enginetest.SessionSQL(t, sb, "CREATE TABLE shared_local(id INT)")
-	journal := sb.Transactions.Catalog
+	journal := sb.Transactions.Journal()
 	oldRoot := b.Catalog.State
 	parameterSharedUnitGrant(t, a, "shared_unit.external", false)
 	peer := parameterSharedUnitDescriptor(a, "shared_unit.external")
@@ -143,13 +143,13 @@ func TestParameterACLSharedPublicationFences(t *testing.T) {
 	enginetest.SessionSQL(t, sb, "BEGIN")
 	enginetest.SessionSQL(t, sa, "GRANT SET ON PARAMETER shared_unit.left_value TO grant_reader")
 	enginetest.SessionSQL(t, sb, "GRANT SET ON PARAMETER shared_unit.right_value TO grant_reader")
-	left, right := sa.Transactions.Catalog, sb.Transactions.Catalog
+	left, right := sa.Transactions.Journal(), sb.Transactions.Journal()
 	leftRoot := left.PrivateRead(&a.Catalog.Owner, a.Catalog.State).State()
 	enginetest.SessionSQL(t, sb, "COMMIT")
 	enginetest.SessionSQL(t, sa, "SAVEPOINT prior")
 	enginetest.SessionSQL(t, sa, "REVOKE SET ON PARAMETER shared_unit.left_value FROM grant_reader")
 	enginetest.SessionSQL(t, sa, "ROLLBACK TO prior")
-	if sa.Transactions.Catalog != left || !left.ParameterWritten || left.ParameterIncarnation != right.ParameterIncarnation {
+	if sa.Transactions.Journal() != left || !left.ParameterWritten || left.ParameterIncarnation != right.ParameterIncarnation {
 		t.Fatal("savepoint lost exact original parameter journal")
 	}
 	enginetest.SessionSQL(t, sa, "COMMIT")

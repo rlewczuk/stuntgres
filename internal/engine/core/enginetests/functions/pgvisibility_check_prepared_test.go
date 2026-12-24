@@ -25,7 +25,7 @@ func visibilityCopyJournal(t *testing.T, e *core.Engine, actor *session.Session,
 	if err = finish(err); err != nil {
 		t.Fatal(err)
 	}
-	journal := actor.Transactions.Catalog
+	journal := actor.Transactions.Journal()
 	if journal == nil {
 		t.Fatal("missing real transaction journal")
 	}
@@ -67,7 +67,7 @@ func TestPgvisibilityCheckPreparedPublication(t *testing.T) {
 			e.Mu.Lock()
 			entry := core.EngineTwoPhaseRef(e).Lookup("visibility_codec_prepared")
 			e.Mu.Unlock()
-			if entry == nil || entry.Catalog == nil || actor.TransactionState() != session.TxIdle || actor.Transactions.Catalog != nil {
+			if entry == nil || entry.Catalog == nil || actor.TransactionState() != session.TxIdle || actor.Transactions.Journal() != nil {
 				t.Fatal("PREPARE did not transfer ownership")
 			}
 			transferred := entry.Catalog.Storage[ref.Address]

@@ -239,7 +239,7 @@ func TestTemporaryTablePrivateProjectionRoots(t *testing.T) {
 	enginetest.SessionSQL(t, owner, "CREATE TEMP TABLE private_shape_provider(v INT)")
 	enginetest.SessionSQL(t, owner, "CREATE TEMP TABLE private_shape(a INT,g BOOL GENERATED ALWAYS AS('private_shape_provider'::regclass IS NOT NULL) STORED,z INT UNIQUE)")
 	enginetest.SessionSQL(t, owner, "INSERT INTO private_shape(a,z) VALUES(7,9)")
-	before := owner.Transactions.Catalog.Clone()
+	before := owner.Transactions.Journal().Clone()
 	var address ids.ObjectAddress
 	for a, d := range before.Descriptors {
 		if relation, ok := d.(*catalog.Relation); ok && relation.Name() == "private_shape" {
@@ -250,7 +250,7 @@ func TestTemporaryTablePrivateProjectionRoots(t *testing.T) {
 	originalRows := owner.Transactions.Writes[address]
 	enginetest.SessionSQL(t, owner, "SAVEPOINT before_shape")
 	enginetest.SessionSQL(t, owner, "DROP TABLE private_shape_provider CASCADE")
-	shape := owner.Transactions.Catalog.Storage[address]
+	shape := owner.Transactions.Journal().Storage[address]
 	if shape.Shape.Original != nil || e.Storage.Relations[address] != nil || len(shape.Relation.Columns) != 2 {
 		t.Fatal("invented committed predecessor")
 	}
@@ -263,7 +263,7 @@ func TestTemporaryTablePrivateProjectionRoots(t *testing.T) {
 		t.Fatal("private projected z", value, err)
 	}
 	enginetest.SessionSQL(t, owner, "ROLLBACK TO before_shape")
-	if len(owner.Transactions.Writes[address][0].Values) != 3 || owner.Transactions.Catalog.Storage[address].Relation != before.Storage[address].Relation {
+	if len(owner.Transactions.Writes[address][0].Values) != 3 || owner.Transactions.Journal().Storage[address].Relation != before.Storage[address].Relation {
 		t.Fatal("savepoint shape root not restored")
 	}
 	enginetest.SessionSQL(t, owner, "ROLLBACK")

@@ -48,8 +48,8 @@ func temporaryNamespace(auth AuthorizationView) ids.ObjectAddress {
 	}
 	// Routine commands can see their first temporary namespace in the statement
 	// candidate before Finish moves it into the transaction journal.
-	statementCandidate := auth.Statement != nil && auth.Statement.Catalog != nil
-	if owner := auth.Session.Transactions; statementCandidate || owner != nil && owner.Catalog != nil {
+	statementCandidate := auth.Statement != nil && auth.Statement.StatementCatalog() != nil
+	if owner := auth.Session.Transactions; statementCandidate || owner != nil && owner.Journal() != nil {
 		return temporaryNamespaceInCatalog(auth.Catalog, auth.Session.SessionToken)
 	}
 	return ids.ObjectAddress{}

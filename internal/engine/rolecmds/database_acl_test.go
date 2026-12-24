@@ -192,7 +192,7 @@ func TestDatabaseTemporaryDeniedAllocation(t *testing.T) {
 	}
 	auth.State.CurrentUser = reader
 	base, oid, revision := e.Catalog.State, e.Catalog.NextOID(), e.Catalog.NextRevision()
-	changes := s.Transactions.Catalog.Clone()
+	changes := s.Transactions.Journal().Clone()
 	ref, err := e.RelationCreationNamespaceLocked(auth, parser.ObjectName{Parts: []parser.Identifier{{Text: "database_denied"}}}, "temporary", changes)
 	e.Mu.Unlock()
 	if err == nil || ref != (ids.ObjectRef{}) {

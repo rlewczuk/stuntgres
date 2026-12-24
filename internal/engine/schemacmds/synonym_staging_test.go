@@ -38,7 +38,7 @@ func TestSynonymPublicationFences(t *testing.T) {
 				query = "ALTER TEXT SEARCH DICTIONARY " + name + " (casesensitive=true)"
 			}
 			stmt := enginetest.Statement(t, query)
-			journal := op.Session.Transactions.Catalog.Clone()
+			journal := op.Session.Transactions.Journal().Clone()
 			e.Mu.Lock()
 			auth, err := e.AuthorizationLocked(op)
 			if err != nil {
@@ -152,7 +152,7 @@ func TestSynonymPublicationFences(t *testing.T) {
 					t.Fatal("stale semantic input not fenced", err)
 				}
 			}
-			if e.CatalogRead().State() != incumbent.State() || op.Session.TemporaryNamespace != (ids.ObjectAddress{}) || !reflect.DeepEqual(journal, op.Session.Transactions.Catalog.Clone()) {
+			if e.CatalogRead().State() != incumbent.State() || op.Session.TemporaryNamespace != (ids.ObjectAddress{}) || !reflect.DeepEqual(journal, op.Session.Transactions.Journal().Clone()) {
 				t.Fatal("completion leaked catalog, TEMP authority or journal")
 			}
 			if preparation.Runtime != compiled {

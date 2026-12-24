@@ -104,7 +104,7 @@ func TestPgvisibilityCheckAlterPhysicalProducer(t *testing.T) {
 			// Use the real hierarchy collector/consumed metadata boundary. The
 			// fresh enum generation is metadata only until this exact producer.
 			e.Mu.Lock()
-			scope.Catalog = scope.PendingCatalog().Clone()
+			scope.InstallCatalog(scope.PendingCatalog().Clone())
 			stage := e.BeginCatalogStage(auth.Catalog)
 			stage.AuthorizeLocked(auth, s)
 			err = stage.Replace(&fresh)
@@ -137,7 +137,7 @@ func TestPgvisibilityCheckAlterPhysicalProducer(t *testing.T) {
 			if err = e.FinishAlterValidation(scope, phase); err != nil {
 				t.Fatal(err)
 			}
-			change, ok := scope.Catalog.Storage[ref.Address]
+			change, ok := scope.StatementCatalog().Storage[ref.Address]
 			if !ok || change.Shape.Original != store || change.Shape.Replacement == store {
 				t.Fatal("producer did not make actual private storage", change)
 			}

@@ -127,7 +127,7 @@ func (e *Engine) endAdmitted(
 		}
 		if !committed && scope != nil && !scope.Finished && scope.TxRef == t.Ref {
 			e.Mu.Lock()
-			t.Catalog = e.discardWritesLocked(t.Ref, t.Ticket, scope.PendingCatalog(), scope.Stage.Rows, t.Writes, t.Catalog, scope.Stage.DiscardedHeaps)
+			t.InstallJournal(e.discardWritesLocked(t.Ref, t.Ticket, scope.PendingCatalog(), scope.Stage.Rows, t.Writes, t.Journal(), scope.Stage.DiscardedHeaps))
 			e.Mu.Unlock()
 		}
 		old = t.Ticket

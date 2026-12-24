@@ -125,7 +125,7 @@ func sepgsqlIntegrityReject(t *testing.T, e *core.Engine, op *session.Operation,
 	if reflect.ValueOf(op).Elem().FieldByName("sepgsqlAudit").Len() != 0 {
 		t.Fatal("generic rejection queued simulated provider audit")
 	}
-	if scope.Catalog != nil || scope.Completed || op.Session.Transactions.Catalog != nil || result.Rows != nil || result.Count != 0 || result.CommandTag != "" {
+	if scope.StatementCatalog() != nil || scope.Completed || op.Session.Transactions.Journal() != nil || result.Rows != nil || result.Count != 0 || result.CommandTag != "" {
 		t.Fatal("rejection staged state or returned a result", result)
 	}
 	if err := scope.Finish(executeErr); err != executeErr {
@@ -134,7 +134,7 @@ func sepgsqlIntegrityReject(t *testing.T, e *core.Engine, op *session.Operation,
 	if e.CatalogRead().State() != before.State() || e.CatalogRead().Get(address) != descriptor || before.State().SecurityLabelRoot() != labels ||
 		e.RoleStore.Published != roles || e.Catalog.NextOID() != oid || e.Catalog.NextRevision() != revision || e.RoleStore.NextPrincipal() != principal ||
 		op.RoleState() != identity || op.Session.Authorization.Revision != authorizationRevision || op.Session.Sepgsql.Current() != subject ||
-		!reflect.DeepEqual(op.Session.Settings.Savepoint(), physical) || op.Session.Transactions.Catalog != nil {
+		!reflect.DeepEqual(op.Session.Settings.Savepoint(), physical) || op.Session.Transactions.Journal() != nil {
 		t.Fatal("generic rejection changed catalog, labels, roles, allocators, subject or private journal")
 	}
 	if len(e.Storage.Sequences) != len(generators) {

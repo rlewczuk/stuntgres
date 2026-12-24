@@ -74,7 +74,7 @@ func TestRLSPolicyFreshness(t *testing.T) {
 			}
 			target := roleTableRef(t, e, "t")
 			e.Mu.Lock()
-			descriptor := e.PrivateCatalogLocked(scope.Owner.Catalog).MustRelation(target.Address)
+			descriptor := e.PrivateCatalogLocked(scope.Owner.Journal()).MustRelation(target.Address)
 			actor := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("freshness_actor")
 			e.Mu.Unlock()
 			type outcome struct {

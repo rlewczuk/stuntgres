@@ -100,7 +100,7 @@ func foreignConstructionUnitStage(t *testing.T, e *core.Engine, scope *core.Stat
 func foreignConstructionUnitRead(e *core.Engine, scope *core.StatementScope) catalog.Read {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return e.PrivateCatalogLocked(scope.Catalog)
+	return e.PrivateCatalogLocked(scope.StatementCatalog())
 }
 
 func foreignConstructionUnitComplete(t *testing.T, scope *core.StatementScope, token *core.ForeignConstruction, jobs []fdw.Validation) {
@@ -157,10 +157,10 @@ func TestFDWForeignConstruction(t *testing.T) {
 		if err != nil || peerVisible || e.Storage.Relations[intended.Address()] != nil {
 			t.Fatal("construction escaped private ownership", peerVisible, err)
 		}
-		if original, recorded := scope.Catalog.Originals[intended.Address()]; !recorded || original != nil {
+		if original, recorded := scope.StatementCatalog().Originals[intended.Address()]; !recorded || original != nil {
 			t.Fatal("committed absence fence lost")
 		}
-		if predecessor, recorded := scope.Catalog.Names[catalog.DescriptorNameKey(intended)]; !recorded || predecessor != (ids.ObjectAddress{}) {
+		if predecessor, recorded := scope.StatementCatalog().Names[catalog.DescriptorNameKey(intended)]; !recorded || predecessor != (ids.ObjectAddress{}) {
 			t.Fatal("committed name fence lost")
 		}
 		foreignConstructionUnitComplete(t, scope, token, jobs)
@@ -209,12 +209,12 @@ func TestFDWForeignConstruction(t *testing.T) {
 			case "mutated", "dropped":
 				e.Mu.Lock()
 				if outcome == "dropped" {
-					e.CatalogChangeLocked(scope.Catalog, intended.Address(), nil)
+					e.CatalogChangeLocked(scope.StatementCatalog(), intended.Address(), nil)
 				} else {
-					changed := *e.PrivateCatalogLocked(scope.Catalog).MustRelation(intended.Address())
+					changed := *e.PrivateCatalogLocked(scope.StatementCatalog()).MustRelation(intended.Address())
 					changed.ObjectRevision, err = e.Catalog.RevisionLocked()
 					if err == nil {
-						e.CatalogChangeLocked(scope.Catalog, intended.Address(), &changed)
+						e.CatalogChangeLocked(scope.StatementCatalog(), intended.Address(), &changed)
 					}
 				}
 				e.Mu.Unlock()

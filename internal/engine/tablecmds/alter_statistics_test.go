@@ -219,7 +219,7 @@ func TestAlterStatisticsPublication(t *testing.T) {
 			if _, err := scope.Execute(statement, 0, nil); err != nil {
 				t.Fatal(err)
 			}
-			candidate := scope.Catalog.Descriptors[ref.Address].(*catalog.Relation)
+			candidate := scope.StatementCatalog().Descriptors[ref.Address].(*catalog.Relation)
 			if candidate == old || candidate.Revision() != old.Revision()+1 || candidate.ColumnMeta.Statistics[1].Target != 7 || e.Catalog.State != root || len(old.ColumnMeta.Statistics) != 0 {
 				t.Fatal("candidate published before Finish")
 			}

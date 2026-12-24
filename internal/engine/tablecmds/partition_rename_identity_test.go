@@ -64,7 +64,7 @@ func TestPartitionRenameColumnTransactionIdentity(t *testing.T){
  old:=e.Catalog.State;originals:=make(map[ids.ObjectAddress]*catalog.Relation)
  for _,name:=range partitionRenameMembers{r:=enginetest.RoleTableRef(t,e,name);originals[r.Address]=old.MustRelation(r.Address)}
  enginetest.SessionSQL(t,s,"BEGIN");enginetest.SessionSQL(t,s,"SAVEPOINT before_rename");enginetest.SessionSQL(t,s,"ALTER TABLE pr_root RENAME k TO first")
- check:=func(name string){t.Helper();private:=s.Transactions.Catalog;if private==nil{t.Fatal("no transaction catalog")};for address,original:=range originals{
+ check:=func(name string){t.Helper();private:=s.Transactions.Journal();if private==nil{t.Fatal("no transaction catalog")};for address,original:=range originals{
   next,ok:=private.Descriptors[address].(*catalog.Relation);if !ok||next.Columns[0].Name!=name||next.Revision()!=original.Revision()+1{t.Fatal("private hierarchy not published together",address,next)}
   if e.Catalog.State.MustRelation(address)!=original||original.Columns[0].Name!="k"{t.Fatal("uncommitted rename escaped")}
   entry:=e.Locks.Inspect(s.Transactions.Ticket).Resources[lock.Resource{ObjectRef:enginetest.RoleTableRef(t,e,original.Name())}]

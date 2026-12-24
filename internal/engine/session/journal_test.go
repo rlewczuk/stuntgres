@@ -145,19 +145,19 @@ func TestJournalDescriptorEditHistory(t *testing.T) {
 
 	// Exercise the actual savepoint journal capture/restore seam without a
 	// composed engine import (which would cycle through session).
-	owner := &TransactionOwner{Session: &Session{Settings: &SettingsStore{}}, TransactionEffects: TransactionEffects{Catalog: journal}}
+	owner := &TransactionOwner{Session: &Session{Settings: &SettingsStore{}}, TransactionEffects: EffectsWithJournal(journal)}
 	mark := owner.CaptureSavepoint(SavepointMark{Name: "descriptor_history"})
-	owner.Catalog = child
+	owner.InstallJournal(child)
 	owner.Session.Settings.Mu.Lock()
 	owner.Session.Mu.Lock()
 	owner.RollbackToLocked(mark, mark.Settings)
 	owner.Session.Mu.Unlock()
 	owner.Session.Settings.Mu.Unlock()
-	if owner.Catalog != journal || owner.Catalog.DescriptorEditMark() != parentMark {
+	if owner.Journal() != journal || owner.Journal().DescriptorEditMark() != parentMark {
 		t.Fatal("savepoint rollback failed to restore older journal history")
 	}
-	wantHistory(owner.Catalog, one, a, b)
-	reappend := owner.Catalog.Clone()
+	wantHistory(owner.Journal(), one, a, b)
+	reappend := owner.Journal().Clone()
 	reappend.RecordDescriptor(base, c, second)
 	if reappend.DescriptorEditsSince(child.DescriptorEditMark(), func(ids.ObjectAddress) bool { return true }) {
 		t.Fatal("rollback/reappend authenticated discarded child with equal serial")

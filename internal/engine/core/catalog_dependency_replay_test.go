@@ -30,14 +30,14 @@ func TestCatalogDependencyReplayBounded(t *testing.T) {
 			for i := range 8 {
 				name := fmt.Sprintf("replay_alter_%d", i)
 				enginetest.SessionSQL(t, owner, "CREATE TABLE "+name+" (id integer, marker integer)")
-				private := dependencyReplayPrivate(e, owner.Transactions.Catalog)
+				private := dependencyReplayPrivate(e, owner.Transactions.Journal())
 				ref := enginetest.CatalogRef(t, e, private, name)
 				target := ref.Address
 				target.SubID = private.MustRelation(ref.Address).Attributes[1]
 				targets = append(targets, target)
 				enginetest.SessionSQL(t, owner, "ALTER TABLE "+name+" DROP COLUMN marker")
 			}
-			retained := owner.Transactions.Catalog.Clone()
+			retained := owner.Transactions.Journal().Clone()
 			if len(retained.Dependencies) != len(targets) {
 				t.Fatalf("ALTER observations = %d, want %d", len(retained.Dependencies), len(targets))
 			}
@@ -61,7 +61,7 @@ func TestCatalogDependencyReplayBounded(t *testing.T) {
 				dependencyReplayDelta(t, observation.Base(), current, peerKeys...)
 			}
 			enginetest.SessionSQL(t, owner, "CREATE TABLE replay_adopted (v integer)")
-			adopted := owner.Transactions.Catalog
+			adopted := owner.Transactions.Journal()
 			if reflect.DeepEqual(adopted.Dependencies, retained.Dependencies) {
 				t.Fatal("successful stage did not retain the nonempty committed-owner delta")
 			}
@@ -99,7 +99,7 @@ func TestCatalogDependencyReplayAuthority(t *testing.T) {
 		base, _ := dependencyReplayDrop(t, e, owner)
 		committed := e.CatalogRead()
 		enginetest.SessionSQL(t, owner, "SAVEPOINT replay_mark")
-		parent := owner.Transactions.Catalog
+		parent := owner.Transactions.Journal()
 		before := parent.Clone()
 
 		rejected, err := dependencyReplayVeto(t, e, owner)
@@ -110,12 +110,12 @@ func TestCatalogDependencyReplayAuthority(t *testing.T) {
 			t.Fatal("rejected admission retained an empty-delta certificate")
 		}
 		enginetest.SessionSQL(t, owner, "ROLLBACK TO replay_mark")
-		if owner.Transactions.Catalog != parent {
+		if owner.Transactions.Journal() != parent {
 			t.Fatal("rollback after rejection did not restore the marked journal")
 		}
 
 		enginetest.SessionSQL(t, owner, "CREATE TABLE replay_child (v integer)")
-		child := owner.Transactions.Catalog
+		child := owner.Transactions.Journal()
 		if child == parent || reflect.DeepEqual(child.Dependencies, before.Dependencies) || !reflect.DeepEqual(parent.Dependencies, before.Dependencies) || child.Dependencies[0].Base() != base {
 			t.Fatal("successful adoption did not retain a certificate on only its new observation value")
 		}
@@ -123,7 +123,7 @@ func TestCatalogDependencyReplayAuthority(t *testing.T) {
 		childRef := enginetest.CatalogRef(t, e, childRead, "replay_child")
 		childProof := child.Clone()
 		enginetest.SessionSQL(t, owner, "ROLLBACK TO replay_mark")
-		if owner.Transactions.Catalog != parent || dependencyReplayPrivate(e, parent).Get(childRef.Address) != nil || !reflect.DeepEqual(parent.Dependencies, before.Dependencies) || !reflect.DeepEqual(child.Dependencies, childProof.Dependencies) {
+		if owner.Transactions.Journal() != parent || dependencyReplayPrivate(e, parent).Get(childRef.Address) != nil || !reflect.DeepEqual(parent.Dependencies, before.Dependencies) || !reflect.DeepEqual(child.Dependencies, childProof.Dependencies) {
 			t.Fatal("rollback crossed the parent/child catalog or observation boundary")
 		}
 		enginetest.SessionSQL(t, owner, "RELEASE replay_mark")
@@ -169,7 +169,7 @@ func TestCatalogDependencyReplayAuthority(t *testing.T) {
 		enginetest.SessionSQL(t, owner, "DROP FUNCTION replay_handler()")
 		enginetest.SessionSQL(t, peer, "CREATE TABLE replay_method_user (v integer)")
 		enginetest.SessionSQL(t, owner, "CREATE SCHEMA replay_after_peer")
-		journal := owner.Transactions.Catalog.Clone()
+		journal := owner.Transactions.Journal().Clone()
 		if !slices.ContainsFunc(journal.Dependencies, func(observation session.DependencyObservation) bool {
 			return slices.Contains(slices.Collect(observation.Targets()), handler)
 		}) {
@@ -249,10 +249,10 @@ func TestCatalogDependencyReplayPublication(t *testing.T) {
 
 	tx := enginetest.TransactionBegin(t, owner)
 	base, target := dependencyReplayDrop(t, e, owner)
-	entry := owner.Transactions.Catalog.Clone()
+	entry := owner.Transactions.Journal().Clone()
 	enginetest.SessionSQL(t, owner, "CREATE TABLE replay_adopted (v integer)")
 	enginetest.SessionSQL(t, owner, "INSERT INTO replay_live VALUES (99)")
-	journal := owner.Transactions.Catalog
+	journal := owner.Transactions.Journal()
 	accepted := journal.Clone()
 	if reflect.DeepEqual(accepted.Dependencies, entry.Dependencies) {
 		t.Fatal("late-dependent fixture did not first retain a successful empty-delta proof")
@@ -298,7 +298,7 @@ func TestCatalogDependencyReplayPublication(t *testing.T) {
 	op := enginetest.TransactionOperation(t, owner)
 	result, err := e.Commit(op, tx)
 	op.Done()
-	if err != (catalog.Conflict{}) || result.Committed || owner.TransactionState() != session.TxIdle || owner.Transactions.Catalog != nil {
+	if err != (catalog.Conflict{}) || result.Committed || owner.TransactionState() != session.TxIdle || owner.Transactions.Journal() != nil {
 		t.Fatalf("late dependency did not reject and dispose final commit: committed=%v err=%v", result.Committed, err)
 	}
 	if e.CatalogRead().State() != current.State() || current.Get(source) != &late || current.Get(target) != before.Get(target) || e.Storage.Relations[live] != liveStore || !reflect.DeepEqual(journal.Dependencies, accepted.Dependencies) {
@@ -316,11 +316,11 @@ func dependencyReplayPrivate(e *core.Engine, journal *session.Journal) catalog.R
 func dependencyReplayDrop(t *testing.T, e *core.Engine, owner *session.Session) (catalog.DescriptorVersion, ids.ObjectAddress) {
 	t.Helper()
 	enginetest.SessionSQL(t, owner, "CREATE SCHEMA replay_local")
-	private := dependencyReplayPrivate(e, owner.Transactions.Catalog)
+	private := dependencyReplayPrivate(e, owner.Transactions.Journal())
 	committed := e.CatalogRead()
 	target := enginetest.CatalogRef(t, e, private, "replay_seq").Address
 	enginetest.SessionSQL(t, owner, "DROP SEQUENCE replay_seq")
-	observations := owner.Transactions.Catalog.Dependencies
+	observations := owner.Transactions.Journal().Dependencies
 	if len(observations) != 1 {
 		t.Fatalf("sequence retirement observations = %d, want 1", len(observations))
 	}

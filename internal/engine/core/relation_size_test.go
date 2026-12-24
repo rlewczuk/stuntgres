@@ -164,7 +164,7 @@ func TestRelationSizeRuntimeOwnership(t *testing.T) {
 	// A private catalog/storage incarnation is used instead of the public
 	// predecessor, and own writes are appended once, not SELECT-filtered.
 	private := &storage.Relation{Versions: []storage.RowVersion{{Row: 2, Version: 2, Values: []sqltype.Value{value}}}}
-	s.Catalog = &session.Journal{Storage: map[ids.ObjectAddress]session.StorageChange{r.Address(): {Shape: storage.RowShape{Replacement: private}, Relation: r}}}
+	s.InstallCatalog(&session.Journal{Storage: map[ids.ObjectAddress]session.StorageChange{r.Address(): {Shape: storage.RowShape{Replacement: private}, Relation: r}}})
 	s.OwnWrites = map[ids.ObjectAddress][]storage.RowVersion{r.Address(): {{Row: 3, Version: 3, Values: []sqltype.Value{value}}}}
 	read(153)
 	s.Stage.Rows = map[ids.ObjectAddress][]storage.RowVersion{r.Address(): {{Row: 4, Version: 4, Values: []sqltype.Value{value}}}}
@@ -198,7 +198,7 @@ func TestRelationSizeRuntimeOwnership(t *testing.T) {
 	e.Mu.Unlock()
 	read(153)
 	s.OwnWrites = nil
-	s.Catalog = nil
+	s.InstallCatalog(nil)
 	read(64)
 	missing := sqltype.String(regclass, "0")
 	got, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().SizeInquiry(functions.RelationSize, missing, "INVALID", int8)

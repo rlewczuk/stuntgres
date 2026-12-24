@@ -88,7 +88,7 @@ func TestAnalyzeInheritedForeignPassFailure(t *testing.T) {
 							t.Fatal("completed local30/count+1/time lost after inherited failure", before, after)
 						}
 					}
-					if journal := f.s.Transactions.Catalog; journal != nil && len(journal.Statistics) != 0 {
+					if journal := f.s.Transactions.Journal(); journal != nil && len(journal.Statistics) != 0 {
 						t.Fatal("failed statement retained typed delta")
 					}
 					if f.e.Storage.RelationMetadata[f.foreign.Address] != nil || f.wrapper.active.Load() != 0 {

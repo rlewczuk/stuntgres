@@ -43,7 +43,7 @@ func (s *StatementScope) verifyHeapamReadmitLocked(
 	if ref.Domain() != e.Catalog.Domain ||
 		ref.Epoch != auth.Catalog.Epoch() ||
 		auth.Catalog.Get(ref.Address) != descriptor ||
-		e.PrivateStorageLocked(s.Owner.Catalog, ref.Address) != stored {
+		e.PrivateStorageLocked(s.PendingCatalog(), ref.Address) != stored {
 		return ids.ErrCatalogReplaced
 	}
 	if descriptor.RelationKind == catalog.SequenceRelation && e.SequenceGeneratorLocked(s, ref.Address) != sequence {

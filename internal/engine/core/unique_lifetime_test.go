@@ -245,7 +245,7 @@ func TestUniquePrivateBaselineRootsAndBindingLifetime(t *testing.T) {
 	}
 	enginetest.SessionSQL(t, a, "ALTER TABLE t DROP extra")
 	enginetest.SessionSQL(t, a, "ALTER TABLE t ALTER k TYPE BIGINT")
-	changes := a.Transactions.Catalog
+	changes := a.Transactions.Journal()
 	var rebuilt ids.ObjectAddress
 	var root *storage.IndexRoot
 	for address, candidate := range index.JournalIndexesOrZero(changes).UniqueRoots {
@@ -256,14 +256,14 @@ func TestUniquePrivateBaselineRootsAndBindingLifetime(t *testing.T) {
 	}
 	enginetest.SessionSQL(t, a, "SAVEPOINT after_type")
 	enginetest.SessionSQL(t, a, "ALTER TABLE t ALTER k TYPE TEXT USING k::text")
-	if index.JournalIndexesOrZero(a.Transactions.Catalog).UniqueRoots[rebuilt] != nil {
+	if index.JournalIndexesOrZero(a.Transactions.Journal()).UniqueRoots[rebuilt] != nil {
 		t.Fatal("removed backing retained private baseline")
 	}
 	if len(root.Entries) != 1 || enginetest.BtreeKeys(t, root)[0] != "1" {
 		t.Fatal("retained private root mutated")
 	}
 	enginetest.SessionSQL(t, a, "ROLLBACK TO after_type")
-	if index.JournalIndexesOrZero(a.Transactions.Catalog).UniqueRoots[rebuilt] != root {
+	if index.JournalIndexesOrZero(a.Transactions.Journal()).UniqueRoots[rebuilt] != root {
 		t.Fatal("savepoint did not share/restore immutable baseline")
 	}
 	op, err = a.Acquire(context.Background())
@@ -292,7 +292,7 @@ func TestUniquePrivateBaselineRootsAndBindingLifetime(t *testing.T) {
 	}
 	op.Done()
 	enginetest.SessionSQL(t, a, "INSERT INTO t VALUES(3)")
-	if index.JournalIndexesOrZero(a.Transactions.Catalog).UniqueRoots[rebuilt] != root || len(root.Entries) != 1 {
+	if index.JournalIndexesOrZero(a.Transactions.Journal()).UniqueRoots[rebuilt] != root || len(root.Entries) != 1 {
 		t.Fatal("DML rebuilt/modified baseline instead of overlaying effects")
 	}
 	enginetest.TransactionEnd(t, a, ar, false)

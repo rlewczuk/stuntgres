@@ -48,7 +48,7 @@ func TestReplicationOriginStateReplacementPendingPeers(t *testing.T) {
 		e.Cluster.transferReplicationOriginsLocked(stage, owner.Ref)
 		journal := session.NewJournal()
 		journal.Descriptors[address] = d
-		owner.Catalog = journal
+		owner.InstallJournal(journal)
 		e.Cluster.reconcileReplicationOriginsLocked(owner)
 		check(true)
 		predecessor := e.originProgressPredecessorLocked()
@@ -56,19 +56,20 @@ func TestReplicationOriginStateReplacementPendingPeers(t *testing.T) {
 		if e.originProgressPredecessorLocked() != predecessor || e.Cluster.origins.progressGeneration[peer.DatabaseAddress()] != 1 {
 			t.Fatal("pending peer classified standalone")
 		}
-		owner.Savepoints = []session.SavepointMark{{TransactionEffects: session.TransactionEffects{Catalog: journal}}}
-		owner.Catalog = journal.Clone()
-		owner.Catalog.Descriptors[address] = nil
-		owner.Catalog.InvalidatePrivateRead()
+		owner.Savepoints = []session.SavepointMark{{TransactionEffects: session.EffectsWithJournal(journal)}}
+		owner.InstallJournal(journal.Clone())
+		owner.Journal().Descriptors[address] = nil
+		owner.Journal().InvalidatePrivateRead()
 		e.Cluster.reconcileReplicationOriginsLocked(owner)
 		check(true)
 		// Immediate DROP clears even while the descriptor is revivable.
 		delete(e.Cluster.origins.progress, 1)
 		check(false)
-		owner.Catalog, owner.Savepoints = journal, nil
+		owner.InstallJournal(journal)
+		owner.Savepoints = nil
 		e.Cluster.reconcileReplicationOriginsLocked(owner)
 		check(false)
-		owner.Catalog = nil
+		owner.InstallJournal(nil)
 		owner.Savepoints = []session.SavepointMark{{StatementCatalog: journal}}
 		e.Cluster.reconcileReplicationOriginsLocked(owner)
 		check(false)

@@ -37,18 +37,18 @@ func TestBrinMaintenanceTransactions(t *testing.T) {
 	enginetest.SessionSQL(t, reader, "CREATE INDEX private_bx ON t USING brin(n)")
 	enginetest.SessionSQL(t, reader, "SAVEPOINT private_built")
 	e.Mu.Lock()
-	private := e.PrivateCatalogLocked(reader.Transactions.Catalog)
+	private := e.PrivateCatalogLocked(reader.Transactions.Journal())
 	e.Mu.Unlock()
 	ref := enginetest.CatalogRef(t, e, private, "private_bx")
-	candidate := index.JournalIndexesOrZero(reader.Transactions.Catalog).Candidates[ref.Address]
+	candidate := index.JournalIndexesOrZero(reader.Transactions.Journal()).Candidates[ref.Address]
 	if candidate.Maintenance == nil {
 		t.Fatal("private build lacks incarnation")
 	}
 	enginetest.SessionSQL(t, reader, "SELECT brin_desummarize_range('private_bx',0)")
 	latest := candidate.Maintenance.Root
 	enginetest.SessionSQL(t, reader, "ROLLBACK TO private_built")
-	rolled := index.JournalIndexesOrZero(reader.Transactions.Catalog).Candidates[ref.Address]
-	if rolled.Maintenance != candidate.Maintenance || index.EffectiveRoot(e.Storage.IndexRoots, reader.Transactions.Catalog, ref.Address) != latest || latest.Brin.Ranges[0].Summarized {
+	rolled := index.JournalIndexesOrZero(reader.Transactions.Journal()).Candidates[ref.Address]
+	if rolled.Maintenance != candidate.Maintenance || index.EffectiveRoot(e.Storage.IndexRoots, reader.Transactions.Journal(), ref.Address) != latest || latest.Brin.Ranges[0].Summarized {
 		t.Fatal("savepoint restored stale private root")
 	}
 	enginetest.SessionSQL(t, reader, "COMMIT")

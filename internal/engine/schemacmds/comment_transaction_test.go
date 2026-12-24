@@ -33,18 +33,18 @@ func TestCommentRoleInstallerDisposition(t *testing.T) {
 			next := &access.RoleRecord{Revision: base.Revision + 1, Root: base.Root}
 			core.InstallOperationRolesLocked(e, op, next)
 			if mode == "autocommit" {
-				if e.RoleStore.Published != next || s.Transactions.Catalog != nil && s.Transactions.Catalog.Roles != nil {
+				if e.RoleStore.Published != next || s.Transactions.Journal() != nil && s.Transactions.Journal().Roles != nil {
 					t.Fatal("autocommit did not publish exactly once")
 				}
 				return
 			}
-			if e.RoleStore.Published != base || s.Transactions.Catalog == nil || s.Transactions.Catalog.Roles != next || s.Transactions.Catalog.RolesBase != base {
+			if e.RoleStore.Published != base || s.Transactions.Journal() == nil || s.Transactions.Journal().Roles != next || s.Transactions.Journal().RolesBase != base {
 				t.Fatal("private role installer leaked committed root or lost baseline")
 			}
-			retained := s.Transactions.Catalog
+			retained := s.Transactions.Journal()
 			last := &access.RoleRecord{Revision: next.Revision + 1, Root: next.Root}
 			core.InstallOperationRolesLocked(e, op, last)
-			if e.RoleStore.Published != base || retained.Roles != next || retained.RolesBase != base || s.Transactions.Catalog == retained || s.Transactions.Catalog.Roles != last || s.Transactions.Catalog.RolesBase != base {
+			if e.RoleStore.Published != base || retained.Roles != next || retained.RolesBase != base || s.Transactions.Journal() == retained || s.Transactions.Journal().Roles != last || s.Transactions.Journal().RolesBase != base {
 				t.Fatal("installer mutated retained journal or recaptured baseline")
 			}
 		})
@@ -62,7 +62,7 @@ func TestCommentRoleFailedFinish(t *testing.T) {
 			enginetest.SessionSQL(t, s, "COMMENT ON ROLE comment_finish_role IS 'earlier'")
 			enginetest.SessionSQL(t, s, "SAVEPOINT earlier")
 			base := e.RoleStore.Published
-			before := s.Transactions.Catalog
+			before := s.Transactions.Journal()
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			op, err := s.Acquire(ctx)
@@ -98,7 +98,7 @@ func TestCommentRoleFailedFinish(t *testing.T) {
 				t.Fatal("failed completion leaked shared root or did not abort")
 			}
 			enginetest.SessionSQL(t, s, "ROLLBACK TO earlier")
-			if s.Transactions.Catalog.Roles != before.Roles || s.Transactions.Catalog.RolesBase != before.RolesBase {
+			if s.Transactions.Journal().Roles != before.Roles || s.Transactions.Journal().RolesBase != before.RolesBase {
 				t.Fatal("savepoint did not restore exact private role authority")
 			}
 			enginetest.TransactionEnd(t, s, ref, true)

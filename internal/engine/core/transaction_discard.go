@@ -172,7 +172,7 @@ func (e *Engine) deferProjectedDiscardsLocked(
 	result := next
 	cloned := false
 	for address, rows := range t.Writes {
-		batch := e.captureDiscardedRowsLocked(t.Ref, t.Catalog, address, rows, writes[address])
+		batch := e.captureDiscardedRowsLocked(t.Ref, t.Journal(), address, rows, writes[address])
 		if batch.Versions == nil {
 			continue
 		}

@@ -99,7 +99,7 @@ func TestExtensionDropRollbackIdentity(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.Mu.Lock()
-			private := e.PrivateCatalogLocked(session.TxOwnerOf(tx).Catalog)
+			private := e.PrivateCatalogLocked(session.TxOwnerOf(tx).Journal())
 			e.Mu.Unlock()
 			for _, a := range extension.RemovalRoots(before, []ids.ObjectAddress{ext.Address()}) {
 				if private.Get(a) != nil || e.CatalogRead().Get(a) != before.Get(a) {
@@ -118,7 +118,7 @@ func TestExtensionDropRollbackIdentity(t *testing.T) {
 			restored := e.CatalogRead()
 			if savepoint {
 				e.Mu.Lock()
-				restored = e.PrivateCatalogLocked(session.TxOwnerOf(tx).Catalog)
+				restored = e.PrivateCatalogLocked(session.TxOwnerOf(tx).Journal())
 				e.Mu.Unlock()
 			}
 			for _, a := range extension.RemovalRoots(before, []ids.ObjectAddress{ext.Address()}) {
@@ -161,7 +161,7 @@ func TestExtensionDropPublication(t *testing.T) {
 						t.Fatal(err)
 					}
 					e.Mu.Lock()
-					observations := session.TxOwnerOf(tx).Catalog.Dependencies
+					observations := session.TxOwnerOf(tx).Journal().Dependencies
 					e.Mu.Unlock()
 					extensionDropUnitCaptured(t, observations, target)
 					if consumer == "query_int_array_column_unsupported" {

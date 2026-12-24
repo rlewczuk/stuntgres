@@ -94,7 +94,7 @@ func TestClusterSimulation(t *testing.T) {
 		view := e.CatalogRead()
 		if private {
 			e.Mu.Lock()
-			view = e.PrivateCatalogLocked(s.Transactions.Catalog)
+			view = e.PrivateCatalogLocked(s.Transactions.Journal())
 			e.Mu.Unlock()
 		}
 		for _, descriptor := range view.Relations() {

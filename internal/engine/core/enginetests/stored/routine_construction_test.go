@@ -106,7 +106,7 @@ func TestRoutineIndexPhysicalRecipeProvenance(t *testing.T) {
 	enginetest.SessionSQL(t, s, "SAVEPOINT construction_mark")
 	enginetest.SessionSQL(t, s, "CREATE OR REPLACE FUNCTION construction_key(integer) RETURNS integer IMMUTABLE RETURN $1+30")
 	enginetest.SessionSQL(t, s, "CLUSTER construction_rows USING construction_plain")
-	privateBuilt := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, changed.Address())
+	privateBuilt := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Journal(), changed.Address())
 	var privateDefinition *catalog.Relation
 	for _, relation := range coreReceiptPrivateRelations(t, e, s) {
 		if relation.Address() == changed.Address() {
@@ -117,13 +117,13 @@ func TestRoutineIndexPhysicalRecipeProvenance(t *testing.T) {
 		t.Fatal("private complete build did not retain separate current history")
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO construction_mark")
-	if index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, changed.Address()) != built {
+	if index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Journal(), changed.Address()) != built {
 		t.Fatal("savepoint retained discarded construction")
 	}
 	enginetest.SessionSQL(t, s, "RELEASE construction_mark")
 	enginetest.SessionSQL(t, s, "CREATE OR REPLACE FUNCTION construction_key(integer) RETURNS integer IMMUTABLE RETURN $1+40")
 	enginetest.SessionSQL(t, s, "CLUSTER construction_rows USING construction_plain")
-	committedBuild := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, changed.Address())
+	committedBuild := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Journal(), changed.Address())
 	enginetest.SessionSQL(t, s, "COMMIT")
 	if e.Storage.IndexRoots[changed.Address()] != committedBuild || committedBuild == privateBuilt || !index.ConstructionMatches(committedBuild, transformStoredRelation(t, e.CatalogRead(), "construction_changed")) {
 		t.Fatal("commit lost current complete-build provenance")

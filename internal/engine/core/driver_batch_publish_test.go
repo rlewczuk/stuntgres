@@ -191,7 +191,7 @@ func TestDriverBatchRoleACLPublicationKeepsPeerRoot(t *testing.T) {
 					t.Fatal(q, err)
 				}
 			}
-			c := s.Transactions.Catalog
+			c := s.Transactions.Journal()
 			if c == nil || c.RolesBase == nil || c.Roles == nil {
 				t.Fatal("missing pending role/ACL revision authority")
 			}

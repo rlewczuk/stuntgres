@@ -93,10 +93,10 @@ func visibilityBoundaryCopyJournal(t *testing.T, e *core.Engine, actor *session.
 	if err = scope.Finish(err); err != nil {
 		t.Fatal(err)
 	}
-	if actor.Transactions.Catalog == nil {
+	if actor.Transactions.Journal() == nil {
 		t.Fatal("missing real transaction journal")
 	}
-	return actor.Transactions.Catalog.Storage[ref.Address]
+	return actor.Transactions.Journal().Storage[ref.Address]
 }
 
 // This is the same cooperative, outside-lock MergeIndexRoot boundary used by
@@ -209,7 +209,7 @@ func TestPgvisibilityCheckDetachedPublication(t *testing.T) {
 				}
 			}()
 			go func() {
-				err := core.EnginePublishRows(e, op, actor.Transactions.Ref, actor.Transactions.Writes, actor.Transactions.Deletes, actor.Transactions.Catalog, nil, nil)
+				err := core.EnginePublishRows(e, op, actor.Transactions.Ref, actor.Transactions.Writes, actor.Transactions.Deletes, actor.Transactions.Journal(), nil, nil)
 				op.Done()
 				done <- err
 			}()

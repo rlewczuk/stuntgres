@@ -223,11 +223,11 @@ func TestCTEDMLCTASPublication(t *testing.T) {
 			defer cancel()
 			scope, op := cteDMLUnitScope(t, worker, ctx)
 			result, err := scope.Execute(enginetest.Statement(t, "CREATE TABLE copied AS WITH d AS (DELETE FROM a RETURNING id) SELECT * FROM d"), 0, nil)
-			if err != nil || result.Count != 2 || result.Rows != nil || scope.Completed || scope.Catalog == nil {
+			if err != nil || result.Count != 2 || result.Rows != nil || scope.Completed || scope.StatementCatalog() == nil {
 				t.Fatal("creation did not join the private statement stage", result, err)
 			}
 			var created ids.ObjectAddress
-			for address, descriptor := range scope.Catalog.Descriptors {
+			for address, descriptor := range scope.StatementCatalog().Descriptors {
 				if address.ClassID == ids.RelationClassID && descriptor.Name() == "copied" {
 					created = address
 				}

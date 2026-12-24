@@ -38,7 +38,7 @@ func TestTransactionalIndexAuthorityFences(t *testing.T) {
 			if err != nil {
 				t.Fatal("Describe authorized target", err)
 			}
-			if len(e.Locks.Inspect().Resources) != 0 || actor.Transactions.Catalog != nil {
+			if len(e.Locks.Inspect().Resources) != 0 || actor.Transactions.Journal() != nil {
 				t.Fatal("Describe acquired resources or staged roots")
 			}
 			set(authorization.UsagePrivilege | authorization.CreatePrivilege)

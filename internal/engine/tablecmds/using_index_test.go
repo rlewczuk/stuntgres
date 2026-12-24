@@ -343,10 +343,10 @@ func TestUsingIndexPrivateOverlay(t *testing.T) {
 		}
 		tx := transactionBegin(t, s)
 		usingIndexUnitExecute(t, e, s, usingIndexUnitAlter(true))
-		if _, exists := s.Transactions.Catalog.Storage[parent.Address()]; exists {
+		if _, exists := s.Transactions.Journal().Storage[parent.Address()]; exists {
 			t.Fatal("metadata attachment registered an index rebuild shape")
 		}
-		if index.JournalIndexesOrZero(s.Transactions.Catalog).UniqueRoots[idx.Address()] != nil || e.Storage.IndexRoots[idx.Address()] != root || e.Storage.Relations[parent.Address()] != store || len(parent.Constraints.Unique) != 0 {
+		if index.JournalIndexesOrZero(s.Transactions.Journal()).UniqueRoots[idx.Address()] != nil || e.Storage.IndexRoots[idx.Address()] != root || e.Storage.Relations[parent.Address()] != store || len(parent.Constraints.Unique) != 0 {
 			t.Fatal("metadata attachment copied a private baseline or leaked")
 		}
 		if !transactionEnd(t, s, tx, true).Committed {
@@ -361,7 +361,7 @@ func TestUsingIndexPrivateOverlay(t *testing.T) {
 	committedStore, committedRoot := e.Storage.Relations[parent.Address()], e.Storage.IndexRoots[idx.Address()]
 	tx := transactionBegin(t, s)
 	usingIndexUnitExecute(t, e, s, &parser.AlterTable{Name: primaryKeyUnitName("t"), Actions: []parser.AlterTableAction{{Action: parser.AlterColumnType, Column: parser.Identifier{Text: "a"}, TypeName: parser.TypeName{Name: "bigint"}}}})
-	earlier := s.Transactions.Catalog
+	earlier := s.Transactions.Journal()
 	privateRoot := index.JournalIndexesOrZero(earlier).UniqueRoots[idx.Address()]
 	privateStore := earlier.Storage[parent.Address()].Shape.Replacement
 	if privateRoot == nil || privateRoot == committedRoot || privateStore == nil {
@@ -369,21 +369,21 @@ func TestUsingIndexPrivateOverlay(t *testing.T) {
 	}
 	usingIndexUnitExecute(t, e, s, &parser.SavepointControl{Kind: parser.CreateSavepoint, Name: parser.Identifier{Text: "before"}})
 	usingIndexUnitExecute(t, e, s, usingIndexUnitAlter(true))
-	attached := s.Transactions.Catalog
+	attached := s.Transactions.Journal()
 	if attached == earlier || index.JournalIndexesOrZero(attached).UniqueRoots[idx.Address()] != privateRoot || attached.Storage[parent.Address()].Shape.Replacement != privateStore || earlier.Descriptors[idx.Address()].(*catalog.Relation).SQLIndex.Constraint != nil || attached.Originals[parent.Address()] != parent || attached.Originals[idx.Address()] != idx || e.Catalog.State.Get(parent.Address()) != parent || e.Catalog.State.Get(idx.Address()) != idx {
 		t.Fatal("private attachment copied roots, changed originals or leaked")
 	}
 	usingIndexUnitExecute(t, e, s, &parser.SavepointControl{Kind: parser.CreateSavepoint, Name: parser.Identifier{Text: "attached"}})
 	usingIndexUnitExecute(t, e, s, &parser.AlterTableRenameConstraint{Name: primaryKeyUnitName("t"), Constraint: parser.Identifier{Text: "owned"}, NewName: parser.Identifier{Text: "later"}})
-	if attached.Descriptors[idx.Address()].Name() != "owned" || s.Transactions.Catalog.Descriptors[idx.Address()].Name() != "later" {
+	if attached.Descriptors[idx.Address()].Name() != "owned" || s.Transactions.Journal().Descriptors[idx.Address()].Name() != "later" {
 		t.Fatal("rename mutated saved overlay")
 	}
 	usingIndexUnitExecute(t, e, s, &parser.SavepointControl{Kind: parser.RollbackSavepoint, Name: parser.Identifier{Text: "attached"}})
-	if s.Transactions.Catalog != attached {
+	if s.Transactions.Journal() != attached {
 		t.Fatal("savepoint did not restore exact attachment overlay")
 	}
 	usingIndexUnitExecute(t, e, s, &parser.SavepointControl{Kind: parser.RollbackSavepoint, Name: parser.Identifier{Text: "before"}})
-	if s.Transactions.Catalog != earlier || earlier.Descriptors[idx.Address()].Name() != "prebuilt" {
+	if s.Transactions.Journal() != earlier || earlier.Descriptors[idx.Address()].Name() != "prebuilt" {
 		t.Fatal("attachment rollback lost prior private roots")
 	}
 	usingIndexUnitExecute(t, e, s, usingIndexUnitAlter(true))

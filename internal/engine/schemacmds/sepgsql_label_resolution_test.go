@@ -146,13 +146,13 @@ func TestSepgsqlSimulationGenericLabelNoPublication(t *testing.T) {
 						t.Fatal("tablespace ACL writer was remapped into shared object authority")
 					}
 				}
-				if scope.Completed || scope.Catalog != nil || result.Rows != nil || result.CommandTag != "" || result.Count != 0 || op.Session.Transactions.Catalog != nil {
+				if scope.Completed || scope.StatementCatalog() != nil || result.Rows != nil || result.CommandTag != "" || result.Count != 0 || op.Session.Transactions.Journal() != nil {
 					t.Error("unsupported class staged a result or private journal", result)
 				}
 				sepgsqlResolutionDiagnostic(t, scope.Finish(executeErr), "0A000", "SELinux: security labels are not supported for this type of object")
 				if e.CatalogRead().State() != before.State() || before.State().SecurityLabelRoot() != labels || before.Get(target.address) != descriptor || e.CatalogRead().Get(target.address) != descriptor ||
 					e.RoleStore.Published != roles || e.Catalog.NextOID() != oid || e.Catalog.NextRevision() != revision || e.RoleStore.NextPrincipal() != principal ||
-					op.RoleState() != identity || op.Session.Authorization.Revision != authorizationRevision || op.Session.Transactions.Catalog != nil ||
+					op.RoleState() != identity || op.Session.Authorization.Revision != authorizationRevision || op.Session.Transactions.Journal() != nil ||
 					before.State().SecurityLabel(catalog.SecurityLabelKey{Object: target.address, Provider: "selinux"}) != nil {
 					t.Fatal("unsupported class changed retained/current catalog, roles, allocation or session authority")
 				}
@@ -234,7 +234,7 @@ func TestSepgsqlSimulationGenericLabelFreshOwnership(t *testing.T) {
 				e.CatalogRead().Get(target.address) != before.Get(target.address) || before.State().SecurityLabelRoot() != labels || e.CatalogRead().State().SecurityLabelRoot() != labels ||
 				before.State().SecurityLabel(catalog.SecurityLabelKey{Object: target.address, Provider: "selinux"}) != label ||
 				e.CatalogRead().State().SecurityLabel(catalog.SecurityLabelKey{Object: target.address, Provider: "selinux"}) != label ||
-				worker.Authorization.State != identity || worker.Authorization.Revision != authorizationRevision || worker.Transactions.Catalog != nil {
+				worker.Authorization.State != identity || worker.Authorization.Revision != authorizationRevision || worker.Transactions.Journal() != nil {
 				t.Fatal("revoked owner changed the selected descriptor, catalog, allocations or journal")
 			}
 			enginetest.LockEmpty(t, e)
@@ -486,7 +486,7 @@ func TestSepgsqlSimulationGenericLabelLockLifecycle(t *testing.T) {
 					e.CatalogRead().Get(target.address) != expected.Get(target.address) || workerEngine.CatalogRead().Get(target.address) != peerExpected.Get(target.address) ||
 					before.State().SecurityLabelRoot() != labels || peerBefore.State().SecurityLabelRoot() != peerLabels ||
 					e.RoleStore.Published != roles || e.Catalog.NextOID() != oid || e.Catalog.NextRevision() != revision || e.RoleStore.NextPrincipal() != principal ||
-					worker.Authorization.State != identity || worker.Authorization.Revision != authorizationRevision || worker.Transactions.Catalog != nil {
+					worker.Authorization.State != identity || worker.Authorization.Revision != authorizationRevision || worker.Transactions.Journal() != nil {
 					t.Fatal("generic label lock lifecycle published state, allocated identities or leaked a journal", result)
 				}
 				enginetest.LockEmpty(t, e)

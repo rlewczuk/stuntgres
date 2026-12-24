@@ -155,9 +155,9 @@ func TestGINPresentationRebinding(t *testing.T) {
 	priorWrites := session.Transactions.Writes[idx.SQLIndex.Parent]
 	enginetest.SessionSQL(t, session, "ALTER OPERATOR CLASS gin_rebinding_schema.gin_rebinding_array USING gin RENAME TO gin_rebinding_private")
 	e.Mu.Lock()
-	privateView := e.PrivateCatalogLocked(session.Transactions.Catalog)
+	privateView := e.PrivateCatalogLocked(session.Transactions.Journal())
 	privateIndex := privateView.MustRelation(idx.Address())
-	privateRoot := index.EffectiveRoot(e.Storage.IndexRoots, session.Transactions.Catalog, idx.Address())
+	privateRoot := index.EffectiveRoot(e.Storage.IndexRoots, session.Transactions.Journal(), idx.Address())
 	e.Mu.Unlock()
 	if privateRoot == nil || privateRoot == live || &privateRoot.Gin.Columns[0].Tokens[0] != &live.Gin.Columns[0].Tokens[0] || &privateRoot.Entries[0] != &live.Entries[0] {
 		t.Fatal("private presentation change rebuilt or borrowed stale baseline authority")

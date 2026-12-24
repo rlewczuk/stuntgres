@@ -43,7 +43,7 @@ func TestGINPendingListLimitRootPreservation(t *testing.T) {
 				t.Fatal("saved binding lost current authority", i)
 			}
 		}
-		if len(s.Transactions.Writes) != 0 || len(s.Transactions.Deletes) != 0 || (s.Transactions.Catalog != nil && len(index.JournalIndexesOrZero(s.Transactions.Catalog).Candidates) != 0) {
+		if len(s.Transactions.Writes) != 0 || len(s.Transactions.Deletes) != 0 || (s.Transactions.Journal() != nil && len(index.JournalIndexesOrZero(s.Transactions.Journal()).Candidates) != 0) {
 			t.Fatal("setting/read/empty cleanup staged data or index roots")
 		}
 		rows := enginetest.Tuples(enginetest.SessionSQL(t, s, "SELECT id,a::text FROM gin_limit_roots ORDER BY id"))

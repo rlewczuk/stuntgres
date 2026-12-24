@@ -286,10 +286,7 @@ func ExecuteAlterComposite(scope *core.StatementScope, s *parser.AlterComposite,
 			continue
 		}
 		e.Mu.Lock()
-		if scope.Catalog == nil {
-			scope.Catalog = scope.PendingCatalog().Clone()
-		}
-		scope.Catalog.AddFence(core.AlterTypeUseFence{Source: source, Targets: targets})
+		scope.EditCatalog().AddFence(core.AlterTypeUseFence{Source: source, Targets: targets})
 		e.Mu.Unlock()
 		break
 	}

@@ -77,7 +77,7 @@ func eventTriggerIndex(t *testing.T) {
 	enginetest.SessionSQL(t, actor, "BEGIN")
 	enginetest.SessionSQL(t, actor, "ALTER EVENT TRIGGER et_index RENAME TO et_index_private")
 	enginetest.SessionSQL(t, actor, "ALTER EVENT TRIGGER et_index_private OWNER TO et_index_owner")
-	private := source.PrivateCatalogLocked(actor.Transactions.Catalog)
+	private := source.PrivateCatalogLocked(actor.Transactions.Journal())
 	successor := private.Get(address).(*catalog.EventTrigger)
 	if successor.Name() != "et_index_private" || successor.Owner == original.Owner || successor.Function != original.Function || successor.FiringMode != catalog.TriggerDisabled || private.NameAddress(ids.NameKey{ClassID: ids.EventTriggerClassID, Name: "et_index"}) != (ids.ObjectAddress{}) {
 		t.Fatal("private rename/owner lost descriptor identity")
@@ -90,7 +90,7 @@ func eventTriggerIndex(t *testing.T) {
 	}
 	enginetest.SessionSQL(t, actor, "BEGIN")
 	enginetest.SessionSQL(t, actor, "DROP EVENT TRIGGER et_index")
-	expectEventIndex(t, source.PrivateCatalogLocked(actor.Transactions.Catalog), 0)
+	expectEventIndex(t, source.PrivateCatalogLocked(actor.Transactions.Journal()), 0)
 	expectEventIndex(t, source.CatalogRead(), 1)
 	enginetest.SessionSQL(t, actor, "ROLLBACK")
 	expectEventIndex(t, source.CatalogRead(), 1)

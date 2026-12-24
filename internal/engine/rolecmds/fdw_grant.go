@@ -38,7 +38,7 @@ func executeForeignGrant(scope *core.StatementScope, s *parser.ObjectGrant, coun
 	for _, change := range plan {
 		e.CatalogChangeLocked(changes, change.Address, change.Object)
 	}
-	scope.Catalog = changes
+	scope.InstallCatalog(changes)
 	scope.CatalogAuthority = auth.CatalogAuthorityLocked(ids.ObjectRef{}, nil)
 	tag := "GRANT"
 	if s.Revoke {

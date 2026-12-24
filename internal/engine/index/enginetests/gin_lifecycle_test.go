@@ -172,9 +172,9 @@ func TestGINPublication(t *testing.T) {
 	enginetest.SessionSQL(t, s, "INSERT INTO gin_private VALUES(1,'one:1'),(2,NULL),(3,'one:1')")
 	tx := enginetest.TransactionBegin(t, s)
 	enginetest.SessionSQL(t, s, "CREATE INDEX gin_private_i ON gin_private USING gin(v)")
-	view := e.PrivateCatalogLocked(s.Transactions.Catalog)
+	view := e.PrivateCatalogLocked(s.Transactions.Journal())
 	ref := enginetest.CatalogRef(t, e, view, "gin_private_i")
-	private := index.JournalIndexesOrZero(s.Transactions.Catalog).UniqueRoots[ref.Address]
+	private := index.JournalIndexesOrZero(s.Transactions.Journal()).UniqueRoots[ref.Address]
 	if private == nil || private.Gin == nil || len(private.Entries) != 3 || e.Storage.IndexRoots[ref.Address] != nil {
 		t.Fatal("private build escaped or lacks inverted data")
 	}

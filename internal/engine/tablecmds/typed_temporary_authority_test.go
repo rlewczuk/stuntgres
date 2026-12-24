@@ -60,7 +60,7 @@ func TestTypedPublicationCreateACLConflict(t *testing.T) {
 					}
 					defer scope.Finish(errors.New("unit cleanup"))
 					_, executeErr := scope.Execute(enginetest.Statement(t, query), 0, nil)
-					candidate := scope.Catalog
+					candidate := scope.StatementCatalog()
 					finishErr := scope.Finish(executeErr)
 					if !called {
 						t.Fatal("actual CREATE did not reach provider callback")
@@ -98,7 +98,7 @@ func TestTypedPublicationCreateACLConflict(t *testing.T) {
 						}
 					}
 					if explicit {
-						if reader.Session.Transactions.State != session.TxAborted || reader.Session.Transactions.Catalog != nil {
+						if reader.Session.Transactions.State != session.TxAborted || reader.Session.Transactions.Journal() != nil {
 							t.Error("failed admitted statement did not follow existing abort/overlay cleanup")
 						}
 						enginetest.RoleExecute(t, e, reader, "ROLLBACK")
@@ -150,7 +150,7 @@ func TestTypedPublicationTemporaryAuthorityExpiresAtFinish(t *testing.T) {
 	enginetest.RoleExecute(t, e, reader, "BEGIN")
 	defer enginetest.RoleExecute(t, e, reader, "ROLLBACK")
 	enginetest.RoleExecute(t, e, reader, "CREATE TEMP TABLE late OF pair")
-	private := reader.Session.Transactions.Catalog
+	private := reader.Session.Transactions.Journal()
 	var relation *catalog.Relation
 	for _, d := range private.Descriptors {
 		if table, ok := d.(*catalog.Relation); ok && table.Name() == "late" {

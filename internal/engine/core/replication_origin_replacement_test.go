@@ -46,7 +46,7 @@ func TestReplicationOriginReplacementCollisions(t *testing.T) {
 	if _, err := target.ReplaceCatalog(ctx, donor, donor.CatalogRead()); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	if target.CatalogRead().State() != before || peer.CatalogRead().Get(retained.Address()) != retained || session.Transactions.Catalog.Descriptors[claim.Address()] != claim {
+	if target.CatalogRead().State() != before || peer.CatalogRead().Get(retained.Address()) != retained || session.Transactions.Journal().Descriptors[claim.Address()] != claim {
 		t.Fatal("canceled replacement changed roots or pending journal")
 	}
 	if _, err := target.ReplaceCatalog(context.Background(), donor, donor.CatalogRead()); err != nil {
@@ -66,7 +66,7 @@ func TestReplicationOriginReplacementCollisions(t *testing.T) {
 	if imported == nil || imported.ReplicationOriginID == 0 || target.CatalogRead().Get(retained.Address()) != retained || peer.CatalogRead().Get(retained.Address()) != retained {
 		t.Fatal("replacement lost remint or peer identity")
 	}
-	if session.Transactions.Catalog.Descriptors[claim.Address()] != claim {
+	if session.Transactions.Journal().Descriptors[claim.Address()] != claim {
 		t.Fatal("selected replacement retired peer journal")
 	}
 	enginetest.TransactionEnd(t, session, ref, true)

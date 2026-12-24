@@ -34,9 +34,9 @@ func TestBtreeGINTextPresentation(t *testing.T) {
 			tx := enginetest.TransactionBegin(t, session)
 			enginetest.SessionSQL(t, session, "ALTER FUNCTION public.gin_extract_value_text(text,internal) RENAME TO text_extract_current")
 			e.Mu.Lock()
-			privateView := e.PrivateCatalogLocked(session.Transactions.Catalog)
+			privateView := e.PrivateCatalogLocked(session.Transactions.Journal())
 			privateIndex := privateView.MustRelation(idx.Address())
-			privateRoot := index.EffectiveRoot(e.Storage.IndexRoots, session.Transactions.Catalog, idx.Address())
+			privateRoot := index.EffectiveRoot(e.Storage.IndexRoots, session.Transactions.Journal(), idx.Address())
 			e.Mu.Unlock()
 			networkSharedPresentation(t, original, privateRoot)
 			for _, col := range []int{0, 1} {

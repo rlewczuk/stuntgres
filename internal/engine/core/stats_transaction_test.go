@@ -39,7 +39,7 @@ func TestStatsSnapshotLedgerOwnership(t *testing.T) {
 		for _, q := range []string{"BEGIN", "INSERT INTO stats_abort VALUES (1),(2),(3)", "SAVEPOINT a", "INSERT INTO stats_abort VALUES (4),(5)", "ROLLBACK TO a", "INSERT INTO stats_abort VALUES (6)", "ROLLBACK TO a"} {
 			enginetest.SessionSQL(t, s, q)
 		}
-		if s.Transactions.Catalog != nil || s.Transactions.Savepoints[0].Stats[key].Inserts != 3 {
+		if s.Transactions.Journal() != nil || s.Transactions.Savepoints[0].Stats[key].Inserts != 3 {
 			t.Fatal("statistics created catalog ownership or mutated a retained mark")
 		}
 		f := s.Transactions.Stats[key]
@@ -99,7 +99,7 @@ func TestStatsSnapshotLedgerOwnership(t *testing.T) {
 			for _, q := range []string{"BEGIN", "INSERT INTO stats_prepared VALUES (1),(2)", "PREPARE TRANSACTION 'stats_pending'"} {
 				enginetest.SessionSQL(t, s, q)
 			}
-			if s.Transactions.Catalog != nil || s.Transactions.Stats != nil {
+			if s.Transactions.Journal() != nil || s.Transactions.Stats != nil {
 				t.Fatal("PREPARE retained transaction ledger on physical session")
 			}
 			entry := core.EngineTwoPhaseRef(e).Lookup("stats_pending")

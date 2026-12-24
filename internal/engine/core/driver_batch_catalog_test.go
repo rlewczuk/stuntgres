@@ -39,7 +39,7 @@ func TestDriverBatchCatalogRowsRolesAndIndexes(t *testing.T) {
 			}
 			defer result.Rows.Close()
 			a.Transactions.Mu.Lock()
-			changes := a.Transactions.Catalog
+			changes := a.Transactions.Journal()
 			ref := a.Transactions.Ref
 			a.Transactions.Mu.Unlock()
 			if changes == nil || changes.Roles == nil || changes.RolesBase != beforeRoles || ref == (ids.TxRef{}) {
@@ -202,7 +202,7 @@ func TestDriverBatchOverlayCaptureNamespaceIntent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	candidate := s.Transactions.Catalog.Clone()
+	candidate := s.Transactions.Journal().Clone()
 	ns, err := e.RelationCreationNamespaceLocked(auth, definition.Name, "temporary", candidate)
 	if err != nil {
 		t.Fatal(err)
@@ -318,7 +318,7 @@ func TestDriverBatchUtilityComposition(t *testing.T) {
 			}
 			defer retained.Rows.Close()
 			e.Mu.Lock()
-			catalog := e.PrivateCatalogLocked(s.Transactions.Catalog)
+			catalog := e.PrivateCatalogLocked(s.Transactions.Journal())
 			ns := catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: "bs"})
 			table := catalog.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: "u"})
 			copyTable := catalog.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: "c"})

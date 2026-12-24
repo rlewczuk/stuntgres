@@ -120,7 +120,7 @@ func CommitCatalogTransaction(t testing.TB, stage *core.CatalogStage) {
 	if owner == nil || owner.Ref != stage.Initial.Tx {
 		t.Fatal("catalog fixture lost its source owner")
 	}
-	if len(owner.Writes) != 0 || len(owner.Deletes) != 0 || owner.Catalog != nil {
+	if len(owner.Writes) != 0 || len(owner.Deletes) != 0 || owner.Journal() != nil {
 		t.Fatal("catalog fixture source still owns unpublished effects")
 	}
 	TransactionEnd(t, owner.Session, stage.Initial.Tx, true)

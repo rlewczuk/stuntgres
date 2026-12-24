@@ -147,7 +147,7 @@ func TestStatisticsViewsPrivateOwnership(t *testing.T) {
 	enginetest.SessionSQL(t, s, "INSERT INTO expr_owner VALUES(9,90,90)")
 	enginetest.SessionSQL(t, s, "BEGIN")
 	enginetest.SessionSQL(t, s, "ANALYZE expr_owner")
-	journal := s.Transactions.Catalog
+	journal := s.Transactions.Journal()
 	private := journal.Statistics[ref.Address].Extended[key]
 	if private == nil || private == old || private.Expression(0) == old.Expression(0) || analyzeFacts(e, ref.Address) != before {
 		t.Fatal("private fact did not have an isolated owner")

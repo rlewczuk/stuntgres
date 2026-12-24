@@ -40,7 +40,6 @@ type Host interface {
 	CallableAuthorizationLocked() (core.AuthorizationView, error)
 	CapturePageinspectPresentationLocked(auth core.AuthorizationView) (index.Presentation, error)
 	TypeDiagnosticName(auth core.AuthorizationView) (func(sqltype.ID) string, error)
-	OwnerCatalog() *session.Journal
 	JournalStorageLocked(changes *session.Journal, address ids.ObjectAddress) *storage.Relation
 	TransactionRef() ids.TxRef
 	PgrowlocksReadmitLocked(auth core.AuthorizationView, name parser.ObjectName, ref ids.ObjectRef, descriptor *catalog.Relation, stored *storage.Relation) error

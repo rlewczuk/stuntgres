@@ -110,7 +110,7 @@ func (r *ginCleanupRun) captureLocked() (bool, error) {
 	}
 	r.ownerCatalogs = make([]*session.Journal, len(r.owners))
 	for i, owner := range r.owners {
-		r.ownerCatalogs[i] = owner.Catalog
+		r.ownerCatalogs[i] = owner.Journal()
 	}
 	r.preparedCount = r.e.twoPhase.Len()
 	seen := make(map[ids.TxRef]bool, len(r.owners))
@@ -118,7 +118,7 @@ func (r *ginCleanupRun) captureLocked() (bool, error) {
 		return ref.Domain() == r.s.TxRef.Domain() && ref.Epoch() == r.s.TxRef.Epoch() && r.e.PrivateStorageLocked(journal, r.parentAddress) == r.store
 	}
 	for _, owner := range r.owners {
-		if (owner.State == session.TxActive || owner.State == session.TxImplicit) && eligible(owner.Ref, owner.Catalog) {
+		if (owner.State == session.TxActive || owner.State == session.TxImplicit) && eligible(owner.Ref, owner.Journal()) {
 			seen[owner.Ref] = true
 			r.captures = append(
 				r.captures,
@@ -127,14 +127,14 @@ func (r *ginCleanupRun) captureLocked() (bool, error) {
 					ref:      owner.Ref,
 					revision: owner.GinRevision,
 					writes:   owner.Writes,
-					journal:  owner.Catalog,
+					journal:  owner.Journal(),
 					saves:    owner.Savepoints,
 					deletes:  owner.Deletes,
 				},
 			)
 			capture := &r.captures[len(r.captures)-1]
 			for _, saved := range owner.Savepoints {
-				capture.eligibleSaves = append(capture.eligibleSaves, eligible(owner.Ref, saved.Catalog))
+				capture.eligibleSaves = append(capture.eligibleSaves, eligible(owner.Ref, saved.Journal()))
 			}
 		}
 	}
@@ -154,7 +154,7 @@ func (r *ginCleanupRun) captureLocked() (bool, error) {
 			)
 		}
 	}
-	r.stage, r.own, r.journal = r.s.Stage.Rows, r.s.OwnWrites, r.s.Catalog
+	r.stage, r.own, r.journal = r.s.Stage.Rows, r.s.OwnWrites, r.s.StatementCatalog()
 	var committedIndex *catalog.Relation
 	if r.e.Storage.Relations[r.parentAddress] == r.store {
 		committedIndex, _ = r.e.Catalog.State.Relation(r.address)
@@ -196,7 +196,7 @@ func (r *ginCleanupRun) captureLocked() (bool, error) {
 		captureAuthority(capture.journal)
 		for i, saved := range capture.saves {
 			if capture.eligibleSaves[i] {
-				captureAuthority(saved.Catalog)
+				captureAuthority(saved.Journal())
 				captureAuthority(saved.StatementCatalog)
 			}
 		}
@@ -230,7 +230,7 @@ func (r *ginCleanupRun) prepareCleanup() error {
 			if !capture.eligibleSaves[i] {
 				continue
 			}
-			if _, err := r.preparation.Journal(saved.Catalog); err != nil {
+			if _, err := r.preparation.Journal(saved.Journal()); err != nil {
 				return err
 			}
 			if _, err := r.preparation.Journal(saved.StatementCatalog); err != nil {
@@ -298,7 +298,9 @@ func (r *ginCleanupRun) prepareCleanup() error {
 			mapped := saved
 			mapped.Writes, err = r.preparation.Writes(saved.Writes)
 			if err == nil {
-				mapped.Catalog, err = r.preparation.Journal(saved.Catalog)
+				var journal *session.Journal
+				journal, err = r.preparation.Journal(saved.Journal())
+				mapped.InstallJournal(journal)
 			}
 			if err == nil {
 				mapped.StatementCatalog, err = r.preparation.Journal(saved.StatementCatalog)
@@ -307,7 +309,7 @@ func (r *ginCleanupRun) prepareCleanup() error {
 				return err
 			}
 			if !storage.SameVersionRoot(mapped.Writes[r.parentAddress], saved.Writes[r.parentAddress]) ||
-				mapped.Catalog != saved.Catalog ||
+				mapped.Journal() != saved.Journal() ||
 				mapped.StatementCatalog != saved.StatementCatalog {
 				if !c.changed || len(c.nextSaves) != 0 && &c.nextSaves[0] == &c.saves[0] {
 					c.nextSaves = slices.Clone(c.saves)
@@ -387,7 +389,7 @@ func (r *ginCleanupRun) fenceLocked(locked []*session.TransactionOwner) (bool, e
 	}
 	if !changed {
 		for i, owner := range r.owners {
-			changed = changed || owner.Ref != r.ownerRefs[i] || owner.State != r.ownerStates[i] || owner.Catalog != r.ownerCatalogs[i]
+			changed = changed || owner.Ref != r.ownerRefs[i] || owner.State != r.ownerStates[i] || owner.Journal() != r.ownerCatalogs[i]
 		}
 	}
 	if err == nil && auth.Catalog.Get(r.address) != r.target {
@@ -399,7 +401,7 @@ func (r *ginCleanupRun) fenceLocked(locked []*session.TransactionOwner) (bool, e
 			changed = changed ||
 				owner.Ref != c.ref ||
 				owner.GinRevision != c.revision ||
-				owner.Catalog != c.journal ||
+				owner.Journal() != c.journal ||
 				!sameGinWriteMaps(owner.Writes, c.writes) ||
 				!maps.Equal(owner.Deletes, c.deletes) ||
 				len(owner.Savepoints) != len(c.saves)
@@ -408,7 +410,7 @@ func (r *ginCleanupRun) fenceLocked(locked []*session.TransactionOwner) (bool, e
 					now := owner.Savepoints[i]
 					changed = changed ||
 						now.Serial != saved.Serial ||
-						now.Catalog != saved.Catalog ||
+						now.Journal() != saved.Journal() ||
 						now.StatementCatalog != saved.StatementCatalog ||
 						!sameGinWriteMaps(now.Writes, saved.Writes)
 				}
@@ -449,13 +451,15 @@ func (r *ginCleanupRun) fenceLocked(locked []*session.TransactionOwner) (bool, e
 			continue
 		}
 		if c.owner != nil {
-			c.owner.Writes, c.owner.Catalog, c.owner.Savepoints = c.nextWrites, c.nextJournal, c.nextSaves
+			c.owner.Writes, c.owner.Savepoints = c.nextWrites, c.nextSaves
+			c.owner.InstallJournal(c.nextJournal)
 			c.owner.GinRevision++
 		} else {
 			c.twoPhase.Writes, c.twoPhase.Catalog = c.nextWrites, c.nextJournal
 			c.twoPhase.GinRevision++
 		}
 	}
-	r.s.Stage.Rows, r.s.OwnWrites, r.s.Catalog = r.nextStage, r.nextOwn, r.nextJournal
+	r.s.Stage.Rows, r.s.OwnWrites = r.nextStage, r.nextOwn
+	r.s.InstallCatalog(r.nextJournal)
 	return false, nil
 }

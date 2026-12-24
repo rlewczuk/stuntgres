@@ -31,7 +31,7 @@ func TestAnalyzeInheritedForeignJournalOwnership(t *testing.T) {
 				peer := enginetest.StartSession(t, f.e, nil)
 				enginetest.SessionSQL(t, f.s, "BEGIN")
 				f.analyze(t, true, "(a)")
-				first := f.s.Transactions.Catalog
+				first := f.s.Transactions.Journal()
 				selected := first.Statistics[f.parent.Address]
 				wantColumns := 2
 				if partition {
@@ -58,7 +58,7 @@ func TestAnalyzeInheritedForeignJournalOwnership(t *testing.T) {
 					t.Fatal("selected merge mutated predecessor")
 				}
 				enginetest.SessionSQL(t, f.s, "ROLLBACK TO kept")
-				own := session.ResolveStatistics(f.s.Transactions.Catalog, f.parent.Address, f.e.Storage.RelationMetadata[f.parent.Address], relation, f.e.CatalogRead())
+				own := session.ResolveStatistics(f.s.Transactions.Journal(), f.parent.Address, f.e.Storage.RelationMetadata[f.parent.Address], relation, f.e.CatalogRead())
 				if own.Columns[a] != selected.Columns[a] || own.Columns[b] != baseline.Columns[b] {
 					t.Fatal("savepoint lost exact selected/unselected backing")
 				}
@@ -73,7 +73,7 @@ func TestAnalyzeInheritedForeignJournalOwnership(t *testing.T) {
 				if strings.Contains(completion, "PREPARED") {
 					enginetest.SessionSQL(t, f.s, "PREPARE TRANSACTION 'mixed_journal'")
 					entry := core.EngineTwoPhaseRef(f.e).Lookup("mixed_journal")
-					if entry == nil || entry.Catalog.Statistics[f.parent.Address].Columns[a] != selected.Columns[a] || f.s.Transactions.Catalog != nil {
+					if entry == nil || entry.Catalog.Statistics[f.parent.Address].Columns[a] != selected.Columns[a] || f.s.Transactions.Journal() != nil {
 						t.Fatal("prepared owner detached wrong mixed backing")
 					}
 					if entry.Catalog.Statistics[f.parent.Address].Extended[extendedKey] != selectedExtended {
@@ -134,7 +134,7 @@ func TestAnalyzeInheritedForeignPrivateOwnership(t *testing.T) {
 				enginetest.SessionSQL(t, f.s, "ANALYZE ONLY private_parent")
 				var address ids.ObjectAddress
 				var delta session.StatisticsChange
-				for a, change := range f.s.Transactions.Catalog.Statistics {
+				for a, change := range f.s.Transactions.Journal().Statistics {
 					if change.Relation.Name() == "private_parent" {
 						address, delta = a, change
 					}
@@ -155,12 +155,12 @@ func TestAnalyzeInheritedForeignPrivateOwnership(t *testing.T) {
 				}
 				var retainedExtended []func()
 				for key, fact := range delta.Extended {
-					if fact == nil || f.s.Transactions.Catalog.Clone().Statistics[address].Extended[key] != fact {
+					if fact == nil || f.s.Transactions.Journal().Clone().Statistics[address].Extended[key] != fact {
 						t.Fatal("private clone lost actual extended pointer")
 					}
 					retainedExtended = append(retainedExtended, retainMixedExtended(t, fact))
 				}
-				if f.s.Transactions.Catalog.Clone().Statistics[address].PrivateMetadata != delta.PrivateMetadata {
+				if f.s.Transactions.Journal().Clone().Statistics[address].PrivateMetadata != delta.PrivateMetadata {
 					t.Fatal("private metadata clone copied retained backing")
 				}
 				if strings.Contains(completion, "PREPARED") {
@@ -231,7 +231,7 @@ func TestAnalyzeInheritedForeignPrivatePassFailure(t *testing.T) {
 			f.wrapper.sources["private_partition_foreign"] = mixedForeignSource(1, 2, 30)
 			f.wrapper.hook = func(context.Context, string, string) error { return sentinel }
 			var address ids.ObjectAddress
-			for a, d := range f.s.Transactions.Catalog.Descriptors {
+			for a, d := range f.s.Transactions.Journal().Descriptors {
 				if r, ok := d.(*catalog.Relation); ok && r.Name() == name {
 					address = a
 				}

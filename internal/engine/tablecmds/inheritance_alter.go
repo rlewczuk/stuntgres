@@ -36,7 +36,7 @@ func alterInheritanceAndUnlock(
 	plan.AccessMethod = method
 	state := &core.InheritanceAlterState{InheritanceAlterPlan: plan}
 	scope.Inheritance.Alter = state
-	scope.Catalog = scope.PendingCatalog().Clone()
+	scope.InstallCatalog(scope.PendingCatalog().Clone())
 	e.Mu.Unlock()
 	defer func() {
 		scope.StatementMutation = original

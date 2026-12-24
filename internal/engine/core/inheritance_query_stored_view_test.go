@@ -272,7 +272,7 @@ func TestInheritanceQueryStoredViewAdmission(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.Mu.Lock()
-			catalog := core.ScopeInheritanceRead(scope, e.PrivateCatalogLocked(scope.Owner.Catalog))
+			catalog := core.ScopeInheritanceRead(scope, e.PrivateCatalogLocked(scope.Owner.Journal()))
 			collectAuth.Recapture(catalog)
 			refs, captureErr := e.QueryTableRefsLocked(collectAuth, scope.QuerySources, nil, op.Session.SessionToken, plan.RowMark{})
 			var snapshot *visibility.View
@@ -283,7 +283,7 @@ func TestInheritanceQueryStoredViewAdmission(t *testing.T) {
 			if captureErr == nil {
 				source, captureErr = table.CaptureInheritanceQueryPrefix(catalog, snapshot, exec.Leaf{Ref: parentRef, Relation: parent, Storage: parentStorage, Only: stored.ViewOf(view).Sources()[0].Only}, op.Session.SessionToken)
 			}
-			validBase := catalog.Get(parent.Address()) == parent && e.PrivateStorageLocked(scope.Owner.Catalog, parent.Address()) == parentStorage
+			validBase := catalog.Get(parent.Address()) == parent && e.PrivateStorageLocked(scope.Owner.Journal(), parent.Address()) == parentStorage
 			e.Mu.Unlock()
 			if captureErr != nil {
 				t.Fatal(captureErr)

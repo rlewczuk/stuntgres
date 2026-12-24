@@ -71,7 +71,7 @@ func TestAccessSpecialRuntimeAuthority(t *testing.T) {
 	originalNode := node
 	old := e.CatalogRead()
 	candidate := session.NewJournal()
-	scope.Catalog = candidate
+	scope.InstallCatalog(candidate)
 	address := ids.ObjectAddress{ClassID: ids.ParameterClassID, ObjectID: 910293}
 	for i, want := range []bool{true, false, true} {
 		parameter := &catalog.Parameter{ObjectAddress: address, ObjectRevision: ids.DefinitionRevision(i + 2), ObjectName: "lc_messages", Owner: e.RoleStore.Domain.Principal(10), ACL: authorization.ACLValue{Explicit: true}}
@@ -157,7 +157,7 @@ func TestAccessSpecialSnapshotAuthority(t *testing.T) {
 	e.CatalogChangeLocked(candidate, address, object)
 	current := e.PrivateCatalogLocked(candidate)
 	e.Mu.Unlock()
-	scope.Catalog = candidate
+	scope.InstallCatalog(candidate)
 	core.SetScopeLargeObjectRead(scope, old)
 	host := (*core.StatementHost)(scope)
 	for _, tc := range []struct {
@@ -189,7 +189,7 @@ func TestAccessSpecialSnapshotAuthority(t *testing.T) {
 	if err := restore(nil); err != nil {
 		t.Fatal(err)
 	}
-	if core.ScopeLargeObjectRead(scope) != old || scope.Catalog != candidate {
+	if core.ScopeLargeObjectRead(scope) != old || scope.StatementCatalog() != candidate {
 		t.Fatal("outer unwind lost frontier or current candidate")
 	}
 }

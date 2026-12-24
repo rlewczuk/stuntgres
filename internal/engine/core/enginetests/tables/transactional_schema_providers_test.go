@@ -55,11 +55,11 @@ func TestTransactionalSchemaPrivateProviders(t *testing.T) {
 				e.Mu.Unlock()
 				t.Fatal(err)
 			}
-			journal := scope.Owner.Catalog.Clone()
+			journal := scope.Owner.Journal().Clone()
 			for address, descriptor := range provider.Descriptors() {
 				e.CatalogChangeLocked(journal, address, descriptor)
 			}
-			scope.Owner.Catalog = journal
+			scope.Owner.InstallJournal(journal)
 			private := e.PrivateCatalogLocked(journal)
 			consumer := e.BeginCatalogStage(private)
 			target, err := table.NewRelation(core.DDLHost{E: e}, source.Namespace(), "private_typed", source.Owner, nil, nil)
@@ -84,7 +84,7 @@ func TestTransactionalSchemaPrivateProviders(t *testing.T) {
 					changed.ObjectRevision++
 					e.CatalogChangeLocked(next, changed.Address(), &changed)
 				}
-				scope.Owner.Catalog = next
+				scope.Owner.InstallJournal(next)
 			}
 			e.Mu.Unlock()
 			if stale == "foreign" {

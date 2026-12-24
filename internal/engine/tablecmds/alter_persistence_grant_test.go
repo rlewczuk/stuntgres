@@ -73,8 +73,8 @@ func TestAlterPersistencePostLockFence(t *testing.T) {
 				var winner catalog.Descriptor
 				winnerGenerator:=generator
 				if descriptorChange {
-					winner=holder.Transactions.Catalog.Descriptors[sequenceRef.Address]
-					winnerGenerator=holder.Transactions.Catalog.Generators[sequenceRef.Address]
+					winner=holder.Transactions.Journal().Descriptors[sequenceRef.Address]
+					winnerGenerator=holder.Transactions.Journal().Generators[sequenceRef.Address]
 					if winner==nil || winnerGenerator==nil {t.Fatal("missing holder's private winner")}
 				}
 				enginetest.TransactionEnd(t,holder,tx,true)

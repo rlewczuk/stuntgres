@@ -193,7 +193,7 @@ func statementTimeoutAdmissionOutcome(t *testing.T, e *core.Engine, sess *sessio
 	owner := sess.Transactions
 	owner.Mu.Lock()
 	state, current := owner.State, owner.Ref
-	clean := owner.Writes == nil && owner.Deletes == nil && owner.Roots == nil && owner.SequenceCatalog == nil && owner.Frontier == 0 && owner.Catalog == nil && owner.NotificationActions == nil && owner.NotificationEvents == nil && owner.Ticket == nil
+	clean := owner.Writes == nil && owner.Deletes == nil && owner.Roots == nil && owner.SequenceCatalog == nil && owner.Frontier == 0 && owner.Journal() == nil && owner.NotificationActions == nil && owner.NotificationEvents == nil && owner.Ticket == nil
 	characteristics := owner.Isolation == owner.Entry.Isolation && owner.ReadOnly == owner.Entry.ReadOnly && owner.Deferrable == owner.Entry.Deferrable
 	owner.Mu.Unlock()
 	if state != session.TxAborted || current != ref {

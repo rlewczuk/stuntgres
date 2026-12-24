@@ -88,7 +88,7 @@ func enumIndexGenerationJournalSnapshot(e *core.Engine, journal *session.Journal
 
 func enumIndexGenerationCapture(t *testing.T, e *core.Engine, s *session.Session) enumIndexGenerationReceipt {
 	t.Helper()
-	journal := s.Transactions.Catalog
+	journal := s.Transactions.Journal()
 	if journal == nil {
 		t.Fatal("fixture has no admitted private catalog owner")
 	}
@@ -316,7 +316,7 @@ func enumIndexGenerationRetiredAbsent(t *testing.T, e *core.Engine, s *session.S
 	t.Helper()
 	versions := make(map[ids.VersionID]bool, len(created))
 	address := owner.parent.Address()
-	journal := s.Transactions.Catalog
+	journal := s.Transactions.Journal()
 	for _, row := range created {
 		if row.Version == 0 || row.Born != 0 || row.InsertFullXID == 0 || versions[row.Version] {
 			t.Fatal("retired witness lost genuine distinct private version provenance", row.Version)

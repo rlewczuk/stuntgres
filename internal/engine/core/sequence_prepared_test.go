@@ -32,7 +32,7 @@ func TestSequencePreparedAuthority(t *testing.T) {
 		_, d := enginetest.PreparedDescription(t, e, s, "SELECT nextval('s')")
 		enginetest.SessionSQL(t, peer, "ALTER ROLE sequence_peer CREATEDB")
 		op := enginetest.TransactionOperation(t, s)
-		before := s.Transactions.Catalog
+		before := s.Transactions.Journal()
 		e.Mu.Lock()
 		auth, err := e.AuthorizationLocked(op)
 		var valid bool
@@ -41,8 +41,8 @@ func TestSequencePreparedAuthority(t *testing.T) {
 		}
 		e.Mu.Unlock()
 		op.Done()
-		if err != nil || !valid || s.Transactions.Catalog == before {
-			t.Error("rebased journal: analysis valid", valid, "error", err, "rebased", s.Transactions.Catalog != before)
+		if err != nil || !valid || s.Transactions.Journal() == before {
+			t.Error("rebased journal: analysis valid", valid, "error", err, "rebased", s.Transactions.Journal() != before)
 		}
 		enginetest.TransactionEnd(t, s, ref, false)
 	})

@@ -29,7 +29,7 @@ func TestAlterDefaultPendingDescendantPublication(t *testing.T) {
 			if len(before.Events) != 1 || before.Events[0].Parent.Address != childRef.Address {
 				t.Fatal("missing descendant event")
 			}
-			journal := s.Transactions.Catalog
+			journal := s.Transactions.Journal()
 			op := enginetest.TransactionOperation(t, s)
 			_, err := e.Execute(op, enginetest.Statement(t, "ALTER TABLE root ALTER COLUMN pid "+action), 0, nil)
 			op.Done()
@@ -38,7 +38,7 @@ func TestAlterDefaultPendingDescendantPublication(t *testing.T) {
 				t.Fatal("descendant guard ran after default cooking", err)
 			}
 			after := core.OwnerExtensionConstraintModes(core.OwnerExtensionOrZero(s.Transactions))
-			if s.Transactions.Catalog != journal || e.Catalog.State.MustRelation(rootRef.Address) != root || e.Catalog.State.MustRelation(childRef.Address) != child || e.Storage.Relations[rootRef.Address] != rootStore || e.Storage.Relations[childRef.Address] != childStore {
+			if s.Transactions.Journal() != journal || e.Catalog.State.MustRelation(rootRef.Address) != root || e.Catalog.State.MustRelation(childRef.Address) != child || e.Storage.Relations[rootRef.Address] != rootStore || e.Storage.Relations[childRef.Address] != childStore {
 				t.Fatal("rejected recursive default published a partial successor")
 			}
 			if !reflect.DeepEqual(before, after) || &before.Events[0] != &after.Events[0] || before.Events[0].ForeignKey != after.Events[0].ForeignKey {

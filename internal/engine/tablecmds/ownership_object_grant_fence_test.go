@@ -36,7 +36,7 @@ func TestRoleOwnershipObjectGrantMessageDatabaseFence(t *testing.T) {
 				message := batchUnitStart(t, session, ctx)
 				defer message.end(context.Canceled)
 				if private {
-					session.Transactions.Catalog = changes
+					session.Transactions.InstallJournal(changes)
 				}
 				auth, err := core.OperationAuthorization(message.op)
 				if err != nil {
@@ -96,7 +96,7 @@ func TestRoleOwnershipObjectGrantMessageDatabaseFence(t *testing.T) {
 					t.Fatal(err)
 				}
 				pending := retained.Catalog.MustRelation(root.Address)
-				if pending == table || retained.RoleRecord == oldRoles || retained.PairedCatalog != retained.Catalog || session.Transactions.Catalog.Descriptors[root.Address] != pending {
+				if pending == table || retained.RoleRecord == oldRoles || retained.PairedCatalog != retained.Catalog || session.Transactions.Journal().Descriptors[root.Address] != pending {
 					t.Fatal("utility did not stage real paired ACL/role/catalog roots")
 				}
 				found := false

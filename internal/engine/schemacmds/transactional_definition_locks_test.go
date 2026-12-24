@@ -67,7 +67,7 @@ func TestTransactionalDefinitionLockResources(t *testing.T) {
 		_, err = e.ValidateCatalogStage(op.Context(), retirement)
 	}
 	if err == nil {
-		err = e.StageCatalogOverlay(scope, retirement, scope.Owner.Catalog.Clone())
+		err = e.StageCatalogOverlay(scope, retirement, scope.Owner.Journal().Clone())
 	}
 	err = scope.Finish(err)
 	op.Done()
@@ -76,7 +76,7 @@ func TestTransactionalDefinitionLockResources(t *testing.T) {
 	}
 	defer e.DiscardCatalogStage(retirement)
 	e.Mu.Lock()
-	private := e.PrivateCatalogLocked(holder.Transactions.Catalog)
+	private := e.PrivateCatalogLocked(holder.Transactions.Journal())
 	e.Mu.Unlock()
 	if private.Get(procedure.Address()) != nil || e.CatalogRead().Get(procedure.Address()) != procedure {
 		t.Fatal("private provider retirement leaked or retained provider")
@@ -134,7 +134,7 @@ func TestTransactionalDefinitionLockResources(t *testing.T) {
 		t.Fatal("provider rollback changed exact identity")
 	}
 	e.Mu.Lock()
-	private = e.PrivateCatalogLocked(creator.Transactions.Catalog)
+	private = e.PrivateCatalogLocked(creator.Transactions.Journal())
 	e.Mu.Unlock()
 	cast, ok := private.Cast(source.SQLType.ID(), sqltype.Int4)
 	if !ok || cast.Function != procedure.Address() {

@@ -80,7 +80,7 @@ func TestConstraintRenamePrivateRoots(t *testing.T) {
 	ref := enginetest.RoleTableRef(t, e, "t")
 	enginetest.SessionSQL(t, s, "BEGIN")
 	enginetest.SessionSQL(t, s, "ALTER TABLE t ALTER k TYPE BIGINT")
-	earlier := s.Transactions.Catalog
+	earlier := s.Transactions.Journal()
 	parent := earlier.Descriptors[ref.Address].(*catalog.Relation)
 	idx := parent.Constraints.Unique[0].Index
 	root := index.JournalIndexesOrZero(earlier).UniqueRoots[idx]
@@ -90,12 +90,12 @@ func TestConstraintRenamePrivateRoots(t *testing.T) {
 	}
 	enginetest.SessionSQL(t, s, "SAVEPOINT saved")
 	enginetest.SessionSQL(t, s, "ALTER TABLE t RENAME CONSTRAINT old TO new")
-	renamed := s.Transactions.Catalog
+	renamed := s.Transactions.Journal()
 	if renamed == earlier || index.JournalIndexesOrZero(renamed).UniqueRoots[idx] != root || renamed.Storage[ref.Address].Shape.Replacement != storage || earlier.Descriptors[idx].Name() != "old" {
 		t.Fatal("rename copied/mutated prior private roots")
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK TO saved")
-	if s.Transactions.Catalog != earlier {
+	if s.Transactions.Journal() != earlier {
 		t.Fatal("private root savepoint pointer lost")
 	}
 	enginetest.SessionSQL(t, s, "ROLLBACK")

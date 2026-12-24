@@ -136,7 +136,7 @@ func TestAlterGeneratedExpressionConstraintRoots(t *testing.T) {
 			if !errors.As(err, &diagnostic) || diagnostic.Code != code {
 				t.Fatal("constraint rewrite accepted/incorrect failure", kind, err)
 			}
-			if e.Catalog.State != catalog || e.Catalog.State.Get(ref.Address) != old || e.Storage.Relations[ref.Address] != store || store.Generation != generation || store.Ends != ends || e.Storage.RowFrontier() != rowID || e.Storage.VersionFrontier() != versionID || e.Visibility.CommitSeq() != commit || scope.Owner.Catalog != nil || !reflect.DeepEqual(scope.Owner.Writes, writes) || !reflect.DeepEqual(scope.Owner.Deletes, deletes) {
+			if e.Catalog.State != catalog || e.Catalog.State.Get(ref.Address) != old || e.Storage.Relations[ref.Address] != store || store.Generation != generation || store.Ends != ends || e.Storage.RowFrontier() != rowID || e.Storage.VersionFrontier() != versionID || e.Visibility.CommitSeq() != commit || scope.Owner.Journal() != nil || !reflect.DeepEqual(scope.Owner.Writes, writes) || !reflect.DeepEqual(scope.Owner.Deletes, deletes) {
 				t.Fatal("constraint failure leaked private/installed roots/counters")
 			}
 			if len(e.Storage.IndexRoots) != len(roots) {

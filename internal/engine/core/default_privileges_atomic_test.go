@@ -147,7 +147,7 @@ func TestTransactionalPrivilegesCancellation(t *testing.T) {
 			} else {
 				err = f.apply(statement)
 			}
-			if !errors.Is(err, context.Canceled) || f.e.Catalog.State != committed || f.e.RoleStore.Published != roles || f.op.Session.Transactions.Catalog != nil {
+			if !errors.Is(err, context.Canceled) || f.e.Catalog.State != committed || f.e.RoleStore.Published != roles || f.op.Session.Transactions.Journal() != nil {
 				t.Fatal("cancellation installed catalog/roles/owner-journal state", err)
 			}
 		})
@@ -161,7 +161,7 @@ func TestTransactionalPrivilegesPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.grant(t, "tables", "select", nil)
-	changes := f.op.Session.Transactions.Catalog
+	changes := f.op.Session.Transactions.Journal()
 	if changes == nil {
 		t.Fatal("active directive has no journal")
 	}

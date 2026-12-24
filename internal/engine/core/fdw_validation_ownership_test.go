@@ -57,8 +57,8 @@ func TestFDWSQLValidatorJournalOwnership(t *testing.T) {
 					t.Fatal(err)
 				}
 				owner := scope.Owner
-				ownerJournal := owner.Catalog
-				if scope.Catalog != nil {
+				ownerJournal := owner.Journal()
+				if scope.StatementCatalog() != nil {
 					t.Fatal("fixture already admitted a statement journal")
 				}
 				// Gate establishes transaction ownership, not a query's identity
@@ -127,8 +127,8 @@ func TestFDWSQLValidatorJournalOwnership(t *testing.T) {
 					if scope.RowSecurity != rowSecurity {
 						t.Errorf("row_security: got %t, want %t", scope.RowSecurity, rowSecurity)
 					}
-					if scope.Owner != owner || owner.Catalog != ownerJournal || scope.Finished || scope.Completed {
-						t.Errorf("root ownership: owner=%p want=%p journal=%p want=%p finished=%t completed=%t", scope.Owner, owner, owner.Catalog, ownerJournal, scope.Finished, scope.Completed)
+					if scope.Owner != owner || owner.Journal() != ownerJournal || scope.Finished || scope.Completed {
+						t.Errorf("root ownership: owner=%p want=%p journal=%p want=%p finished=%t completed=%t", scope.Owner, owner, owner.Journal(), ownerJournal, scope.Finished, scope.Completed)
 					}
 					if t.Failed() {
 						t.FailNow()
@@ -162,12 +162,12 @@ func TestFDWSQLValidatorJournalOwnership(t *testing.T) {
 					return err
 				}
 				if populated {
-					scope.Catalog = ownerJournal.Clone()
+					scope.InstallCatalog(ownerJournal.Clone())
 				} else {
 					if err := invoke(accept); err != nil {
 						t.Fatal(err)
 					}
-					if scope.Catalog == nil || scope.Catalog == ownerJournal || scope.PendingCatalog() != scope.Catalog || core.OperationCatalog(op) != scope.Catalog {
+					if scope.StatementCatalog() == nil || scope.StatementCatalog() == ownerJournal || scope.PendingCatalog() != scope.StatementCatalog() || core.OperationCatalog(op) != scope.StatementCatalog() {
 						t.Fatal("nil admission did not establish statement-private ownership")
 					}
 				}
@@ -181,7 +181,7 @@ func TestFDWSQLValidatorJournalOwnership(t *testing.T) {
 				if _, err := e.PublishCatalogOperation(op, scope, prepared, core.PublishToken{Epoch: stage.Base.Epoch()}); err != nil {
 					t.Fatal(err)
 				}
-				journal := scope.Catalog
+				journal := scope.StatementCatalog()
 				storage := journal.Storage[relation.Address()]
 				key := ids.NameKey{ClassID: ids.RelationClassID, Namespace: relation.Namespace(), Name: relation.Name()}
 				originalName, nameRecorded := journal.Names[key]
@@ -199,8 +199,8 @@ func TestFDWSQLValidatorJournalOwnership(t *testing.T) {
 				}
 				assertJournal := func() {
 					t.Helper()
-					if scope.Catalog != journal || scope.PendingCatalog() != journal || core.OperationCatalog(op) != journal || journal == ownerJournal {
-						t.Fatalf("private journal ownership: scope=%p pending=%p operation=%p want=%p owner=%p", scope.Catalog, scope.PendingCatalog(), core.OperationCatalog(op), journal, ownerJournal)
+					if scope.StatementCatalog() != journal || scope.PendingCatalog() != journal || core.OperationCatalog(op) != journal || journal == ownerJournal {
+						t.Fatalf("private journal ownership: scope=%p pending=%p operation=%p want=%p owner=%p", scope.StatementCatalog(), scope.PendingCatalog(), core.OperationCatalog(op), journal, ownerJournal)
 					}
 					e.Mu.Lock()
 					private := e.PrivateCatalogLocked(journal)
@@ -267,7 +267,7 @@ func TestFDWSQLValidatorJournalOwnership(t *testing.T) {
 				if finishErr := scope.Finish(validationErr); !errors.Is(finishErr, validationErr) {
 					t.Fatal("root completion changed validator result", finishErr)
 				}
-				if !scope.Finished || owner.State != session.TxIdle || owner.Catalog != nil {
+				if !scope.Finished || owner.State != session.TxIdle || owner.Journal() != nil {
 					t.Fatal("root did not retire implicit journal ownership")
 				}
 				if got := settings.NestLevel; got != level {

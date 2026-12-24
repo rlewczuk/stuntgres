@@ -53,7 +53,7 @@ func TestDriverBatchDetachedPrincipalAuthority(t *testing.T) {
 				t.Fatal(err)
 			}
 			entry := core.EngineTwoPhaseRef(e).Lookup("batch_detached")
-			if entry == nil || entry.Catalog == nil || entry.Catalog.Roles == nil || owner.Authorization.State.CurrentUser != entry.Owner || owner.Authorization.State.SessionUser != original.SessionUser || owner.Transactions.Catalog != nil {
+			if entry == nil || entry.Catalog == nil || entry.Catalog.Roles == nil || owner.Authorization.State.CurrentUser != entry.Owner || owner.Authorization.State.SessionUser != original.SessionUser || owner.Transactions.Journal() != nil {
 				t.Fatal("prepared role authority was lost or retained by session")
 			}
 			op, err := owner.Acquire(context.Background())

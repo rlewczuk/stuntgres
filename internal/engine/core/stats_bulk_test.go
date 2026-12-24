@@ -60,7 +60,7 @@ func statsBulkLifecycle(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, err := scope.Execute(enginetest.Statement(t, "CREATE TABLE stats_bulk_direct AS SELECT id FROM stats_bulk_source"), 0, nil)
-			if err != nil || result.Count != 2 || !scope.Completed || scope.Catalog != nil {
+			if err != nil || result.Count != 2 || !scope.Completed || scope.StatementCatalog() != nil {
 				t.Fatal("statistics changed physical direct-publication route", result, err)
 			}
 			ref = enginetest.RoleTableRef(t, e, "stats_bulk_direct")

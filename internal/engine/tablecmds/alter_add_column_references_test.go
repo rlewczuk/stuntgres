@@ -146,7 +146,7 @@ func TestAlterAddColumnReferencesAdmission(t *testing.T) {
 		foreignKeyHeldMode(t, e, e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), parent.Address()), 0, scope.LockTicket, lock.ShareRowExclusive)
 	}
 	foreignKeyHeldMode(t, e, e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), old.Address()), 0, scope.LockTicket, lock.AccessExclusive)
-	candidate := scope.Catalog.Descriptors[old.Address()].(*catalog.Relation)
+	candidate := scope.StatementCatalog().Descriptors[old.Address()].(*catalog.Relation)
 	if len(candidate.Constraints.ForeignKeys) != 4 || candidate.Constraints.ForeignKeys[2].Index != candidate.Constraints.Unique[0].Index || len(old.Columns) != 2 || len(old.Constraints.ForeignKeys) != 0 {
 		t.Fatal("installation bypassed private completed keys", candidate)
 	}
@@ -190,7 +190,7 @@ func TestAlterAddColumnReferencesAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	pendingKeys := tablecmds.ForeignKeysOrZero(pending)
-	pendingCandidate := pending.Catalog.Descriptors[old.Address()].(*catalog.Relation)
+	pendingCandidate := pending.StatementCatalog().Descriptors[old.Address()].(*catalog.Relation)
 	if len(pendingKeys.AlterKeys) != 1 || len(pendingKeys.ValidationKeys) != 0 || pendingCandidate.Constraints.ForeignKeys[0].NotEnforced || pendingCandidate.Constraints.ForeignKeys[0].NotValid {
 		t.Fatal("MISC failed to consume inline ADD declaration", pendingKeys, pendingCandidate)
 	}
@@ -450,13 +450,13 @@ func TestAlterAddColumnReferencesUniquePublication(t *testing.T) {
 					_ = scope.Finish(err)
 					t.Fatal(err)
 				}
-				candidate := scope.Catalog.Descriptors[old.Address()].(*catalog.Relation)
+				candidate := scope.StatementCatalog().Descriptors[old.Address()].(*catalog.Relation)
 				if len(candidate.Constraints.Unique) != 2 || len(candidate.Constraints.ForeignKeys) != 1 {
 					t.Fatal("missing completed key/FK", candidate)
 				}
 				key, fk := candidate.Constraints.Unique[1], candidate.Constraints.ForeignKeys[0]
-				backing := scope.Catalog.Descriptors[key.Index].(*catalog.Relation)
-				privateRoot := index.JournalIndexesOrZero(scope.Catalog).UniqueRoots[key.Index]
+				backing := scope.StatementCatalog().Descriptors[key.Index].(*catalog.Relation)
+				privateRoot := index.JournalIndexesOrZero(scope.StatementCatalog()).UniqueRoots[key.Index]
 				if key.OID == 0 || fk.Index != key.Index || !slices.Equal(fk.Referenced, key.Attributes) || backing.SQLIndex.Parent != old.Address() || backing.SQLIndex.Constraint == nil || backing.SQLIndex.Constraint.OID != key.OID || backing.SQLIndex.Keys[0].Attribute != key.Attributes[0] || privateRoot == nil {
 					t.Fatal("self FK did not select actual staged UNIQUE provider/root", key, fk, backing)
 				}

@@ -47,7 +47,7 @@ func TestStatisticsNDistinctJournal(t *testing.T) {
 			enginetest.SessionSQL(t, s, "INSERT INTO nd_owner VALUES(3,3,3)")
 			enginetest.SessionSQL(t, s, "BEGIN")
 			enginetest.SessionSQL(t, s, "ANALYZE nd_owner(a,b)")
-			first := s.Transactions.Catalog
+			first := s.Transactions.Journal()
 			selected := first.Statistics[ref.Address].Extended[a]
 			if selected == nil || selected.Items[0].Value != 3 || len(first.Statistics[ref.Address].Extended) != 1 || enginetest.AnalyzeFacts(e, ref.Address) != baseline {
 				t.Fatal("selected extended delta leaked or missing")
@@ -58,11 +58,11 @@ func TestStatisticsNDistinctJournal(t *testing.T) {
 			}
 			enginetest.SessionSQL(t, s, "SAVEPOINT nd_mark")
 			enginetest.SessionSQL(t, s, "ANALYZE nd_owner(a,c)")
-			if len(s.Transactions.Catalog.Statistics[ref.Address].Extended) != 2 || len(first.Statistics[ref.Address].Extended) != 1 {
+			if len(s.Transactions.Journal().Statistics[ref.Address].Extended) != 2 || len(first.Statistics[ref.Address].Extended) != 1 {
 				t.Fatal("merge mutated old delta")
 			}
 			enginetest.SessionSQL(t, s, "ROLLBACK TO nd_mark")
-			if s.Transactions.Catalog.Statistics[ref.Address].Extended[a] != selected || len(s.Transactions.Catalog.Statistics[ref.Address].Extended) != 1 {
+			if s.Transactions.Journal().Statistics[ref.Address].Extended[a] != selected || len(s.Transactions.Journal().Statistics[ref.Address].Extended) != 1 {
 				t.Fatal("savepoint lost backing")
 			}
 			enginetest.SessionSQL(t, peer, "ANALYZE nd_owner(a,c)")

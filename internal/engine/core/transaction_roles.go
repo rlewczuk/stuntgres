@@ -25,7 +25,7 @@ func (e *Engine) OperationRolesLocked(op *session.Operation) *access.RoleRecord 
 
 func (e *Engine) sessionRolesLocked(session *session.Session) *access.RoleRecord {
 	if session != nil && session.Transactions != nil {
-		if c := session.Transactions.Catalog; c != nil && c.Roles != nil {
+		if c := session.Transactions.Journal(); c != nil && c.Roles != nil {
 			return c.Roles
 		}
 	}
@@ -69,11 +69,7 @@ func InstallOperationRolesLocked(e *Engine, op *session.Operation, next *access.
 		c.RolesBase = e.OperationRolesLocked(op)
 	}
 	c.Roles = next
-	if scope := ActiveScopeOfLease(op.Lease); scope.UsesCatalogOverlay() {
-		scope.Catalog = c
-	} else {
-		op.Session.Transactions.Catalog = c
-	}
+	installOperationCatalog(op, c)
 	return nil
 }
 
@@ -159,7 +155,7 @@ func (e *Engine) refreshOperationRolesLocked(op *session.Operation) error {
 		}
 		revision := e.RoleStore.Published.Revision + (current.Roles.Revision - current.RolesBase.Revision)
 		next := materializeGraphUnchangedRoles(e.RoleStore.Published, current.RolesBase, current.Roles, settings, revision)
-		installOperationCatalog(op, current.RebaseRoles(next, e.RoleStore.Published))
+		e.rebaseOperationRolesLocked(op, next)
 		return nil
 	}
 	next, err := e.mergedJournalRolesLocked(op.Context(), current)
@@ -167,7 +163,7 @@ func (e *Engine) refreshOperationRolesLocked(op *session.Operation) error {
 		return err
 	}
 	e.RoleStore.AdvanceRevisionFrontierLocked(next.Revision)
-	installOperationCatalog(op, current.RebaseRoles(next, e.RoleStore.Published))
+	e.rebaseOperationRolesLocked(op, next)
 	return nil
 }
 

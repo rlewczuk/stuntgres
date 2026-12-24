@@ -72,9 +72,9 @@ func compoundExtensionPresentationProof(t *testing.T) {
 			writes := session.Transactions.Writes[idx.SQLIndex.Parent]
 			enginetest.SessionSQL(t, session, "ALTER EXTENSION btree_gin SET SCHEMA compound_cohort_dest")
 			e.Mu.Lock()
-			privateView := e.PrivateCatalogLocked(session.Transactions.Catalog)
+			privateView := e.PrivateCatalogLocked(session.Transactions.Journal())
 			privateIndex := privateView.MustRelation(idx.Address())
-			privateRoot := index.EffectiveRoot(e.Storage.IndexRoots, session.Transactions.Catalog, idx.Address())
+			privateRoot := index.EffectiveRoot(e.Storage.IndexRoots, session.Transactions.Journal(), idx.Address())
 			e.Mu.Unlock()
 			compoundSharedPresentation(t, original, privateRoot)
 			for column := range 4 {

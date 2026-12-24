@@ -88,7 +88,7 @@ func TestSepgsqlSimulationSharedLabels(t *testing.T) {
 	// genuine private catalog journal without locking the database for relabel.
 	const schema = "sepgsql_shared_private"
 	enginetest.SessionSQL(t, stale, "CREATE SCHEMA "+schema)
-	journal := stale.Transactions.Catalog
+	journal := stale.Transactions.Journal()
 	if journal == nil {
 		t.Fatal("schema creation did not retain a real private catalog journal")
 	}
@@ -159,7 +159,7 @@ func TestSepgsqlSimulationSharedLabels(t *testing.T) {
 	}
 	checkCommitted()
 	enginetest.SessionSQL(t, stale, "ROLLBACK")
-	if stale.TransactionState() != session.TxIdle || stale.Transactions.Catalog != nil {
+	if stale.TransactionState() != session.TxIdle || stale.Transactions.Journal() != nil {
 		t.Fatal("rollback retained the rejected transaction's private catalog")
 	}
 	checkCommitted()

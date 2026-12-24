@@ -46,7 +46,7 @@ func TestExtensionCommandNoopPredecessor(t *testing.T) {
 		t.Fatal(err)
 	}
 	scope.CompleteUtility()
-	if scope.Completed || scope.Catalog == nil || scope.CatalogAuthority == nil || len(command.Commands) != 0 || e.PrivateCatalogLocked(scope.PendingCatalog()).Get(address) != old {
+	if scope.Completed || scope.StatementCatalog() == nil || scope.CatalogAuthority == nil || len(command.Commands) != 0 || e.PrivateCatalogLocked(scope.PendingCatalog()).Get(address) != old {
 		t.Fatal("same-target command lost admission or minted a receipt")
 	}
 	if err := scope.FinishEventCommand(nil, nil); err != nil {

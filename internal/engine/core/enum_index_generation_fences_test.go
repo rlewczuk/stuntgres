@@ -135,7 +135,7 @@ func TestEnumIndexLayoutGenerationCaptureFences(t *testing.T) {
 			if !errors.Is(err, ids.ErrCatalogReplaced) || captures != nil {
 				t.Fatal("substituted source acquired layout authority", captures, err)
 			}
-			if !reflect.DeepEqual(in.Changes.Clone(), journalBefore) || s.Transactions.Catalog != target.journal || e.Visibility.CommitSeq() != frontier || e.Storage.RowFrontier() != row || e.Storage.VersionFrontier() != version {
+			if !reflect.DeepEqual(in.Changes.Clone(), journalBefore) || s.Transactions.Journal() != target.journal || e.Visibility.CommitSeq() != frontier || e.Storage.RowFrontier() != row || e.Storage.VersionFrontier() != version {
 				t.Fatal("rejected capture mutated destination, journal or physical frontiers")
 			}
 			indexMaintenanceUnchanged(t, e, published)

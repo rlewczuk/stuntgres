@@ -66,13 +66,13 @@ func TestEventTriggerJournalBoundary(t *testing.T) {
 			if _, err := scope.Execute(enginetest.Statement(t, "CREATE VIEW et_boundary_view AS SELECT id FROM et_boundary_source"), 0, nil); err != nil {
 				t.Fatal(err)
 			}
-			if scope.Catalog == nil || scope.Completed || scope.EventCommand != nil || e.Catalog.State != before || store.Generation != generation || e.Visibility.CommitSeq() != frontier || len(store.Versions) != 0 {
+			if scope.StatementCatalog() == nil || scope.Completed || scope.EventCommand != nil || e.Catalog.State != before || store.Generation != generation || e.Visibility.CommitSeq() != frontier || len(store.Versions) != 0 {
 				t.Fatal("eligible utility escaped genuine private Finish ownership")
 			}
-			if e.RoleStore.Published != rolesBefore || scope.Catalog.Roles == nil || scope.Catalog.Roles.Root.Read(actor.Authorization.State.CurrentUser).LookupRef("et_boundary_transient").ID() == 0 {
+			if e.RoleStore.Published != rolesBefore || scope.StatementCatalog().Roles == nil || scope.StatementCatalog().Roles.Root.Read(actor.Authorization.State.CurrentUser).LookupRef("et_boundary_transient").ID() == 0 {
 				t.Fatal("callback shared-role effects escaped or were hidden from private authority")
 			}
-			private := e.PrivateCatalogLocked(scope.Catalog)
+			private := e.PrivateCatalogLocked(scope.StatementCatalog())
 			for _, name := range []string{"et_boundary_source", "et_boundary_view"} {
 				key := ids.NameKey{ClassID: ids.RelationClassID, Namespace: before.MustRelation(audit.Address).Namespace(), Name: name}
 				if private.NameAddress(key) == (ids.ObjectAddress{}) || before.NameAddress(key) != (ids.ObjectAddress{}) {
@@ -110,7 +110,7 @@ func TestEventTriggerJournalBoundary(t *testing.T) {
 			if err := scope.Finish(failure); err != failure {
 				t.Fatal("Finish lost primary failure", err)
 			}
-			if core.ActiveScopeOfLease(op.Lease) != nil || core.OperationCatalog(op) != op.Session.Transactions.Catalog {
+			if core.ActiveScopeOfLease(op.Lease) != nil || core.OperationCatalog(op) != op.Session.Transactions.Journal() {
 				t.Fatal("finished lease remained live catalog authority")
 			}
 			e.Mu.Lock()
@@ -318,7 +318,7 @@ func eventTriggerRefreshIsolation(t *testing.T) {
 				t.Fatal(q, err)
 			}
 			outer := scope.MaterializedSlot
-			if outer == nil || !outer.Refresh || len(outer.Sources) == 0 || scope.Catalog == nil || e.Catalog.State != before || len(scope.Stage.Rows[audit.Address]) != 2 {
+			if outer == nil || !outer.Refresh || len(outer.Sources) == 0 || scope.StatementCatalog() == nil || e.Catalog.State != before || len(scope.Stage.Rows[audit.Address]) != 2 {
 				t.Fatal("refresh lost its own source scope or private callback effects")
 			}
 			restore := scope.ActivateSQLRoutine(nil, e.CatalogRead())
@@ -383,10 +383,10 @@ func TestEventTriggerNoMatchingBoundary(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.name == "other_tag" {
-				if scope.EventCommand == nil || !scope.EventCommand.CollectDDL || scope.EventCommand.Commands != nil || scope.Catalog != nil {
+				if scope.EventCommand == nil || !scope.EventCommand.CollectDDL || scope.EventCommand.Commands != nil || scope.StatementCatalog() != nil {
 					t.Fatal("unmatched enabled inventory must install empty scratch without a catalog journal")
 				}
-			} else if scope.EventCommand != nil || scope.Catalog != nil {
+			} else if scope.EventCommand != nil || scope.StatementCatalog() != nil {
 				t.Fatal("absent or disabled inventory allocated lexical state")
 			}
 			if err := scope.FinishEventCommand(previous, nil); err != nil {
@@ -395,7 +395,7 @@ func TestEventTriggerNoMatchingBoundary(t *testing.T) {
 			if _, err := scope.Execute(enginetest.Statement(t, "CREATE TABLE et_unmatched_table(v integer)"), 0, nil); err != nil {
 				t.Fatal(err)
 			}
-			if scope.Catalog != nil || scope.EventCommand != nil || !scope.Completed || len(scope.Stage.Rows) != 0 {
+			if scope.StatementCatalog() != nil || scope.EventCommand != nil || !scope.Completed || len(scope.Stage.Rows) != 0 {
 				t.Fatal("empty/nonmatching index changed ordinary utility ownership")
 			}
 			if err := scope.Finish(nil); err != nil {

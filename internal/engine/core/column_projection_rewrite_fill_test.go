@@ -136,8 +136,8 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 						t.Helper()
 						scope := start()
 						e.Mu.Lock()
-						base := e.PrivateCatalogLocked(txOwner.Catalog)
-						original := e.PrivateStorageLocked(txOwner.Catalog, address)
+						base := e.PrivateCatalogLocked(txOwner.Journal())
+						original := e.PrivateStorageLocked(txOwner.Journal(), address)
 						auth, err := e.AuthorizationLocked(op)
 						if err != nil {
 							e.Mu.Unlock()
@@ -163,7 +163,7 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 						}
 						publish(scope, stage)
 						assertPrivate()
-						if txOwner.Catalog.Storage[address].Shape.Replacement != replacement {
+						if txOwner.Journal().Storage[address].Shape.Replacement != replacement {
 							t.Fatal("publication lost the exact replacement heap")
 						}
 					}
@@ -185,18 +185,18 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 					}
 					withLatency := clone(d)
 					latency := add(withLatency, "latency", int8)
-					original := txOwner.Catalog.Storage[address].Shape.Replacement
+					original := txOwner.Journal().Storage[address].Shape.Replacement
 					alter(withLatency, original, false, false, map[int32]sqltype.Value{latency: minusOne})
 
 					// Retain independently saved map and snapshot backing, as well as
 					// the journal and an actual savepoint that shares those roots.
 					txOwner.Mu.Lock()
-					prior := txOwner.Catalog.Clone()
+					prior := txOwner.Journal().Clone()
 					priorShape := prior.Storage[address]
 					priorShape.Snapshot = slices.Clone(txOwner.Writes[address])
 					priorShape.HasSnapshot = true
 					prior.Storage[address] = priorShape
-					txOwner.Catalog = prior
+					txOwner.InstallJournal(prior)
 					mark := core.CaptureSavepoint(txOwner, "before_rewrite")
 					txOwner.Mu.Unlock()
 					savedFills, savedSnapshot := priorShape.Shape.Fills, priorShape.Snapshot
@@ -207,7 +207,7 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 					assertEarlier := func() {
 						t.Helper()
 						shape := prior.Storage[address]
-						if mark.Catalog != prior || shape.Shape.Replacement != original || !shape.HasSnapshot || shape.Shape.Rewritten || !reflect.DeepEqual(shape.Snapshot, snapshotCopy) || !reflect.DeepEqual(savedSnapshot, snapshotCopy) {
+						if mark.Journal() != prior || shape.Shape.Replacement != original || !shape.HasSnapshot || shape.Shape.Rewritten || !reflect.DeepEqual(shape.Snapshot, snapshotCopy) || !reflect.DeepEqual(savedSnapshot, snapshotCopy) {
 							t.Fatal("rewrite mutated an earlier journal/savepoint/snapshot")
 						}
 						if len(savedFills) != 1 || savedFills[latency].Type() != int8.Type || !reflect.DeepEqual(savedFills, shape.Shape.Fills) {
@@ -236,7 +236,7 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 					alter(next, replacement, true, true, materializedFills)
 					assertRetired := func() {
 						t.Helper()
-						shape := txOwner.Catalog.Storage[address]
+						shape := txOwner.Journal().Storage[address]
 						if shape.Shape.Fills != nil || !shape.Shape.Rewritten || shape.HasSnapshot || shape.Snapshot != nil || len(txOwner.Writes[address]) != 0 {
 							t.Fatal("rewrite retained fills, snapshot or consumed private rows", shape)
 						}
@@ -257,7 +257,7 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 						projected.Versions[i].Values = append(slices.Clone(replacement.Versions[i].Values), nine)
 					}
 					alter(withTail, &projected, false, true, map[int32]sqltype.Value{tail: nine})
-					addedJournal := txOwner.Catalog
+					addedJournal := txOwner.Journal()
 					addedShape := addedJournal.Storage[address]
 					freshFills := addedShape.Shape.Fills
 					if !addedShape.Shape.Rewritten || len(freshFills) != 1 || freshFills[tail].Type() != int4.Type {
@@ -318,7 +318,7 @@ func TestCatalogOverlayRewriteAddedColumnFills(t *testing.T) {
 							e.Locks.Restore(scope.LockTicket, mark.Locks)
 						}
 						assertEarlier()
-						restored := txOwner.Catalog.Storage[address]
+						restored := txOwner.Journal().Storage[address]
 						if restored.Relation != withLatency || restored.Shape.Replacement != original || !restored.HasSnapshot || !reflect.DeepEqual(restored.Shape.Fills, savedFills) || !reflect.DeepEqual(restored.Snapshot, snapshotCopy) || !reflect.DeepEqual(txOwner.Writes[address], snapshotCopy) {
 							t.Fatal("savepoint failed to restore predecessor catalog and private rows")
 						}

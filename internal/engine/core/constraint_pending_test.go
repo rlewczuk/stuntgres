@@ -115,7 +115,7 @@ func TestConstraintPendingDiscardCloseOwnership(t *testing.T) {
 		t.Fatal("CLOSE ownership suppressed pending safety or retained cursor fence", err)
 	}
 	after := core.OwnerExtensionConstraintModes(core.OwnerExtensionOrZero(actor.Transactions))
-	if scope.Catalog != nil || scope.ProjectedRoots || e.Catalog.State != before || cursor.Root == nil || len(after.Events) != 1 || after.Events[0].UserTrigger != payload || &after.Events[0] != &modes.Events[0] {
+	if scope.StatementCatalog() != nil || scope.ProjectedRoots || e.Catalog.State != before || cursor.Root == nil || len(after.Events) != 1 || after.Events[0].UserTrigger != payload || &after.Events[0] != &modes.Events[0] {
 		t.Fatal("failed CLOSE-composed retirement consumed or installed effects")
 	}
 }

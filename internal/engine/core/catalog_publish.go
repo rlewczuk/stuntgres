@@ -62,7 +62,7 @@ func (s *StatementScope) ReleaseReplacementRead() {
 // UsesCatalogOverlay reports whether catalog publication belongs to this
 // statement's pending journal, including the first write in a routine body.
 func (s *StatementScope) UsesCatalogOverlay() bool {
-	return s != nil && (s.Owner.State == session.TxActive || s.EventCommand != nil && s.EventCommand.holdsEffects || s.Catalog != nil || s.invocation.depth != 0)
+	return s != nil && (s.Owner.State == session.TxActive || s.EventCommand != nil && s.EventCommand.holdsEffects || s.StatementCatalog() != nil || s.invocation.depth != 0)
 }
 
 type catalogPublicationMode uint8
@@ -103,7 +103,7 @@ func (e *Engine) PublishConcurrentDropIndexPhase(scope *StatementScope, stage *C
 	}
 	t := scope.Owner
 	t.Mu.Lock()
-	standalone := scope.ownsStandaloneConcurrentDropLocked() && t.Catalog == nil && len(t.Writes) == 0 && len(t.Deletes) == 0
+	standalone := scope.ownsStandaloneConcurrentDropLocked() && t.Journal() == nil && len(t.Writes) == 0 && len(t.Deletes) == 0
 	t.Mu.Unlock()
 	if !standalone || !scope.cleanConcurrentDropJournal() {
 		return fmt.Errorf("stuntgres: concurrent drop publication requires a standalone statement without pending writes")
@@ -133,7 +133,7 @@ func (s *StatementScope) cleanConcurrentDropJournal() bool {
 	}
 	// A matching start trigger needs its overlay even if it only read. Its
 	// cached catalog is not an effect and remains in use by final callbacks.
-	c := s.Catalog
+	c := s.StatementCatalog()
 	return c == nil || s.EventCommand != nil && s.EventCommand.holdsEffects &&
 		!journalChangesCatalog(c) && !c.ParameterWritten && len(c.SecurityLabels.Current) == 0 &&
 		len(c.Generators) == 0 && len(c.DiscardedHeaps) == 0 && len(c.Dependencies) == 0 &&
@@ -158,7 +158,7 @@ func (e *Engine) publishCatalogOperation(op *session.Operation, scope *Statement
 	switch {
 	case mode == catalogPublishStandalonePhase:
 		if scope == nil || scope.Owner.State != session.TxImplicit || scope.InOutsideBlockUtilityBlock() ||
-			scope.UsesCatalogOverlay() || scope.Owner.Catalog != nil {
+			scope.UsesCatalogOverlay() || scope.Owner.Journal() != nil {
 			return ChangeSet{}, fmt.Errorf("stuntgres: concurrent utility phase requires a standalone statement without a catalog overlay")
 		}
 	case mode == catalogPublishConcurrentDropPhase:
@@ -166,7 +166,7 @@ func (e *Engine) publishCatalogOperation(op *session.Operation, scope *Statement
 		// Bypass retaining this phase only; final deletion uses ordinary publication.
 	case op != nil &&
 		op.Session.Transactions.RetainsTransaction() &&
-		(scope == nil || (scope.EventCommand == nil || !scope.EventCommand.holdsEffects) && scope.Catalog == nil && scope.invocation.depth == 0):
+		(scope == nil || (scope.EventCommand == nil || !scope.EventCommand.holdsEffects) && scope.StatementCatalog() == nil && scope.invocation.depth == 0):
 		return e.stageMessageCatalog(op, p, token)
 	case scope.UsesCatalogOverlay():
 		defer scope.ReleaseReplacementRead()
@@ -176,11 +176,7 @@ func (e *Engine) publishCatalogOperation(op *session.Operation, scope *Statement
 		if token.Epoch != p.epoch {
 			return ChangeSet{}, ids.ErrCatalogReplaced
 		}
-		prior := scope.Catalog
-		if prior == nil {
-			prior = scope.Owner.Catalog
-		}
-		if err := e.StageCatalogOverlay(scope, p.stage, prior.Clone()); err != nil {
+		if err := e.StageCatalogOverlay(scope, p.stage, scope.PendingCatalog().Clone()); err != nil {
 			return ChangeSet{}, err
 		}
 		return catalogStageChanges(p.stage), nil

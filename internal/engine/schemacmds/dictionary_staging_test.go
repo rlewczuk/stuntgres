@@ -32,7 +32,7 @@ func TestDictionaryStagingTemporaryAuthority(t *testing.T) {
 			op, done := enginetest.RoleOperation(t, e, "postgres")
 			defer done()
 			before := e.CatalogRead()
-			journal := op.Session.Transactions.Catalog.Clone()
+			journal := op.Session.Transactions.Journal().Clone()
 			stmt := enginetest.Statement(t, "CREATE TEXT SEARCH DICTIONARY pg_temp.dictionary_candidate (TEMPLATE=pg_catalog.simple,accept=false)")
 			var stage *core.CatalogStage
 			var preparedNamespace catalog.Descriptor
@@ -84,7 +84,7 @@ func TestDictionaryStagingTemporaryAuthority(t *testing.T) {
 			if stage.Base.State() != e.CatalogRead().State() || (!recapture && e.CatalogRead().State() != before.State()) {
 				t.Fatal("completion did not retain the current publication predecessor")
 			}
-			if op.Session.TemporaryNamespace != (ids.ObjectAddress{}) || !reflect.DeepEqual(op.Session.Transactions.Catalog.Clone(), journal) {
+			if op.Session.TemporaryNamespace != (ids.ObjectAddress{}) || !reflect.DeepEqual(op.Session.Transactions.Journal().Clone(), journal) {
 				t.Fatal("detached staging published session TEMP authority or journal")
 			}
 			view := e.StageRead(stage)

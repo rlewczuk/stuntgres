@@ -128,7 +128,7 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 	e.Catalog.State = latest
 	owner := &session.TransactionOwner{
 		TransactionModes:   session.TransactionModes{Isolation: session.RepeatableRead},
-		TransactionEffects: session.TransactionEffects{Catalog: session.NewJournal()},
+		TransactionEffects: session.EffectsWithJournal(session.NewJournal()),
 	}
 	ownerExtensionOf(owner).largeObjectBase = base
 	scope := &StatementScope{Owner: owner}
@@ -137,7 +137,7 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 	if frozen != old || descriptorTestPage(frozen.Content) != descriptorTestPage(old.Content) {
 		t.Fatal("stable opening copied or selected latest committed backing")
 	}
-	if e.PrivateCatalogLocked(owner.Catalog).Get(a) != &peer {
+	if e.PrivateCatalogLocked(owner.Journal()).Get(a) != &peer {
 		t.Fatal("WRITE current view lost latest commit")
 	}
 	own := *old
@@ -146,7 +146,7 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.CatalogChangeLocked(owner.Catalog, a, &own)
+	e.CatalogChangeLocked(owner.Journal(), a, &own)
 	if scope.largeObjectOpening.Get(a) != old {
 		t.Fatal("active frontier saw sibling mutation")
 	}
@@ -191,7 +191,7 @@ func TestLargeObjectDescriptorSnapshots(t *testing.T) {
 			journal := session.NewJournal()
 			owner := &session.TransactionOwner{
 				TransactionModes:   session.TransactionModes{Isolation: isolation},
-				TransactionEffects: session.TransactionEffects{Catalog: journal},
+				TransactionEffects: session.EffectsWithJournal(journal),
 			}
 			ownerExtensionOf(owner).largeObjectBase = base
 			outer := catalog.NewRead(&e.Catalog.Owner, base)
@@ -266,7 +266,7 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 	e.Catalog.State.SetDescriptor(a, old)
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	owner := &session.TransactionOwner{TransactionEffects: session.TransactionEffects{Catalog: session.NewJournal()}}
+	owner := &session.TransactionOwner{TransactionEffects: session.EffectsWithJournal(session.NewJournal())}
 	backend := &session.Session{Transactions: owner, Host: (*sessionHost)(e)}
 	op := &session.Operation{Session: backend}
 	scope := &StatementScope{Op: op, Owner: owner}
@@ -279,20 +279,20 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mark, ordinal := owner.Catalog, table.ordinal
+	mark, ordinal := owner.Journal(), table.ordinal
 	call := func(name string, fd int32, length int64) (functions.LargeObjectResult, error) {
 		return scope.largeObjectDescriptorLocked(functions.LargeObjectRequest{Name: name, Descriptor: fd, Length: length})
 	}
 	assertFailure := func(name string, fd int32, length int64, code, message string) {
 		t.Helper()
-		candidate, revision, cursor := scope.Catalog, e.Catalog.NextRevision(), table.slots[write].offset
+		candidate, revision, cursor := scope.StatementCatalog(), e.Catalog.NextRevision(), table.slots[write].offset
 		out, err := call(name, fd, length)
 		var d *sqlstate.Error
 		if !errors.As(err, &d) || d.Code != code || d.Message != message {
 			t.Fatal("truncate diagnostic", err)
 		}
 		if out != (functions.LargeObjectResult{}) ||
-			scope.Catalog != candidate ||
+			scope.StatementCatalog() != candidate ||
 			e.Catalog.NextRevision() != revision ||
 			table.slots[write].offset != cursor ||
 			e.Catalog.State.Get(a) != old {
@@ -310,11 +310,11 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 		if err != nil || out.Integer != 0 {
 			t.Fatal("truncate result", out, err)
 		}
-		changed, ok := scope.Catalog.Descriptors[a].(*catalog.LargeObject)
+		changed, ok := scope.StatementCatalog().Descriptors[a].(*catalog.LargeObject)
 		if !ok || changed == old || changed.Revision() <= old.Revision() || descriptorTestPage(changed.Content) == descriptorTestPage(old.Content) {
 			t.Fatal("replacement did not own new descriptor/endpoint/revision")
 		}
-		if scope.Catalog == mark || len(mark.Descriptors) != 0 || scope.Catalog.Originals[a] != old || e.Catalog.State.Get(a) != old {
+		if scope.StatementCatalog() == mark || len(mark.Descriptors) != 0 || scope.StatementCatalog().Originals[a] != old || e.Catalog.State.Get(a) != old {
 			t.Fatal("candidate mutated owner journal or committed catalog")
 		}
 		if got, err := changed.Content.Read(0, -1); err != nil || got != "ab" {
@@ -330,8 +330,8 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 		}
 		// Savepoint marks retain journals and opening ordinals, not cursors.
 		table.slots[write].offset++
-		scope.Catalog = nil
-		owner.Catalog = mark
+		scope.InstallCatalog(nil)
+		owner.InstallJournal(mark)
 		table.rollback(ordinal)
 		if e.PrivateCatalogLocked(scope.PendingCatalog()).Get(a) != old || table.slots[write].offset != (1<<33)+1 {
 			t.Fatal("rollback lost old descriptor or rewound cursor")
@@ -342,7 +342,7 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 	if err != nil || out.Integer != 0 || table.slots[write].offset != 1<<33 {
 		t.Fatal("large truncate changed cursor", out, err)
 	}
-	huge := scope.Catalog.Descriptors[a].(*catalog.LargeObject)
+	huge := scope.StatementCatalog().Descriptors[a].(*catalog.LargeObject)
 	chunks := 0
 	huge.Content.Chunks(func(offset int64, data []byte) bool {
 		chunks++
@@ -355,21 +355,21 @@ func TestLargeObjectDescriptorTruncate(t *testing.T) {
 		t.Fatal("extension copied lower payload or materialized gap")
 	}
 	// A failed statement discards its candidate without publishing it.
-	scope.Catalog = nil
+	scope.InstallCatalog(nil)
 	if e.PrivateCatalogLocked(scope.PendingCatalog()).Get(a) != old || e.Catalog.State.Get(a) != old {
 		t.Fatal("failed statement retained private bytes")
 	}
 	e.Catalog.InstallRevisionFrontierLocked(ids.DefinitionRevision(math.MaxUint64))
 	if _, err := call("lo_truncate64", write, 1); err == nil ||
 		err.Error() != "stuntgres: catalog definition revision exhausted" ||
-		scope.Catalog != nil ||
+		scope.StatementCatalog() != nil ||
 		table.slots[write].offset != 1<<33 ||
 		len(mark.Descriptors) != 0 {
 		t.Fatal("failed revision reservation published", err)
 	}
 	// Reject a foreign transaction owner before changing any resource.
 	scope.TxRef = e.Catalog.Domain.Tx(ids.SessionToken{}, 1, 1, nil, 0)
-	if _, err := call("lo_truncate64", write, 1); !errors.Is(err, ids.ErrCatalogReplaced) || scope.Catalog != nil || table.slots[write].offset != 1<<33 {
+	if _, err := call("lo_truncate64", write, 1); !errors.Is(err, ids.ErrCatalogReplaced) || scope.StatementCatalog() != nil || table.slots[write].offset != 1<<33 {
 		t.Fatal("foreign owner changed descriptor", err)
 	}
 }
@@ -382,7 +382,7 @@ func TestLargeObjectSeekDescriptorState(t *testing.T) {
 	e.Catalog.State.SetDescriptor(a, old)
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	owner := &session.TransactionOwner{TransactionEffects: session.TransactionEffects{Catalog: session.NewJournal()}}
+	owner := &session.TransactionOwner{TransactionEffects: session.EffectsWithJournal(session.NewJournal())}
 	backend := &session.Session{Transactions: owner, Host: (*sessionHost)(e)}
 	scope := &StatementScope{Op: &session.Operation{Session: backend}, Owner: owner}
 	table := &ownerExtensionOf(owner).largeObjects
@@ -394,14 +394,14 @@ func TestLargeObjectSeekDescriptorState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	journal, revision, page := owner.Catalog, e.Catalog.NextRevision(), descriptorTestPage(old.Content)
+	journal, revision, page := owner.Journal(), e.Catalog.NextRevision(), descriptorTestPage(old.Content)
 	call := func(name string, fd int32, offset int64, whence int32) (functions.LargeObjectResult, error) {
 		return scope.largeObjectDescriptorLocked(functions.LargeObjectRequest{Name: name, Descriptor: fd, Offset: offset, Whence: whence})
 	}
 	assertUnpublished := func() {
 		t.Helper()
-		if scope.Catalog != nil ||
-			owner.Catalog != journal ||
+		if scope.StatementCatalog() != nil ||
+			owner.Journal() != journal ||
 			len(journal.Descriptors) != 0 ||
 			e.Catalog.NextRevision() != revision ||
 			descriptorTestPage(old.Content) != page ||
@@ -480,7 +480,7 @@ func TestLargeObjectSeekDescriptorState(t *testing.T) {
 	own.Content = descriptorTestValue(t, "abc")
 	e.CatalogChangeLocked(journal, a, &own)
 	out, err := call("lo_lseek64", write, 0, 2)
-	if err != nil || out.Position != 3 || scope.Catalog != nil || journal.Descriptors[a] != &own || e.Catalog.NextRevision() != revision {
+	if err != nil || out.Position != 3 || scope.StatementCatalog() != nil || journal.Descriptors[a] != &own || e.Catalog.NextRevision() != revision {
 		t.Fatal("END ignored or published own journal", out, err)
 	}
 	out, err = call("lo_lseek64", read, 0, 2)

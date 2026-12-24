@@ -77,7 +77,7 @@ func TestTransactionalSchemaPublication(t *testing.T) {
 			scope.Owner.Mu.Lock()
 			mark := core.CaptureSavepoint(scope.Owner, "private_stage")
 			scope.Owner.Mu.Unlock()
-			oldRoot := mark.Catalog
+			oldRoot := mark.Journal()
 			stage, d := transactionalSchemaUnitStage(t, e, op, "publication_private", ref, 7)
 			prepared, err := e.ValidateCatalogStage(op.Context(), stage)
 			if err != nil {
@@ -142,10 +142,10 @@ func TestTransactionalSchemaPublication(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.Mu.Lock()
-			private := e.PrivateCatalogLocked(scope.Owner.Catalog)
+			private := e.PrivateCatalogLocked(scope.Owner.Journal())
 			old := e.PrivateCatalogLocked(oldRoot)
 			stagePrivate := e.StageCatalogBaseLocked(stage)
-			privateStore := e.PrivateStorageLocked(scope.Owner.Catalog, d.Address())
+			privateStore := e.PrivateStorageLocked(scope.Owner.Journal(), d.Address())
 			stageStore := e.StageStorageLocked(stage, d.Address())
 			e.Mu.Unlock()
 			if private.Get(d.Address()) != d || old.Get(d.Address()) != nil || before.Get(d.Address()) != nil {
@@ -162,7 +162,7 @@ func TestTransactionalSchemaPublication(t *testing.T) {
 					e.Locks.Restore(scope.LockTicket, mark.Locks)
 				}
 				e.Mu.Lock()
-				restored := e.PrivateCatalogLocked(scope.Owner.Catalog)
+				restored := e.PrivateCatalogLocked(scope.Owner.Journal())
 				e.Mu.Unlock()
 				if restored.Get(d.Address()) != nil || len(scope.Owner.Writes[d.Address()]) != 0 {
 					t.Fatal("savepoint retained private descriptor/rows")

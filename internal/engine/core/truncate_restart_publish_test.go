@@ -52,7 +52,7 @@ func TestTruncateRestartGeneration(t *testing.T) {
 			oldPD, oldQD := e.Catalog.State.MustRelation(ps.Address), e.Catalog.State.MustRelation(qs.Address)
 			frontier := e.Visibility.CommitSeq()
 			scope := truncateRestartUnitStage(t, e, s, "p", "q", "p")
-			if len(core.ScopeTruncateOrZero(scope).Sequences) != 2 || len(scope.Catalog.Generators) != 2 {
+			if len(core.ScopeTruncateOrZero(scope).Sequences) != 2 || len(scope.StatementCatalog().Generators) != 2 {
 				t.Fatal("owned sequences not deduplicated")
 			}
 			for _, test := range []struct {
@@ -61,12 +61,12 @@ func TestTruncateRestartGeneration(t *testing.T) {
 				d     *catalog.Relation
 				start int64
 			}{{ps, oldPS, oldPD, 1}, {qs, oldQS, oldQD, 44}} {
-				replacement := scope.Catalog.Generators[test.ref.Address]
-				d := scope.Catalog.Descriptors[test.ref.Address].(*catalog.Relation)
+				replacement := scope.StatementCatalog().Generators[test.ref.Address]
+				d := scope.StatementCatalog().Descriptors[test.ref.Address].(*catalog.Relation)
 				if replacement == nil || replacement == test.old || replacement.Last != test.start || replacement.Called || replacement.Generation != d.Revision() || d.SequencePlanStamp != d.Revision() || d.SequencePlanStamp == test.d.SequencePlanStamp || d.Sequence != test.d.Sequence || d.Owner != test.d.Owner || d.Address() != test.d.Address() {
 					t.Fatal("not a fresh configured-start binding with preserved definition")
 				}
-				if scope.Catalog.Originals[test.ref.Address] != test.d {
+				if scope.StatementCatalog().Originals[test.ref.Address] != test.d {
 					t.Fatal("lost committed descriptor fence")
 				}
 			}
@@ -85,7 +85,7 @@ func TestTruncateRestartGeneration(t *testing.T) {
 				t.Fatal("predecessor mutated")
 			}
 			if commit {
-				if e.Storage.Sequences[ps.Address] != scope.Catalog.Generators[ps.Address] || e.Storage.Sequences[qs.Address] != scope.Catalog.Generators[qs.Address] || e.Storage.Relations[p.Address] == oldP || e.Storage.Relations[q.Address] == oldQ || e.Visibility.CommitSeq() != frontier+1 {
+				if e.Storage.Sequences[ps.Address] != scope.StatementCatalog().Generators[ps.Address] || e.Storage.Sequences[qs.Address] != scope.StatementCatalog().Generators[qs.Address] || e.Storage.Relations[p.Address] == oldP || e.Storage.Relations[q.Address] == oldQ || e.Visibility.CommitSeq() != frontier+1 {
 					t.Fatal("table and generator set not installed at one frontier")
 				}
 			} else if e.Storage.Sequences[ps.Address] != oldPS || e.Storage.Sequences[qs.Address] != oldQS || e.Catalog.State.Get(ps.Address) != oldPD || e.Catalog.State.Get(qs.Address) != oldQD || e.Storage.Relations[p.Address] != oldP || e.Storage.Relations[q.Address] != oldQ || e.Visibility.CommitSeq() != frontier {
@@ -104,10 +104,10 @@ func TestTruncateRestartPublication(t *testing.T) {
 	tx := enginetest.TransactionBegin(t, s)
 	enginetest.SequenceScalar(t, s, "SELECT nextval('p_id_seq')", 3)
 	truncateUnitExecute(t, e, s, truncateRestartUnitAST("p", "q"))
-	first := s.Transactions.Catalog
+	first := s.Transactions.Journal()
 	enginetest.SequenceScalar(t, s, "SELECT nextval('p_id_seq')", 1)
 	truncateUnitExecute(t, e, s, truncateRestartUnitAST("p", "q"))
-	second := s.Transactions.Catalog
+	second := s.Transactions.Journal()
 	if first.Generators[ps.Address] == second.Generators[ps.Address] || second.Originals[ps.Address] != oldD || second.Storage[p.Address].Shape.Original != oldP || second.Storage[q.Address].Shape.Original != oldQ || e.Storage.Sequences[ps.Address] != oldPS || oldPS.Last != 3 || e.Storage.Sequences[qs.Address] != oldQS {
 		t.Fatal("repeat lost originals or mutated live binding")
 	}
@@ -154,13 +154,13 @@ func TestTruncateRestartFinalVeto(t *testing.T) {
 				}
 			case "GeneratorBinding":
 				e.Mu.Lock()
-				exact := e.PrivateCatalogLocked(scope.Catalog)
+				exact := e.PrivateCatalogLocked(scope.StatementCatalog())
 				e.Mu.Unlock()
 				graph := dml.TruncateGraph{Base: exact.CaptureDescriptorVersion(), Targets: core.ScopeTruncateOrZero(scope).Selected, Restart: true, Sequences: map[ids.ObjectAddress]*storage.SequenceGenerator{ps.Address: oldPS, qs.Address: oldQS}}
 				for address := range graph.Base.DescriptorsToReconcile(exact) {
 					t.Fatal("generator witness did not establish exact backing", address)
 				}
-				if err := graph.CheckCurrent(exact, e.Catalog.Current(), scope.Catalog, e.Storage.Sequences); err != nil {
+				if err := graph.CheckCurrent(exact, e.Catalog.Current(), scope.StatementCatalog(), e.Storage.Sequences); err != nil {
 					t.Fatal("unchanged generator binding", err)
 				}
 				stage := e.BeginCatalogStage(e.CatalogRead())
@@ -171,7 +171,7 @@ func TestTruncateRestartFinalVeto(t *testing.T) {
 				for address := range graph.Base.DescriptorsToReconcile(exact) {
 					t.Fatal("generator-only replacement altered captured descriptor backing", address)
 				}
-				if err := graph.CheckCurrent(exact, e.Catalog.Current(), scope.Catalog, e.Storage.Sequences); err != (catalog.Conflict{}) {
+				if err := graph.CheckCurrent(exact, e.Catalog.Current(), scope.StatementCatalog(), e.Storage.Sequences); err != (catalog.Conflict{}) {
 					t.Fatal("generator binding escaped exact descriptor shortcut", err)
 				}
 			case "Storage":
@@ -207,7 +207,7 @@ func TestTruncateRestartFinalVeto(t *testing.T) {
 				t.Fatal("descriptor replaced on veto")
 			}
 			enginetest.SessionSQL(t, s, "ROLLBACK TO preserve")
-			if s.Transactions.Catalog != nil {
+			if s.Transactions.Journal() != nil {
 				t.Fatal("failed statement leaked overlay past savepoint")
 			}
 			enginetest.TransactionEnd(t, s, tx, false)

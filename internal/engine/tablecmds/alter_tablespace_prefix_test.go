@@ -218,7 +218,7 @@ func TestAlterTablespacePrefixErrorOwnership(t *testing.T) {
 						t.Fatal("saved completion error/cache disposal lost", diagnostic, memoryA)
 					}
 				}
-				if *memoryB != cacheB || e.Catalog.State != before || e.Storage.Relations[old.Address()] != storage || e.Storage.Sequences[a] != generatorA || e.Storage.Sequences[b] != generatorB || *generatorA != valueA || *generatorB != valueB || scope.Catalog != nil || scope.Owner.Catalog != nil {
+				if *memoryB != cacheB || e.Catalog.State != before || e.Storage.Relations[old.Address()] != storage || e.Storage.Sequences[a] != generatorA || e.Storage.Sequences[b] != generatorB || *generatorA != valueA || *generatorB != valueB || scope.StatementCatalog() != nil || scope.Owner.Journal() != nil {
 					t.Fatal("failed controller published a prefix or visited later TYPE")
 				}
 				if shared {

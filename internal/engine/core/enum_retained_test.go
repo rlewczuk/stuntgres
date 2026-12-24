@@ -50,8 +50,8 @@ func TestEnumRetainedProducerEnvironment(t *testing.T) {
 	defer scope.Finish(nil)
 	members := mood.EnumMembers()
 	e.Mu.Lock()
-	scope.Owner.Catalog = session.NewJournal()
-	typedef.EnumWritable(scope.Owner.Catalog).Unsafe = map[int64]bool{members[1].ID: true}
+	scope.Owner.InstallJournal(session.NewJournal())
+	typedef.EnumWritable(scope.Owner.Journal()).Unsafe = map[int64]bool{members[1].ID: true}
 	auth, err := e.AuthorizationLocked(op)
 	e.Mu.Unlock()
 	if err != nil {
@@ -71,8 +71,8 @@ func TestEnumRetainedProducerEnvironment(t *testing.T) {
 			producer := functions.Enum{Info: expr.Info{Usage: mood.Usage()}, Plan: enumSupportPlan, Args: []expr.Expr{enumCapturedArgument{Info: expr.Info{Usage: mood.Usage()}, value: sqltype.Null(mood), calls: &calls}}}
 			nested := plan.ConditionalExpr{Info: expr.Info{Usage: mood.Usage()}, Kind: parser.Coalesce, Args: []expr.Expr{plan.LiteralExpr{Info: expr.Info{Usage: mood.Usage()}, Value: safe}, producer}}
 			e.Mu.Lock()
-			unsafeRoot := scope.Owner.Catalog
-			scope.Owner.Catalog = session.NewJournal()
+			unsafeRoot := scope.Owner.Journal()
+			scope.Owner.InstallJournal(session.NewJournal())
 			b := core.NewExpressionBinder(op.Ctx, e, sqltype.InputEnvironment{}, op, nil)
 			b.Query.Auth = &auth
 			var defaults []expr.Expr
@@ -88,7 +88,7 @@ func TestEnumRetainedProducerEnvironment(t *testing.T) {
 			}
 			err := b.CaptureRetainedWriteInput(defaults, generations, checks)
 			lazyNamingOnly := b.Input.TypeDiagnosticName != nil && b.Input.EnumMemberSafe == nil
-			scope.Owner.Catalog = unsafeRoot
+			scope.Owner.InstallJournal(unsafeRoot)
 			if err == nil {
 				core.CaptureEnumOperationSafety(op, &b.Input)
 				err = core.CaptureEnumOperationInput(auth, &b.Input)
@@ -130,7 +130,7 @@ func TestEnumOperationSafetyCapture(t *testing.T) {
 	defer e.Mu.Unlock()
 	root := session.NewJournal()
 	typedef.EnumWritable(root).Unsafe = map[int64]bool{members[1].ID: true}
-	scope.Owner.Catalog = root
+	scope.Owner.InstallJournal(root)
 	auth, err := e.AuthorizationLocked(op)
 	if err != nil {
 		t.Fatal(err)
@@ -160,10 +160,10 @@ func TestEnumOperationSafetyCapture(t *testing.T) {
 	if d, ok := failure.(*sqlstate.Error); !ok || d.Code != "55P04" {
 		t.Fatal("CREATE candidate binder lost admitted safety transport", failure)
 	}
-	mark := session.SavepointMark{TransactionEffects: session.TransactionEffects{Catalog: root}}
+	mark := session.SavepointMark{TransactionEffects: session.EffectsWithJournal(root)}
 	candidate := root.Clone()
 	typedef.EnumJournalOf(candidate.Enum).UnsafeMembers()[members[0].ID] = true
-	scope.Owner.Catalog = candidate
+	scope.Owner.InstallJournal(candidate)
 	b.Input = sqltype.InputEnvironment{TypeDiagnosticName: original.TypeDiagnosticName}
 	core.CaptureEnumOperationSafety(op, &b.Input)
 	if err := core.CaptureEnumOperationInput(auth, &b.Input); err != nil {
@@ -173,21 +173,21 @@ func TestEnumOperationSafetyCapture(t *testing.T) {
 	if typedef.EnumJournalOf(root.Enum).UnsafeMembers()[members[0].ID] || !original.EnumMemberSafe(mood.ID(), members[0].ID) || child(mood.ID(), members[0].ID) {
 		t.Fatal("candidate mutation changed borrowed root or fresh capture missed it")
 	}
-	scope.Owner.Catalog = mark.Catalog
+	scope.Owner.InstallJournal(mark.Journal())
 	b.Input = sqltype.InputEnvironment{TypeDiagnosticName: original.TypeDiagnosticName}
 	core.CaptureEnumOperationSafety(op, &b.Input)
 	if err := core.CaptureEnumOperationInput(auth, &b.Input); err != nil || !b.Input.EnumMemberSafe(mood.ID(), members[0].ID) || b.Input.EnumMemberSafe(mood.ID(), members[1].ID) || child(mood.ID(), members[0].ID) {
 		t.Fatal("savepoint root replacement mutated old capture or failed refresh", err)
 	}
 	// Completion clears current provenance, not previously admitted captures.
-	scope.Owner.Catalog = nil
+	scope.Owner.InstallJournal(nil)
 	b.Input = sqltype.InputEnvironment{}
 	core.CaptureEnumOperationSafety(op, &b.Input)
 	if err := core.CaptureEnumOperationInput(auth, &b.Input); err != nil || b.Input.EnumMemberSafe != nil || original.EnumMemberSafe(mood.ID(), members[1].ID) || child(mood.ID(), members[0].ID) {
 		t.Fatal("completed root retained stale safety or changed old capture", err)
 	}
 	for _, empty := range []*session.Journal{nil, session.NewJournal()} {
-		scope.Owner.Catalog = empty
+		scope.Owner.InstallJournal(empty)
 		probe := analyze.Binder{}
 		// Nil engine deliberately makes any unnecessary naming/path capture fail.
 		if allocations := testing.AllocsPerRun(100, func() {

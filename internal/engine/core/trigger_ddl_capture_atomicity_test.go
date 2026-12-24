@@ -126,7 +126,7 @@ func triggerCaptureAtomicTransfer(t *testing.T) {
 				sources := slices.Clone(inherited)
 				topology := maps.Clone(scope.PartitionRelations)
 				committed := e.CatalogRead()
-				journal := scope.Catalog
+				journal := scope.StatementCatalog()
 				if explicit {
 					err = e.StageCatalogOverlay(scope, stage, scope.PendingCatalog().Clone())
 				} else {
@@ -152,7 +152,7 @@ func triggerCaptureAtomicTransfer(t *testing.T) {
 				if err == nil {
 					t.Fatal("foreign/stale capture was adopted")
 				}
-				if e.CatalogRead().State() != committed.State() || scope.Catalog != journal || scope.LockedDescriptor != primary.LockedDescriptor || scope.LockedRef != primary.LockedRef || scope.LockedStorage != primary.LockedStorage {
+				if e.CatalogRead().State() != committed.State() || scope.StatementCatalog() != journal || scope.LockedDescriptor != primary.LockedDescriptor || scope.LockedRef != primary.LockedRef || scope.LockedStorage != primary.LockedStorage {
 					t.Fatal("failed proof partially installed or advanced the primary capture", err)
 				}
 				for i, mutation := range core.ScopeMutations(scope) {

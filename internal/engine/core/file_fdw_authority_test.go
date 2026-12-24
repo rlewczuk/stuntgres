@@ -48,7 +48,7 @@ func TestFileFDWValidatorAuthority(t *testing.T) {
 			validator := view.MustProcedure(installation.Members[1])
 			options := []catalog.ForeignOption{{Name: tc.option, Value: "/not-a-real-private-file"}}
 			before := slices.Clone(options)
-			journal := scope.Catalog
+			journal := scope.StatementCatalog()
 			err := scope.ValidateForeignOptions(validator, catalog.ForeignTable, options)
 			if tc.allowed {
 				if err != nil {
@@ -60,7 +60,7 @@ func TestFileFDWValidatorAuthority(t *testing.T) {
 					t.Fatal("current role did not control validation", err)
 				}
 			}
-			if scope.Catalog != journal || core.ScopeActiveSQLRoutineDepth(scope) != 0 || !reflect.DeepEqual(options, before) {
+			if scope.StatementCatalog() != journal || core.ScopeActiveSQLRoutineDepth(scope) != 0 || !reflect.DeepEqual(options, before) {
 				t.Fatal("pure stock validation opened SQL state or borrowed input")
 			}
 			actor, _ := e.Roles().Lookup("private_actor")
@@ -193,7 +193,7 @@ func TestFileFDWValidatorAuthority(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				journal := scope.Catalog
+				journal := scope.StatementCatalog()
 				if err := fdw.RunValidations(scope.Op.Context(), scope, jobs); err != nil {
 					t.Fatal(err)
 				}
@@ -201,7 +201,7 @@ func TestFileFDWValidatorAuthority(t *testing.T) {
 				if authority == nil || authority.Session != session || authority.PublishedRoles != e.RoleStore.Published || authority.Roles != auth.RoleRecord.Revision {
 					t.Fatal("membership facts lost original Finish authority")
 				}
-				if scope.Catalog != journal || core.ScopeActiveSQLRoutineDepth(scope) != 0 {
+				if scope.StatementCatalog() != journal || core.ScopeActiveSQLRoutineDepth(scope) != 0 {
 					t.Fatal("stock validation replaced construction journal")
 				}
 				if err := token.Advance(0, nil); err != nil {
@@ -245,7 +245,7 @@ func TestFileFDWValidatorAuthority(t *testing.T) {
 		if err := scope.ValidateForeignOptions(&copied, catalog.ForeignTable, []catalog.ForeignOption{{Name: "filename", Value: "/x"}}); err == nil {
 			t.Fatal("foreign token acquired validator runtime")
 		}
-		if scope.Catalog != nil || core.ScopeActiveSQLRoutineDepth(scope) != 0 {
+		if scope.StatementCatalog() != nil || core.ScopeActiveSQLRoutineDepth(scope) != 0 {
 			t.Fatal("rejected stock identity entered SQL runtime")
 		}
 		ctx, cancel := context.WithCancel(context.Background())

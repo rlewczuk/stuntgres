@@ -93,9 +93,9 @@ func (s *StatementScope) rotatePLTransaction(commit, chain bool) error {
 				return err
 			}
 		}
-		if s.Catalog != nil {
+		if own := s.StatementCatalog(); own != nil {
 			e.Mu.Lock()
-			err := s.AcquireJournalRoleDependenciesRelock(s.Catalog)
+			err := s.AcquireJournalRoleDependenciesRelock(own)
 			e.Mu.Unlock()
 			if err != nil {
 				return err

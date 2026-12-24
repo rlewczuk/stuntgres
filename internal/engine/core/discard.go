@@ -65,12 +65,12 @@ func (s *StatementScope) executeDiscard(raw *parser.Discard, count int) (Result,
 		// Commit the validated TEMP closure with the normal combined publisher.
 		// Admission and replacement authority stay held until Finish. After this
 		// succeeds, no fallible owner operation or context check remains.
-		if err := e.publishRows(s.Op, s.TxRef, s.Stage.Rows, s.Stage.Deletes, s.Catalog, s.CatalogAuthority, s); err != nil {
+		if err := e.publishRows(s.Op, s.TxRef, s.Stage.Rows, s.Stage.Deletes, s.StatementCatalog(), s.CatalogAuthority, s); err != nil {
 			return Result{}, err
 		}
 		// This journal has been consumed by the combined publisher. Finish must
 		// not replay its original descriptor/storage predecessors.
-		s.Catalog = nil
+		s.InstallCatalog(nil)
 		e.Mu.Lock()
 		sess.Settings.Mu.Lock()
 		sess.Mu.Lock()

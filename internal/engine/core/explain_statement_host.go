@@ -38,7 +38,9 @@ func (h *statementHost) PrivateStorageLocked(address ids.ObjectAddress) *storage
 	return s.Engine().PrivateStorageLocked(s.PendingCatalog(), address)
 }
 
-func (h *statementHost) ImplicitStatement() bool { return h.implicit && h.Catalog == nil }
+func (h *statementHost) ImplicitStatement() bool {
+	return h.implicit && h.scope().StatementCatalog() == nil
+}
 
 func (h *statementHost) CheckRestoreEffect() error { return CheckRestoreEffect(h.Op) }
 

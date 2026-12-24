@@ -204,7 +204,7 @@ func TestTruncateDescriptorReplayBounded(t *testing.T) {
 			current := func() catalog.Read {
 				e.Mu.Lock()
 				defer e.Mu.Unlock()
-				return e.PrivateCatalogLocked(s.Transactions.Catalog)
+				return e.PrivateCatalogLocked(s.Transactions.Journal())
 			}
 			version := current().CaptureDescriptorVersion()
 			original := version
@@ -222,14 +222,14 @@ func TestTruncateDescriptorReplayBounded(t *testing.T) {
 				if marker == 32 || marker == 64 || marker == 128 || marker == 256 {
 					view := current()
 					descriptorVersionEmpty(t, version, view)
-					if private && len(s.Transactions.Catalog.Descriptors) == 0 {
+					if private && len(s.Transactions.Journal().Descriptors) == 0 {
 						t.Fatal("marker proof accidentally exercised an empty private journal")
 					}
 					if private {
 						descriptorVersionInventory(t, original.DescriptorsToReconcile(view), view)
 					}
 					e.Mu.Lock()
-					err := e.CatalogPreflightLocked(s.Transactions.Catalog)
+					err := e.CatalogPreflightLocked(s.Transactions.Journal())
 					e.Mu.Unlock()
 					if err != nil {
 						t.Fatal(err)

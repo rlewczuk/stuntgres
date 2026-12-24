@@ -31,9 +31,9 @@ func TestTransactionalMaterializedRefreshJournal(t *testing.T) {
 				defer enginetest.SessionSQL(t, s, "ROLLBACK")
 				enginetest.SessionSQL(t, s, "INSERT INTO txj_source VALUES(2)")
 				enginetest.SessionSQL(t, s, "REFRESH MATERIALIZED VIEW CONCURRENTLY txj_mv")
-				first := s.Transactions.Catalog.Storage[ref.Address]
-				firstU := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, u.Address)
-				firstSecond := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, second.Address)
+				first := s.Transactions.Journal().Storage[ref.Address]
+				firstU := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Journal(), u.Address)
+				firstSecond := index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Journal(), second.Address)
 				if first.Shape.Original != old || first.Shape.Replacement == nil || len(first.Shape.Replacement.Versions) != 2 || firstU == uroot || firstSecond == sroot || len(firstU.Entries) != 2 || len(firstSecond.Entries) != 2 {
 					t.Fatal("missing private replacement/index roots", first)
 				}
@@ -46,7 +46,7 @@ func TestTransactionalMaterializedRefreshJournal(t *testing.T) {
 				}
 				enginetest.SessionSQL(t, s, q)
 				enginetest.SessionSQL(t, s, "REFRESH MATERIALIZED VIEW CONCURRENTLY txj_mv")
-				latest := s.Transactions.Catalog.Storage[ref.Address]
+				latest := s.Transactions.Journal().Storage[ref.Address]
 				if latest.Shape.Original != old || latest.Shape.Replacement == first.Shape.Replacement || len(latest.Shape.Replacement.Versions) != 2 || !latest.MaterializedConcurrent || latest.MaterializedContinuous == mixed {
 					t.Fatal("first predecessor/latest-only lineage", latest)
 				}
@@ -76,8 +76,8 @@ func TestTransactionalMaterializedRefreshJournal(t *testing.T) {
 					t.Fatal(err)
 				}
 				enginetest.SessionSQL(t, s, "ROLLBACK TO kept")
-				restored := s.Transactions.Catalog.Storage[ref.Address]
-				if restored.Shape.Replacement != first.Shape.Replacement || restored.Shape.Original != old || !restored.MaterializedContinuous || index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, u.Address) != firstU || index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Catalog, second.Address) != firstSecond {
+				restored := s.Transactions.Journal().Storage[ref.Address]
+				if restored.Shape.Replacement != first.Shape.Replacement || restored.Shape.Original != old || !restored.MaterializedContinuous || index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Journal(), u.Address) != firstU || index.EffectiveRoot(e.Storage.IndexRoots, s.Transactions.Journal(), second.Address) != firstSecond {
 					t.Fatal("savepoint lost exact private roots")
 				}
 				enginetest.SessionSQL(t, s, "ROLLBACK TO kept")

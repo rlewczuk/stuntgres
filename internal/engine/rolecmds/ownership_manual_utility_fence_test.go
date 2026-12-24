@@ -102,7 +102,7 @@ func ownershipManualStart(t *testing.T, e *core.Engine, session *session.Session
 	message := batchUnitStart(t, session, context.Background())
 	t.Cleanup(func() { message.end(context.Canceled) })
 	if changes != nil {
-		session.Transactions.Catalog = changes
+		session.Transactions.InstallJournal(changes)
 	}
 	auth, err := core.OperationAuthorization(message.op)
 	if err != nil {
@@ -238,7 +238,7 @@ func TestRoleOwnershipManualUtilityDatabaseFence(t *testing.T) {
 					if _, err := message.scope.Execute(syntax, 0, nil); err != nil {
 						t.Fatal("actual manual utility failed before publication gate", err)
 					}
-					candidate := message.scope.Catalog
+					candidate := message.scope.StatementCatalog()
 					if candidate == nil || e.Catalog.State != before.roots.catalog {
 						t.Fatal("actual utility did not retain its candidate without prefix")
 					}
@@ -296,7 +296,7 @@ func TestRoleOwnershipManualUtilityDatabaseFence(t *testing.T) {
 						t.Fatal("manual utility Finish did not reach actual context barrier")
 					}
 					if phase == "outer-message" {
-						if finishErr != nil || session.Transactions.Catalog != candidate || e.Catalog.State != before.roots.catalog {
+						if finishErr != nil || session.Transactions.Journal() != candidate || e.Catalog.State != before.roots.catalog {
 							t.Fatal("retained Finish failed early or installed a prefix", finishErr)
 						}
 						ownershipManualReplaceDatabase(t, e, session, &before, private)
@@ -450,7 +450,7 @@ func TestRoleOwnershipSequenceOwnedCreationDatabaseFence(t *testing.T) {
 				if replace && !private && fresh.CheckCreate(e.Catalog.Domain.Ref(fresh.Catalog.Epoch(), ns)) == nil {
 					t.Fatal("DB-only replacement did not remove earlier schema CREATE authority")
 				}
-				candidate := message.scope.Catalog
+				candidate := message.scope.StatementCatalog()
 				var created *catalog.Relation
 				for _, descriptor := range candidate.Descriptors {
 					if d, ok := descriptor.(*catalog.Relation); ok && d.Name() == "new_owned_sequence" {

@@ -265,17 +265,17 @@ func TestTruncateReplayPrivateDDL(t *testing.T) {
 			for marker := 1; marker <= 256; marker++ {
 				fenceReplaySQL(t, e, s, "TRUNCATE marker")
 				if marker == 1 {
-					admitted = fenceReplayGraphs(t, s.Transactions.Catalog)[0].Base
+					admitted = fenceReplayGraphs(t, s.Transactions.Journal())[0].Base
 				}
 				if private && marker == 16 {
-					saved := s.Transactions.Catalog
+					saved := s.Transactions.Journal()
 					old := fenceReplaySnapshotGraphs(t, saved)
 					expected := make(map[ids.ObjectAddress]catalog.Descriptor)
 					if err := fenceReplayDDL(t, e, s, "between_markers", nil, expected); err != nil {
 						t.Fatal(err)
 					}
-					current := fenceReplayCurrent(e, s.Transactions.Catalog)
-					if len(s.Transactions.Catalog.Descriptors) < 2 {
+					current := fenceReplayCurrent(e, s.Transactions.Journal())
+					if len(s.Transactions.Journal().Descriptors) < 2 {
 						t.Fatal("private DDL inventory is empty")
 					}
 					fenceReplayAssertGraphs(t, saved, old)
@@ -291,13 +291,13 @@ func TestTruncateReplayPrivateDDL(t *testing.T) {
 						if graph.Checked != old[i].Checked || graph.Base != old[i].Base || graph.ReceiptBase != old[i].ReceiptBase || graph.ReceiptMark != old[i].ReceiptMark || graph.Base != admitted {
 							t.Fatal("new DDL refreshed a saved journal or original admitted baseline")
 						}
-						if mode, entries := fenceReplayEntries(graph, current, e.Catalog.Current(), s.Transactions.Catalog); mode != dml.ReconcileDelta || !maps.Equal(entries, expected) {
+						if mode, entries := fenceReplayEntries(graph, current, e.Catalog.Current(), s.Transactions.Journal()); mode != dml.ReconcileDelta || !maps.Equal(entries, expected) {
 							t.Fatal("older saved receipt counterfeited the later private generation")
 						}
 					}
 				}
 				if marker == 32 || marker == 64 || marker == 128 || marker == 256 {
-					journal := s.Transactions.Catalog
+					journal := s.Transactions.Journal()
 					current := fenceReplayCurrent(e, journal)
 					graphs := fenceReplayGraphs(t, journal)
 					if len(graphs) != marker {
@@ -335,7 +335,7 @@ func TestTruncateReplayReceiptIsolation(t *testing.T) {
 		fenceReplaySQL(t, e, s, "TRUNCATE marker")
 	}
 	fenceReplaySQL(t, e, s, "SAVEPOINT parent_mark")
-	parent := s.Transactions.Savepoints[s.Transactions.FindSavepoint("parent_mark")].Catalog
+	parent := s.Transactions.Savepoints[s.Transactions.FindSavepoint("parent_mark")].Journal()
 	graphs := fenceReplaySnapshotGraphs(t, parent)
 	parentFences := parent.Fences
 	parentRoot := parent.Storage[target].Shape.Replacement
@@ -343,11 +343,11 @@ func TestTruncateReplayReceiptIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	fenceReplaySQL(t, e, s, "TRUNCATE marker")
-	child := s.Transactions.Catalog
+	child := s.Transactions.Journal()
 	childGraphs := fenceReplaySnapshotGraphs(t, child)
 	childRoot := child.Storage[target].Shape.Replacement
 	fenceReplaySQL(t, e, s, "ROLLBACK TO parent_mark")
-	if s.Transactions.Catalog != parent || parent.Storage[target].Shape.Replacement != parentRoot {
+	if s.Transactions.Journal() != parent || parent.Storage[target].Shape.Replacement != parentRoot {
 		t.Fatal("rollback failed to restore exact parent journal/storage root")
 	}
 	fenceReplayAssertGraphs(t, parent, graphs)
@@ -355,7 +355,7 @@ func TestTruncateReplayReceiptIsolation(t *testing.T) {
 		t.Fatal("discarded child replaced the saved fence slice")
 	}
 	fenceReplaySQL(t, e, s, "TRUNCATE marker")
-	if child.Storage[target].Shape.Replacement != childRoot || &child.Fences[0] == &s.Transactions.Catalog.Fences[0] {
+	if child.Storage[target].Shape.Replacement != childRoot || &child.Fences[0] == &s.Transactions.Journal().Fences[0] {
 		t.Fatal("reappend reused discarded child fence slice/storage")
 	}
 	fenceReplayAssertGraphs(t, child, childGraphs)
@@ -364,7 +364,7 @@ func TestTruncateReplayReceiptIsolation(t *testing.T) {
 	// Finish aborts an explicit transaction without a live mark. Retain the
 	// real failure boundary, rather than expecting an aborted block's journal.
 	fenceReplaySQL(t, e, s, "SAVEPOINT rejected_stage")
-	entry := s.Transactions.Savepoints[s.Transactions.FindSavepoint("rejected_stage")].Catalog
+	entry := s.Transactions.Savepoints[s.Transactions.FindSavepoint("rejected_stage")].Journal()
 	entryGraphs := fenceReplaySnapshotGraphs(t, entry)
 	entryRoot := entry.Storage[target].Shape.Replacement
 	// A real graph check succeeds against a changed private inventory, then
@@ -376,7 +376,7 @@ func TestTruncateReplayReceiptIsolation(t *testing.T) {
 	if !errors.Is(err, failure) {
 		t.Fatal("later-kind preflight did not veto", err)
 	}
-	if !slices.Equal(seen, []string{"later"}) || s.Transactions.Catalog != entry || entry.Storage[target].Shape.Replacement != entryRoot || rejected == entry || &rejected.Fences[0] == &entry.Fences[0] {
+	if !slices.Equal(seen, []string{"later"}) || s.Transactions.Journal() != entry || entry.Storage[target].Shape.Replacement != entryRoot || rejected == entry || &rejected.Fences[0] == &entry.Fences[0] {
 		t.Fatal("failed later-kind stage changed the saved journal/storage/fence ownership")
 	}
 	fenceReplayAssertGraphs(t, parent, graphs)
@@ -400,8 +400,8 @@ func fenceReplayCurrent(e *Engine, journal *session.Journal) catalog.Read {
 func TestCatalogFencesRealTruncateFirstFailure(t *testing.T) {
 	e, s, target := fenceReplayFixture(t)
 	fenceReplaySQL(t, e, s, "TRUNCATE marker")
-	graph := fenceReplayGraphs(t, s.Transactions.Catalog)[0]
-	changed := s.Transactions.Catalog.Clone()
+	graph := fenceReplayGraphs(t, s.Transactions.Journal())[0]
+	changed := s.Transactions.Journal().Clone()
 	child := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 21000}, ObjectName: "incoming"}
 	child.Constraints.ForeignKeys = []catalog.ForeignKeyConstraint{{Target: target}}
 	changed.RecordDescriptor(e.Catalog.State, child.Address(), child)
@@ -438,7 +438,7 @@ func TestTruncateReplayRestartCheckpoint(t *testing.T) {
 	for range 4 {
 		fenceReplaySQL(t, e, s, "TRUNCATE marker RESTART IDENTITY")
 	}
-	parent := s.Transactions.Catalog
+	parent := s.Transactions.Journal()
 	graphs := fenceReplaySnapshotGraphs(t, parent)
 	sequenceMaps := make([]map[ids.ObjectAddress]*storage.SequenceGenerator, len(graphs))
 	targetMaps := make([]map[ids.ObjectAddress]int, len(graphs))
@@ -457,11 +457,11 @@ func TestTruncateReplayRestartCheckpoint(t *testing.T) {
 	fenceReplaySQL(t, e, s, "SAVEPOINT restart_child")
 	fenceReplaySQL(t, e, s, "TRUNCATE marker RESTART IDENTITY")
 	fenceReplaySQL(t, e, s, "RELEASE restart_child")
-	discarded := s.Transactions.Catalog
+	discarded := s.Transactions.Journal()
 	discardedGraphs := fenceReplaySnapshotGraphs(t, discarded)
 	discardedRoot, discardedGenerator := discarded.Storage[target].Shape.Replacement, discarded.Generators[address]
 	fenceReplaySQL(t, e, s, "ROLLBACK TO restart_parent")
-	if s.Transactions.Catalog != parent || parent.Storage[target].Shape.Replacement != root || parent.Generators[address] != generator {
+	if s.Transactions.Journal() != parent || parent.Storage[target].Shape.Replacement != root || parent.Generators[address] != generator {
 		t.Fatal("restart rollback lost exact parent storage/generator/journal roots")
 	}
 	fenceReplaySQL(t, e, s, "TRUNCATE marker RESTART IDENTITY")
@@ -519,7 +519,7 @@ func TestTruncateReplayException(t *testing.T) {
 		_, err = e.executeStatement(scope, statements[0], 0, nil)
 		return err
 	}
-	parent := scope.Catalog
+	parent := scope.StatementCatalog()
 	parentGraphs := fenceReplaySnapshotGraphs(t, parent)
 	parentFences := parent.Fences
 	sequences := parentGraphs[0].Sequences
@@ -532,13 +532,13 @@ func TestTruncateReplayException(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mark.pending.Catalog != parent || s.Transactions.Savepoints[len(s.Transactions.Savepoints)-1].StatementCatalog != parent {
+	if mark.pending.journal.Own() != parent || s.Transactions.Savepoints[len(s.Transactions.Savepoints)-1].StatementCatalog != parent {
 		t.Fatal("exception mark did not retain the actual enclosing journal")
 	}
 	if err := invoke(); err != nil {
 		t.Fatal(err)
 	}
-	discarded := scope.Catalog
+	discarded := scope.StatementCatalog()
 	discardedGraphs := fenceReplaySnapshotGraphs(t, discarded)
 	discardedFences := discarded.Fences
 	discardedRoot, discardedGenerator := discarded.Storage[target].Shape.Replacement, discarded.Generators[address]
@@ -548,13 +548,13 @@ func TestTruncateReplayException(t *testing.T) {
 	if err := scope.EndPLException(mark, true, errors.New("body failure")); err != nil {
 		t.Fatal(err)
 	}
-	if scope.Catalog != parent || parent.Storage[target].Shape.Replacement != root || parent.Generators[address] != generator {
+	if scope.StatementCatalog() != parent || parent.Storage[target].Shape.Replacement != root || parent.Generators[address] != generator {
 		t.Fatal("exception rollback did not restore actual statement journal/root")
 	}
 	if err := invoke(); err != nil {
 		t.Fatal(err)
 	}
-	reappended := scope.Catalog
+	reappended := scope.StatementCatalog()
 	if len(fenceReplayGraphs(t, reappended)) != len(parentGraphs)+1 || &reappended.Fences[0] == &parent.Fences[0] || &reappended.Fences[0] == &discarded.Fences[0] || reappended.Storage[target].Shape.Replacement == root || reappended.Storage[target].Shape.Replacement == discardedRoot || reappended.Generators[address] == generator || reappended.Generators[address] == discardedGenerator {
 		t.Fatal("exception reappend reused saved or discarded child ownership")
 	}
@@ -568,7 +568,7 @@ func TestTruncateReplayException(t *testing.T) {
 	}
 	// A changed graph must still reconcile; discarded-child success cannot
 	// authorize the parent or its reappended successor.
-	changed := scope.Catalog.Clone()
+	changed := scope.StatementCatalog().Clone()
 	child := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 22000}, ObjectName: "late"}
 	child.Constraints.ForeignKeys = []catalog.ForeignKeyConstraint{{Target: target}}
 	changed.RecordDescriptor(e.Catalog.State, child.Address(), child)
@@ -611,13 +611,13 @@ func TestTruncateReplayAdmissionReceiptIsolation(t *testing.T) {
 		fenceReplaySQL(t, e, s, "TRUNCATE marker")
 	}
 	fenceReplaySQL(t, e, s, "SAVEPOINT admission_parent")
-	parent := s.Transactions.Savepoints[s.Transactions.FindSavepoint("admission_parent")].Catalog
+	parent := s.Transactions.Savepoints[s.Transactions.FindSavepoint("admission_parent")].Journal()
 	graphs := fenceReplaySnapshotGraphs(t, parent)
 	root := parent.Storage[target].Shape.Replacement
 	var seen []string
 	expected := make(map[ids.ObjectAddress]catalog.Descriptor)
 	rejected, err := fenceReplayDDLAttempt(t, e, s, "admission_failure", orderProbeFence{kind: fenceTruncateGraph, name: "after_real_graphs", seen: &seen}, true, expected)
-	if err == nil || err.Error() != "stuntgres: authorization changed before publication" || !slices.Equal(seen, []string{"after_real_graphs"}) || s.Transactions.Catalog != parent || parent.Storage[target].Shape.Replacement != root || rejected == parent || &rejected.Fences[0] == &parent.Fences[0] {
+	if err == nil || err.Error() != "stuntgres: authorization changed before publication" || !slices.Equal(seen, []string{"after_real_graphs"}) || s.Transactions.Journal() != parent || parent.Storage[target].Shape.Replacement != root || rejected == parent || &rejected.Fences[0] == &parent.Fences[0] {
 		t.Fatal("post-preflight authorization veto did not preserve saved journal/storage/fence ownership", err, seen)
 	}
 	fenceReplayAssertGraphs(t, rejected, graphs)

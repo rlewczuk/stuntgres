@@ -13,11 +13,7 @@ func xmlMappingRead(s *StatementScope) catalog.Read {
 	e := s.Engine()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	changes := s.Catalog
-	if changes == nil {
-		changes = s.Owner.Catalog
-	}
-	return e.PrivateCatalogLocked(changes)
+	return e.PrivateCatalogLocked(s.PendingCatalog())
 }
 func xmlMappingType(ctx context.Context, read catalog.Read, d *sqltype.Descriptor, typmod int32) (xml.MappingTypeName, error) {
 	if err := ctx.Err(); err != nil {

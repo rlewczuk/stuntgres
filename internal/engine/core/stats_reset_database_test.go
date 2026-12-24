@@ -168,7 +168,7 @@ func TestStatsResetDatabaseRuntime(t *testing.T) {
 		}
 		statsFunctionExec(t, x.s, "BEGIN", "CREATE TABLE database_reset_private(v integer)", "ANALYZE database_reset_private")
 		var private statistics.Key
-		for address, descriptor := range x.s.Transactions.Catalog.Descriptors {
+		for address, descriptor := range x.s.Transactions.Journal().Descriptors {
 			if relation, ok := descriptor.(*catalog.Relation); ok && relation.Name() == "database_reset_private" {
 				private = statistics.Key{Object: x.e.Catalog.Domain.Ref(x.s.Transactions.Ref.Epoch(), address), Category: statistics.Relation}
 			}

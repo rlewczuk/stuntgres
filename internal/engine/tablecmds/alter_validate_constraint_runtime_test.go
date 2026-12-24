@@ -63,7 +63,7 @@ func TestAlterValidateConstraintPublication(t *testing.T) {
 				t.Fatal("public prefix before Finish")
 			}
 			if terminal != "late-error" {
-				candidate := scope.Catalog.Descriptors[old.Address()].(*catalog.Relation)
+				candidate := scope.StatementCatalog().Descriptors[old.Address()].(*catalog.Relation)
 				selected, selectErr := table.SelectAlterConstraintValidation(candidate, "good")
 				if selectErr != nil || selected.Invalid() || candidate.Revision() != old.Revision()+1 {
 					t.Fatal("missing private promotion", selected, selectErr)
@@ -123,7 +123,7 @@ func TestAlterValidateConstraintPublication(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(scope.Catalog.Storage) != 0 {
+		if len(scope.StatementCatalog().Storage) != 0 {
 			t.Fatal("validity-only scan installed heap shape")
 		}
 		beforeStore := e.Storage.Relations[old.Address()]
@@ -136,7 +136,7 @@ func TestAlterValidateConstraintPublication(t *testing.T) {
 			t.Fatal("fixture did not distinguish heap identity from real DML generation advancement")
 		}
 		e.Mu.Lock()
-		for _, fence := range scope.Catalog.Fences {
+		for _, fence := range scope.StatementCatalog().Fences {
 			if committed, ok := fence.(session.CommittedFence); ok {
 				if err := committed.Current(e.Catalog.State, e.Storage.Relations); err != nil {
 					e.Mu.Unlock()
@@ -162,14 +162,14 @@ func TestAlterValidateConstraintPublication(t *testing.T) {
 		sessionSQL(t, owner, "ALTER TABLE t ADD CONSTRAINT ck CHECK(a>0) NOT VALID")
 		tx := transactionBegin(t, owner)
 		sessionSQL(t, owner, "ALTER TABLE t ADD COLUMN b INT DEFAULT 7")
-		prior := owner.Transactions.Catalog
+		prior := owner.Transactions.Journal()
 		shapes := prior.Clone().Storage
 		fences := append([]session.Fence(nil), prior.Fences...)
 		scope, err := alterConstraintExecuteScope(t, e, owner, "ALTER TABLE t VALIDATE CONSTRAINT ck")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(scope.Catalog.Storage, shapes) || len(scope.Catalog.Fences) < len(fences) || !reflect.DeepEqual(scope.Catalog.Fences[:len(fences)], fences) {
+		if !reflect.DeepEqual(scope.StatementCatalog().Storage, shapes) || len(scope.StatementCatalog().Fences) < len(fences) || !reflect.DeepEqual(scope.StatementCatalog().Fences[:len(fences)], fences) {
 			t.Fatal("validation erased/replaced prior shape or strict fences")
 		}
 		if err := scope.Finish(nil); err != nil {

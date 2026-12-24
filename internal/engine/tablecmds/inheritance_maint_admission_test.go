@@ -106,7 +106,7 @@ func TestInheritanceMaintPublication(t *testing.T) {
 	if err := command.run(); err != nil {
 		t.Fatal(err)
 	}
-	candidate, ok := command.scope.Catalog.Descriptors[c.Address()].(*catalog.Relation)
+	candidate, ok := command.scope.StatementCatalog().Descriptors[c.Address()].(*catalog.Relation)
 	if !ok || !candidate.Inheritance.HasParent(p.Address()) || e.CatalogRead().State() != before.State() || e.Storage.Relations[c.Address()] != originalStore {
 		t.Fatal("candidate did not stay private and storage-preserving")
 	}

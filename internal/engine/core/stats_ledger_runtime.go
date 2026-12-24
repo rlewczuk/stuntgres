@@ -49,12 +49,12 @@ func publishTransactionStats(e *Engine, sess *session.Session, ref ids.TxRef, ph
 			owner.Stats.Take(&scope.Stage.Stats)
 		}
 		settleStatsLedger(e, sess, &owner.Stats, true)
-		retireStatsObjects(e, sess, ref.Epoch(), true, owner.Catalog)
-		if scope != nil && scope.Catalog != owner.Catalog {
-			retireStatsObjects(e, sess, ref.Epoch(), true, scope.Catalog)
+		retireStatsObjects(e, sess, ref.Epoch(), true, owner.Journal())
+		if scope != nil && scope.StatementChangesCatalog() {
+			retireStatsObjects(e, sess, ref.Epoch(), true, scope.StatementCatalog())
 		}
 	} else if scope != nil {
 		settleStatsLedger(e, sess, &scope.Stage.Stats, true)
-		retireStatsObjects(e, sess, ref.Epoch(), true, scope.Catalog)
+		retireStatsObjects(e, sess, ref.Epoch(), true, scope.StatementCatalog())
 	}
 }

@@ -35,14 +35,14 @@ func TestRoleSettingsPublication(t *testing.T) {
 			b := access.RoleSettingKey{Database: e.Catalog.DatabaseAddress()}
 			tx := enginetest.TransactionBegin(t, own)
 			first := installSettingsUnit(t, e, own, a, "first")
-			mark := own.Transactions.Catalog
+			mark := own.Transactions.Journal()
 			enginetest.SessionSQL(t, own, "SAVEPOINT settings_mark")
 			later := installSettingsUnit(t, e, own, a, "later")
-			if mark.Roles != first || own.Transactions.Catalog.Roles != later || mark.RolesBase != original || e.RoleStore.Published != original {
+			if mark.Roles != first || own.Transactions.Journal().Roles != later || mark.RolesBase != original || e.RoleStore.Published != original {
 				t.Fatal("journal COW/publication boundary")
 			}
 			enginetest.SessionSQL(t, own, "ROLLBACK TO settings_mark")
-			if own.Transactions.Catalog.Roles != first || first.Settings.Lookup(a)[0].Value != "first" || later.Settings.Lookup(a)[0].Value != "later" {
+			if own.Transactions.Journal().Roles != first || first.Settings.Lookup(a)[0].Value != "first" || later.Settings.Lookup(a)[0].Value != "later" {
 				t.Fatal("savepoint lost immutable settings root")
 			}
 			peerSettings := installSettingsUnit(t, e, peer, b, "peer")
@@ -123,11 +123,11 @@ func TestRoleSettingsPublicationMixedGraph(t *testing.T) {
 	}
 	if err == nil {
 		// The actual ACL publication path advances this same complete record.
-		journal := own.Transactions.Catalog.Clone()
+		journal := own.Transactions.Journal().Clone()
 		journal.Roles = journal.Roles.Advance()
-		own.Transactions.Catalog = journal
+		own.Transactions.InstallJournal(journal)
 	}
-	saved := own.Transactions.Catalog
+	saved := own.Transactions.Journal()
 	e.Mu.Unlock()
 	op.Done()
 	if err != nil {

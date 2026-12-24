@@ -325,7 +325,7 @@ func TestSepgsqlSimulationSequenceCreateCurrentness(t *testing.T) {
 		enginetest.SessionSQL(t, s, "SECURITY LABEL ON SCHEMA own_private IS 'Q'")
 		enginetest.SessionSQL(t, s, "SELECT sepgsql_setcon('R')")
 		enginetest.SessionSQL(t, s, "CREATE SEQUENCE own_private.child")
-		journal := s.Transactions.Catalog
+		journal := s.Transactions.Journal()
 		e.Mu.Lock()
 		private := e.PrivateCatalogLocked(journal)
 		e.Mu.Unlock()

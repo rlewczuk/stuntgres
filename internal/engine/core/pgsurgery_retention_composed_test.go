@@ -165,7 +165,7 @@ func freezeRetentionReplacement(t *testing.T) {
 	enginetest.SessionSQL(t, sess, "BEGIN")
 	enginetest.SessionSQL(t, sess, "INSERT INTO freeze_retention VALUES(2,'old universe')")
 	enginetest.SessionSQL(t, sess, "DROP TABLE freeze_retention")
-	if len(sess.Transactions.Catalog.DiscardedHeaps) == 0 {
+	if len(sess.Transactions.Journal().DiscardedHeaps) == 0 {
 		t.Fatal("stale-predecessor witness lacks a genuine deferred batch")
 	}
 	before := *store
@@ -189,7 +189,7 @@ func freezeRetentionMaterialized(t *testing.T, outcome string) {
 	before := *original
 	enginetest.SessionSQL(t, sess, "BEGIN")
 	enginetest.SessionSQL(t, sess, "REFRESH MATERIALIZED VIEW freeze_mv")
-	firstJournal := sess.Transactions.Catalog
+	firstJournal := sess.Transactions.Journal()
 	first := firstJournal.Storage[ref.Address].Shape.Replacement
 	if first == nil || first == original || len(first.Versions) != 1 || first.Versions[0].Born != 0 || len(sess.Transactions.Writes[ref.Address]) != 0 {
 		t.Fatal("first refresh did not reach real private replacement-only boundary")
@@ -198,7 +198,7 @@ func freezeRetentionMaterialized(t *testing.T, outcome string) {
 	firstCapture := *first
 	enginetest.SessionSQL(t, sess, "SAVEPOINT first_refresh")
 	enginetest.SessionSQL(t, sess, "REFRESH MATERIALIZED VIEW freeze_mv")
-	secondJournal := sess.Transactions.Catalog
+	secondJournal := sess.Transactions.Journal()
 	second := secondJournal.Storage[ref.Address].Shape.Replacement
 	if second == nil || second == first || len(second.Versions) != 1 || original.Generation != before.Generation || first.Generation != firstCapture.Generation || len(sess.Transactions.Writes[ref.Address]) != 0 {
 		t.Fatal("double refresh changed a fenced predecessor or retained ordinary writes")
@@ -227,7 +227,7 @@ func freezeRetentionMaterialized(t *testing.T, outcome string) {
 	}
 	if outcome == "savepoint_commit" {
 		enginetest.SessionSQL(t, sess, "ROLLBACK TO first_refresh")
-		restored := sess.Transactions.Catalog.Storage[ref.Address].Shape.Replacement
+		restored := sess.Transactions.Journal().Storage[ref.Address].Shape.Replacement
 		if restored != first || restored.Discarded != nil || restored.Generation != firstCapture.Generation || &restored.Versions[0].Values[0] != &created.Values[0] {
 			t.Fatal("savepoint aborted or changed still-owned replacement tuple")
 		}
@@ -280,7 +280,7 @@ func freezeRetentionDroppedHeap(t *testing.T, commit bool) {
 	row := sess.Transactions.Writes[ref.Address][0]
 	before := *store
 	enginetest.SessionSQL(t, sess, "DROP TABLE freeze_retention")
-	if len(sess.Transactions.Writes[ref.Address]) != 0 || len(sess.Transactions.Catalog.DiscardedHeaps) == 0 || store.Discarded != nil || store.Generation != before.Generation {
+	if len(sess.Transactions.Writes[ref.Address]) != 0 || len(sess.Transactions.Journal().DiscardedHeaps) == 0 || store.Discarded != nil || store.Generation != before.Generation {
 		t.Fatal("validated drop lost real private tuple or published retention early")
 	}
 	enginetest.TransactionEnd(t, sess, sess.Transactions.Ref, commit)
@@ -301,14 +301,14 @@ func freezeRetentionJournalSavepoint(t *testing.T, prepare bool) {
 	enginetest.SessionSQL(t, sess, "BEGIN")
 	enginetest.SessionSQL(t, sess, "ALTER TABLE freeze_retention ADD COLUMN extra integer")
 	enginetest.SessionSQL(t, sess, "SAVEPOINT journal_parent")
-	journal := sess.Transactions.Catalog
+	journal := sess.Transactions.Journal()
 	private := journal.Storage[ref.Address].Shape.Replacement
 	before := *original
 	privateBefore := *private
 	enginetest.SessionSQL(t, sess, "INSERT INTO freeze_retention VALUES(2,'journal child',3)")
 	row := sess.Transactions.Writes[ref.Address][0]
 	enginetest.SessionSQL(t, sess, "ROLLBACK TO journal_parent")
-	restored := sess.Transactions.Catalog
+	restored := sess.Transactions.Journal()
 	if restored == journal || len(restored.DiscardedHeaps) != 1 || len(journal.DiscardedHeaps) != 0 || original.Generation != before.Generation || private.Generation != privateBefore.Generation || private.Discarded != nil {
 		t.Fatal("savepoint discard mutated a surviving journal's generation fence or capture")
 	}

@@ -31,7 +31,7 @@ func TestAnalyzeJournalOwnership(t *testing.T) {
 			}
 			enginetest.SessionSQL(t, s, "BEGIN")
 			enginetest.SessionSQL(t, s, "ANALYZE analyze_owner(a)")
-			first := s.Transactions.Catalog
+			first := s.Transactions.Journal()
 			selected := first.Statistics[ref.Address]
 			if selected.Original != store || selected.OriginalRelation != relation || selected.Relation != relation || len(selected.Columns) != 1 || selected.Columns[a] == nil {
 				t.Fatal("statement Finish did not transfer actual selected delta", selected)
@@ -42,7 +42,7 @@ func TestAnalyzeJournalOwnership(t *testing.T) {
 			}
 			enginetest.SessionSQL(t, s, "SAVEPOINT kept")
 			enginetest.SessionSQL(t, s, "ANALYZE analyze_owner(b)")
-			latest := s.Transactions.Catalog.Statistics[ref.Address]
+			latest := s.Transactions.Journal().Statistics[ref.Address]
 			if len(latest.Columns) != 2 || latest.Columns[a] != selected.Columns[a] || latest.Columns[b] == baseline.Columns[b] {
 				t.Fatal("later statement did not merge actual disjoint selected facts")
 			}
@@ -50,7 +50,7 @@ func TestAnalyzeJournalOwnership(t *testing.T) {
 				t.Fatal("statement merge mutated retained journal/map")
 			}
 			enginetest.SessionSQL(t, s, "ROLLBACK TO kept")
-			kept := s.Transactions.Catalog
+			kept := s.Transactions.Journal()
 			if len(kept.Statistics[ref.Address].Columns) != 1 || kept.Statistics[ref.Address].Columns[a] != selected.Columns[a] {
 				t.Fatal("savepoint failed to restore exact column backing")
 			}
@@ -72,7 +72,7 @@ func TestAnalyzeJournalOwnership(t *testing.T) {
 			if strings.Contains(completion, "PREPARED") {
 				enginetest.SessionSQL(t, s, "PREPARE TRANSACTION 'analyze_owner'")
 				entry := core.EngineTwoPhaseRef(e).Lookup("analyze_owner")
-				if entry == nil || entry.Catalog == nil || entry.Catalog.Statistics[ref.Address].Columns[a] != selected.Columns[a] || s.Transactions.Catalog != nil {
+				if entry == nil || entry.Catalog == nil || entry.Catalog.Statistics[ref.Address].Columns[a] != selected.Columns[a] || s.Transactions.Journal() != nil {
 					t.Fatal("PREPARE failed to detach real statistics journal ownership")
 				}
 				enginetest.SessionSQL(t, peer, completion)
@@ -119,7 +119,7 @@ func TestAnalyzePrivateSchemaComposition(t *testing.T) {
 				enginetest.SessionSQL(t, s, "ALTER TABLE analyze_schema DROP COLUMN a")
 			}
 			enginetest.SessionSQL(t, s, "ANALYZE analyze_schema(b)")
-			selected := s.Transactions.Catalog.Statistics[ref.Address].Columns[key]
+			selected := s.Transactions.Journal().Statistics[ref.Address].Columns[key]
 			if selected == nil || selected.Rows != 2 || selected.DistinctCount != 1 {
 				t.Fatal("private schema collection did not use mapped actual stored values")
 			}
@@ -305,8 +305,8 @@ func TestAnalyzeTransactionVisiblePopulation(t *testing.T) {
 	} {
 		enginetest.SessionSQL(t, s, q)
 	}
-	first := s.Transactions.Catalog.Statistics[firstRef.Address].Columns[firstKey]
-	second := s.Transactions.Catalog.Statistics[secondRef.Address].Columns[secondKey]
+	first := s.Transactions.Journal().Statistics[firstRef.Address].Columns[firstKey]
+	second := s.Transactions.Journal().Statistics[secondRef.Address].Columns[secondKey]
 	if first == nil || first.Rows != 20 || first.NullCount != 0 || first.DistinctCount != 1 || len(first.MCV) != 1 || first.MCV[0].Count != 20 {
 		t.Fatal("collector counted committed UPDATE predecessors beside own replacements", first)
 	}
@@ -319,7 +319,7 @@ func TestAnalyzeTransactionVisiblePopulation(t *testing.T) {
 	// Repeating the command traverses fresh target captures again, while exact
 	// retained facts remain private and previous immutable payloads stay owned.
 	enginetest.SessionSQL(t, s, "ANALYZE analyze_second, analyze_visible")
-	latest := s.Transactions.Catalog.Statistics[firstRef.Address].Columns[firstKey]
+	latest := s.Transactions.Journal().Statistics[firstRef.Address].Columns[firstKey]
 	if latest == first || latest.Rows != 20 || latest.DistinctCount != 1 || first.Rows != 20 || first.MCV[0].Count != 20 {
 		t.Fatal("repeated target capture reused scratch or mutated retained facts")
 	}
@@ -386,7 +386,7 @@ func TestAnalyzePrivateMetadataOwnership(t *testing.T) {
 			}
 			var address ids.ObjectAddress
 			var change session.StatisticsChange
-			for candidate, delta := range s.Transactions.Catalog.Statistics {
+			for candidate, delta := range s.Transactions.Journal().Statistics {
 				if delta.Relation.Name() == "analyze_private_parent" {
 					address, change = candidate, delta
 				}
@@ -397,7 +397,7 @@ func TestAnalyzePrivateMetadataOwnership(t *testing.T) {
 			if e.Storage.Relations[address] != nil || e.Storage.RelationMetadata[address] != nil {
 				t.Fatal("private partition leaked a physical heap or committed metadata")
 			}
-			clone := s.Transactions.Catalog.Clone()
+			clone := s.Transactions.Journal().Clone()
 			if clone.Statistics[address].PrivateMetadata != change.PrivateMetadata {
 				t.Fatal("Journal.Clone lost private metadata backing")
 			}

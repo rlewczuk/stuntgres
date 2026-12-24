@@ -241,7 +241,7 @@ func recordTypeStageLocked(scope *core.StatementScope, changes *session.Journal,
 	for a, d := range stage.Descriptors() {
 		e.CatalogChangeLocked(changes, a, d)
 	}
-	scope.Catalog = changes
+	scope.InstallCatalog(changes)
 	if scope.EventCommand != nil && scope.EventCommand.CollectDDL {
 		scope.EventCommand.Commands = append(scope.EventCommand.Commands, stage.DDLCommands...)
 	}

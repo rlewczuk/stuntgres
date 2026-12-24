@@ -312,7 +312,7 @@ func TestTriggerAfterCatalogPublication(t *testing.T) {
 			if e.CatalogRead().Get(original.Address()) != original {
 				t.Fatal("nested trigger utility published before outer completion")
 			}
-			if s.Catalog == nil {
+			if s.StatementCatalog() == nil {
 				t.Fatal("nested trigger utility did not retain a statement-private journal")
 			}
 			e.Mu.Lock()

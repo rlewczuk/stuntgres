@@ -179,7 +179,7 @@ func (e *Engine) heapStatisticsFactsLocked(
 		if owner == s.Owner {
 			capture(s.TxRef, s.PendingCatalog(), writes, deletes)
 		} else {
-			capture(owner.Ref, owner.Catalog, owner.Writes[address], owner.Deletes[address])
+			capture(owner.Ref, owner.Journal(), owner.Writes[address], owner.Deletes[address])
 		}
 	}
 	for _, prepared := range e.twoPhase.All() {
@@ -212,7 +212,7 @@ func (e *Engine) heapStatisticsPrivateWritesLocked(
 		if owner == s.Owner {
 			capture(s.TxRef, s.PendingCatalog(), writes)
 		} else {
-			capture(owner.Ref, owner.Catalog, owner.Writes[address])
+			capture(owner.Ref, owner.Journal(), owner.Writes[address])
 		}
 	}
 	for _, prepared := range e.twoPhase.All() {

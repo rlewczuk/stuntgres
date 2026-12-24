@@ -98,7 +98,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 		s.AbortStatsPopulation()
 		t.Stats.Take(&s.Stage.Stats)
 		e.Mu.Lock()
-		t.Catalog = e.discardWritesLocked(ref, t.Ticket, s.PendingCatalog(), s.Stage.Rows, t.Writes, t.Catalog, s.Stage.DiscardedHeaps)
+		t.InstallJournal(e.discardWritesLocked(ref, t.Ticket, s.PendingCatalog(), s.Stage.Rows, t.Writes, t.Journal(), s.Stage.DiscardedHeaps))
 		e.Mu.Unlock()
 		ticket := t.Ticket
 		t.Ticket = nil
@@ -141,7 +141,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 			}
 			if err == nil {
 				// Settlement may have replaced complete maps and the journal.
-				entry.Writes, entry.Deletes, entry.Catalog, entry.Stats = t.Writes, t.Deletes, t.Catalog, t.Stats
+				entry.Writes, entry.Deletes, entry.Catalog, entry.Stats = t.Writes, t.Deletes, t.Journal(), t.Stats
 				entry.GinRevision = t.GinRevision
 				entry.Roots, entry.Frontier = t.Roots, t.Frontier
 				phase = &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t}

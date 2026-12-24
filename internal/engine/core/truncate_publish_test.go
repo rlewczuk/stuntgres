@@ -26,7 +26,7 @@ func TestTruncateGraphPartitions(t *testing.T) {
 	left, right := roleTableRef(t, e, "left_leaf"), roleTableRef(t, e, "right_leaf")
 	oldLeft, oldRight := e.Storage.Relations[left.Address], e.Storage.Relations[right.Address]
 	scope := truncateUnitStage(t, e, s, "r")
-	if len(core.ScopeTruncateOrZero(scope).Relations) != 4 || len(scope.Catalog.Storage) != 2 || e.Storage.Relations[root.Address] != nil || e.Storage.Relations[nested.Address] != nil {
+	if len(core.ScopeTruncateOrZero(scope).Relations) != 4 || len(scope.StatementCatalog().Storage) != 2 || e.Storage.Relations[root.Address] != nil || e.Storage.Relations[nested.Address] != nil {
 		t.Fatal("virtual authorities became physical stores or a real leaf was omitted")
 	}
 	for _, ref := range []ids.ObjectRef{root, nested, left, right} {
@@ -81,7 +81,7 @@ func TestTruncateLocksSavepoint(t *testing.T) {
 	enginetest.LockAwait(t, done, context.Canceled)
 	enginetest.SessionSQL(t, waiter, "ROLLBACK TO preserve")
 	foreignKeyHeldMode(t, e, p, 0, ticket, lock.AccessShare|lock.RowExclusive)
-	if !storage.SameVersionRoot(waiter.Transactions.Writes[p.Address], writes) || waiter.Transactions.Catalog != nil && len(waiter.Transactions.Catalog.Storage) != 0 {
+	if !storage.SameVersionRoot(waiter.Transactions.Writes[p.Address], writes) || waiter.Transactions.Journal() != nil && len(waiter.Transactions.Journal().Storage) != 0 {
 		t.Fatal("canceled upgrade lost earlier roots/left empty generation")
 	}
 	enginetest.TransactionEnd(t, holder, held, false)
@@ -148,7 +148,7 @@ func TestTruncateFinalVetoAdditional(t *testing.T) {
 			}
 			if kind != "epoch" {
 				enginetest.SessionSQL(t, s, "ROLLBACK TO preserve")
-				if !storage.SameVersionRoot(s.Transactions.Writes[p.Address], writes) || s.Transactions.Catalog != nil && len(s.Transactions.Catalog.Storage) != 0 {
+				if !storage.SameVersionRoot(s.Transactions.Writes[p.Address], writes) || s.Transactions.Journal() != nil && len(s.Transactions.Journal().Storage) != 0 {
 					t.Fatal("final veto lost prior overlay roots")
 				}
 			}

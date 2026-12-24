@@ -71,10 +71,10 @@ func CommittedRoots(state *catalog.State, store *storage.Store) map[ids.ObjectAd
 // the column shape of a retained root without a projected snapshot yet. The
 // caller holds t.Mu.
 func (t *TransactionOwner) NeedsSnapshotProjection(roots map[ids.ObjectAddress]visibility.Root) bool {
-	if !t.Isolation.Stable() || t.Catalog == nil {
+	if !t.Isolation.Stable() || t.Journal() == nil {
 		return false
 	}
-	for address, shape := range t.Catalog.Storage {
+	for address, shape := range t.Journal().Storage {
 		if root, exists := roots[address]; exists && !shape.HasSnapshot && !slices.Equal(root.Relation.Attributes, shape.Relation.Attributes) {
 			return true
 		}
